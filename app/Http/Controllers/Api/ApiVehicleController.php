@@ -36,15 +36,13 @@ class ApiVehicleController extends Controller
                 'item',
                 'activeTracking',
             ])
-            ->where(function ($q) {
-                $q->whereHas('targetLocation', function ($tl) {
-                    $tl->whereIn('s_loc', ['B006', 'C001'])
-                       ->orWhere('name', 'LIKE', '%WRM%')
-                       ->orWhere('name', 'LIKE', '%WPM%');
-                })
-                ->orWhere('status', 'LIKE', '%wrm%')
-                ->orWhere('status', 'LIKE', '%wpm%');
-            });
+                ->where(function ($q) {
+                    $q->whereHas('targetLocation', function ($tl) {
+                        $tl->whereIn('s_loc', ['B006', 'C001'])
+                            ->orWhere('name',  'WRM')
+                            ->orWhere('name',  'WPM');
+                    });
+                });
 
             // Filter nomor SPB (mendukung exact atau partial search)
             if ($request->boolean('exact', false)) {
@@ -59,12 +57,12 @@ class ApiVehicleController extends Controller
                 if ($areaFilter === 'WRM') {
                     $query->where(function ($q) {
                         $q->whereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'B006')->orWhere('name', 'LIKE', '%WRM%'))
-                          ->orWhere('status', 'LIKE', '%wrm%');
+                            ->orWhere('status', 'LIKE', '%wrm%');
                     });
                 } elseif ($areaFilter === 'WPM') {
                     $query->where(function ($q) {
                         $q->whereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'C001')->orWhere('name', 'LIKE', '%WPM%'))
-                          ->orWhere('status', 'LIKE', '%wpm%');
+                            ->orWhere('status', 'LIKE', '%wpm%');
                     });
                 }
             }
@@ -75,13 +73,12 @@ class ApiVehicleController extends Controller
                 return response()->json([
                     'status'  => 'success',
                     'found'   => false,
-                    'message' => 'Data transaksi kendaraan untuk area WRM/WPM dengan nomor SPB "' . $searchSpb . '" tidak ditemukan.',
-                    'total'   => 0,
-                    'data'    => $request->boolean('single', false) ? null : [],
+                    'message' => 'Data kendaraan WRM/WPM untuk SPB "' . $searchSpb . '" tidak ditemukan.',
+                    'data'    => null,
                 ]);
             }
 
-            $results = $transactions->map(function ($tx) {
+            $mapped = $transactions->map(function ($tx) {
                 $sloc = $tx->targetLocation ? $tx->targetLocation->s_loc : '';
                 $locName = strtoupper($tx->targetLocation ? $tx->targetLocation->name : '');
                 $status = strtolower($tx->status ?? '');
@@ -93,50 +90,27 @@ class ApiVehicleController extends Controller
                     $area = 'WRM';
                 }
 
-                // Jam kedatangan: utamakan checkin_pos1 (Security Pos 1), lalu check_in_time (Timbangan), lalu created_at
+                // Jam kedatangan: checkin Pos 1 Security -> Timbangan -> Created At
                 $arrivalTime = $tx->checkin_pos1 ?: ($tx->check_in_time ?: ($tx->activeTracking ? $tx->activeTracking->arrival_time : $tx->created_at));
 
                 return [
-                    'id'                    => $tx->id,
-                    'no_transaction'        => $tx->no_transaction,
-                    'no_spb'                => $tx->no_spb,
-                    'no_pol'                => $tx->vehicle ? $tx->vehicle->no_pol : null,
-                    'jam_kedatangan'        => $arrivalTime ? $arrivalTime->format('Y-m-d H:i:s') : null,
-                    'jam_kedatangan_format' => $arrivalTime ? $arrivalTime->format('H:i') : null,
-                    'checkin_pos1'          => $tx->checkin_pos1 ? $tx->checkin_pos1->format('Y-m-d H:i:s') : null,
-                    'check_in_time'         => $tx->check_in_time ? $tx->check_in_time->format('Y-m-d H:i:s') : null,
-                    'area_arrival_time'     => ($tx->activeTracking && $tx->activeTracking->arrival_time) ? $tx->activeTracking->arrival_time->format('Y-m-d H:i:s') : null,
-                    'area'                  => $area,
-                    'target_location'       => $tx->targetLocation ? [
-                        'id'    => $tx->targetLocation->id,
-                        's_loc' => $tx->targetLocation->s_loc,
-                        'name'  => $tx->targetLocation->name,
-                    ] : null,
-                    'vendor'                => $tx->vendor,
-                    'nama_driver'           => $tx->nama_driver,
-                    'no_hp_driver'          => $tx->no_hp_driver,
-                    'item_id'               => $tx->item_id,
-                    'item_name'             => $tx->item ? $tx->item->name : null,
-                    'qty_spb'               => $tx->qty_spb,
-                    'status'                => $tx->status,
-                    'qc_status'             => $tx->qc_status,
-                    'unloading_status'      => $tx->unloading_status ?? 'pending',
-                    'no_antrian'            => $tx->no_antrian,
-                    'start_loading_time'    => $tx->start_loading_time ? $tx->start_loading_time->format('Y-m-d H:i:s') : null,
-                    'finish_loading_time'   => $tx->finish_loading_time ? $tx->finish_loading_time->format('Y-m-d H:i:s') : null,
-                    'created_at'            => $tx->created_at ? $tx->created_at->format('Y-m-d H:i:s') : null,
+                    'no_spb'         => $tx->no_spb,
+                    'no_pol'         => $tx->vehicle ? $tx->vehicle->no_pol : null,
+                    'jam_kedatangan' => $arrivalTime ? $arrivalTime->format('Y-m-d H:i:s') : null,
+                    'area'           => $area,
+                    'vendor'         => $tx->vendor,
+                    'driver'         => $tx->nama_driver,
                 ];
             });
 
-            $isSingle = $request->boolean('single', false);
+            // Jika hanya 1 data, langsung kembalikan object tunggal agar mudah dipakai di frontend/sistem lain
+            $data = $mapped->count() === 1 ? $mapped->first() : $mapped;
 
             return response()->json([
                 'status'  => 'success',
                 'found'   => true,
-                'message' => 'Data kendaraan untuk area WRM/WPM berhasil ditemukan.',
-                'total'   => $results->count(),
-                'data'    => $isSingle ? $results->first() : $results,
-                'latest'  => $results->first(),
+                'message' => 'Data kendaraan berhasil ditemukan.',
+                'data'    => $data,
             ]);
         } catch (\Throwable $e) {
             return response()->json([
