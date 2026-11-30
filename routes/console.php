@@ -59,3 +59,10 @@ Artisan::command('vehicle:report-duration {--date= : Tanggal periode evaluasi (f
     $result = app(\App\Http\Controllers\Vehicle\VehicleTrackingController::class)->sendDailyOverdueDurationReport($date);
     $this->info("Hasil: " . json_encode($result, JSON_PRETTY_PRINT));
 })->purpose('Kirim Daily Report Truck Duration > 7.5 jam ke Dept Head Warehouse');
+
+// Command manual untuk menjalankan atau test pengecekan Overdue Loading (>2 jam, exclude istirahat 12:00-13:00 & 18:00-19:00 WIB)
+Artisan::command('vehicle:check-overdue', function () {
+    $this->info("Menjalankan pengecekan Overdue Loading Kendaraan (>2 jam, exclude istirahat 12:00-13:00 & 18:00-19:00 WIB)...");
+    $result = app(\App\Http\Controllers\Vehicle\VehicleTrackingController::class)->checkOverdueVehicles();
+    $this->info("Hasil: " . json_encode($result, JSON_PRETTY_PRINT));
+})->purpose('Cek dan kirim alert WhatsApp Overdue Loading > 2 jam (exclude jam istirahat)');

@@ -5758,7 +5758,7 @@ class VehicleTrackingController extends Controller
                     $footer = $this->dynamicMessageFooter('OVERDUE-2H');
 
                     $rawMessage = "{$greeting},\n"
-                        . "{izin info ya pak|mau info sebentar ya pak|sekadar info ya pak}, {truk|mobil|kendaraan} *{$noPol}* ({$vendor}) di dock *{$area}* {$action}nya {sudah *{$durationStr}*|udah jalan *{$durationStr}*} ⏱️ {lewat SLA 2 jam|melebihi batas 2 jam}, masuk dari jam " . $startTime->format('H:i') . ".\n"
+                        . "{izin info ya pak|mau info sebentar ya pak|sekadar info ya pak}, {truk|mobil|kendaraan} *{$noPol}* ({$vendor}) di dock *{$area}* {$action}nya {sudah *{$durationStr}*|udah jalan *{$durationStr}*} (kerja efektif, di luar jam istirahat) ⏱️ {lewat SLA 2 jam|melebihi batas 2 jam}, masuk dari jam " . $startTime->format('H:i') . ".\n"
                         . "Supir: {$driver['display']}\n"
                         . "{Minta tolong dicek di lapangan ya pak ada kendala apa|Mohon bantu dicek ya pak kira-kira kendalanya di mana|Bisa tolong dicek ya pak, takutnya ada kendala muatan}, {dan kabari ya kalau ada update|kalau butuh bantuan koordinasi kabari aja ya pak|nanti saling kabar ya pak}. {Makasih|Terima kasih} 🙏"
                         . $footer;
@@ -6381,8 +6381,59 @@ class VehicleTrackingController extends Controller
     }
 
     /**
+     * Hitung durasi kerja efektif (dalam menit) proses bongkar/muat dengan mengecualikan (exclude) jam istirahat:
+     * - Istirahat Siang: 12:00 - 13:00 WIB
+     * - Istirahat Sore/Maghrib: 18:00 - 19:00 WIB
+     *
+     * @param Carbon $startTime
+     * @param Carbon $endTime
+     * @return int
+     */
+    public function calculateEffectiveLoadingMinutes(Carbon $startTime, Carbon $endTime): int
+    {
+        if ($startTime->gte($endTime)) {
+            return 0;
+        }
+
+        $totalElapsedMinutes = $startTime->diffInMinutes($endTime);
+        $totalBreakMinutes = 0;
+
+        // Iterasi per hari dari tanggal mulai hingga tanggal selesai (mengantisipasi proses lintas hari)
+        $currentDay = $startTime->copy()->startOfDay();
+        $endDay = $endTime->copy()->startOfDay();
+
+        while ($currentDay->lte($endDay)) {
+            // Jendela istirahat siang: 12:00 - 13:00
+            $break1Start = $currentDay->copy()->setTime(12, 0, 0);
+            $break1End   = $currentDay->copy()->setTime(13, 0, 0);
+
+            // Jendela istirahat sore: 18:00 - 19:00
+            $break2Start = $currentDay->copy()->setTime(18, 0, 0);
+            $break2End   = $currentDay->copy()->setTime(19, 0, 0);
+
+            // Hitung menit overlap dengan istirahat siang
+            $overlap1Start = $startTime->max($break1Start);
+            $overlap1End   = $endTime->min($break1End);
+            if ($overlap1Start->lt($overlap1End)) {
+                $totalBreakMinutes += $overlap1Start->diffInMinutes($overlap1End);
+            }
+
+            // Hitung menit overlap dengan istirahat sore
+            $overlap2Start = $startTime->max($break2Start);
+            $overlap2End   = $endTime->min($break2End);
+            if ($overlap2Start->lt($overlap2End)) {
+                $totalBreakMinutes += $overlap2Start->diffInMinutes($overlap2End);
+            }
+
+            $currentDay->addDay();
+        }
+
+        return (int) max(0, $totalElapsedMinutes - $totalBreakMinutes);
+    }
+
+    /**
      * Check and trigger SLA Overdue Alerts:
-     * Loading/unloading exceeding 2 hours (120 mins).
+     * Loading/unloading exceeding 2 hours (120 mins) excluding break times (12:00-13:00 & 18:00-19:00 WIB).
      * (Catatan: Truck duration > 7 jam dilaporkan via daily report setiap 07:00 pagi ke Dept Head dengan infografis gambar).
      */
     public function checkOverdueVehicles(): array
@@ -6396,6 +6447,17 @@ class VehicleTrackingController extends Controller
                 'status' => false,
                 'alerts_sent' => 0,
                 'message' => 'Di luar jam operasional shift (00:00 - 06:59). Monitoring SLA dijeda.',
+                'checked_at' => $now->toDateTimeString()
+            ];
+        }
+
+        // Exclude jam istirahat operasional: 12:00 - 13:00 WIB dan 18:00 - 19:00 WIB
+        $timeStr = $now->format('H:i');
+        if (($timeStr >= '12:00' && $timeStr < '13:00') || ($timeStr >= '18:00' && $timeStr < '19:00')) {
+            return [
+                'status' => false,
+                'alerts_sent' => 0,
+                'message' => "Sedang jam istirahat operasional ({$timeStr} WIB). Pengecekan alert overdue 2 jam dijeda.",
                 'checked_at' => $now->toDateTimeString()
             ];
         }
@@ -6422,10 +6484,10 @@ class VehicleTrackingController extends Controller
 
             $today = $now->format('Y-m-d');
 
-            // Alert Proses Bongkar/Muat > 2 Jam (120 Menit) - Dibatasi maksimal 1x sehari (Database & Cache Persisted)
+            // Alert Proses Bongkar/Muat > 2 Jam (120 Menit kerja efektif, di luar jam istirahat)
             if ($tx->unloading_status === 'process' && !empty($tx->start_loading_time)) {
                 $startTime = Carbon::parse($tx->start_loading_time);
-                $diffMinutes = $startTime->diffInMinutes($now);
+                $diffMinutes = $this->calculateEffectiveLoadingMinutes($startTime, $now);
 
                 if ($diffMinutes >= 120) {
                     $cacheKey = "alert_overdue_loading_2h_{$tx->id}_{$today}";
