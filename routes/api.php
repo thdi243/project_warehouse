@@ -210,6 +210,8 @@ Route::prefix('vehicle')->group(function () {
     Route::get('/transactions', [ApiVehicleController::class, 'index']);
     Route::post('/transactions/batch', [ApiVehicleController::class, 'batch']);
     Route::get('/transaction/{nopol}', [ApiVehicleController::class, 'showByNopol']);
+    Route::get('/by-spb', [ApiVehicleController::class, 'getBySpb'])->name('api.vehicle.by_spb');
+    Route::get('/spb/{spb?}', [ApiVehicleController::class, 'getBySpb'])->name('api.vehicle.spb');
 
     // Display Antrian Layar TV & Supir (Stateless API, tanpa session / login)
     Route::get('/dashboard-antrian', [VehicleTrackingController::class, 'queueDisplayIndex'])->name('api.vehicle.dashboard_antrian');

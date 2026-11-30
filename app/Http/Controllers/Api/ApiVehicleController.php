@@ -11,6 +11,144 @@ use Illuminate\Support\Facades\DB;
 class ApiVehicleController extends Controller
 {
     /**
+     * Get vehicle data (nopol, jam kedatangan, dsb.) berdasarkan pencarian nomor SPB.
+     * Khusus untuk data transaksi area WRM dan WPM.
+     */
+    public function getBySpb(Request $request, $spb = null)
+    {
+        try {
+            $searchSpb = trim($spb ?? $request->input('spb', $request->input('no_spb', $request->input('search', ''))));
+
+            if ($searchSpb === '') {
+                return response()->json([
+                    'status'  => 'error',
+                    'found'   => false,
+                    'message' => 'Parameter nomor SPB tidak boleh kosong. Gunakan parameter ?spb=... atau route /api/vehicle/spb/{spb}.',
+                    'data'    => null,
+                ], 400);
+            }
+
+            // Query khusus area WRM (B006) dan WPM (C001)
+            $query = VehicleTransaction::with([
+                'vehicle',
+                'targetLocation',
+                'currentLocation',
+                'item',
+                'activeTracking',
+            ])
+            ->where(function ($q) {
+                $q->whereHas('targetLocation', function ($tl) {
+                    $tl->whereIn('s_loc', ['B006', 'C001'])
+                       ->orWhere('name', 'LIKE', '%WRM%')
+                       ->orWhere('name', 'LIKE', '%WPM%');
+                })
+                ->orWhere('status', 'LIKE', '%wrm%')
+                ->orWhere('status', 'LIKE', '%wpm%');
+            });
+
+            // Filter nomor SPB (mendukung exact atau partial search)
+            if ($request->boolean('exact', false)) {
+                $query->where('no_spb', $searchSpb);
+            } else {
+                $query->where('no_spb', 'LIKE', "%{$searchSpb}%");
+            }
+
+            // Filter spesifik area jika diinginkan (opsional: ?area=wrm atau ?area=wpm)
+            if ($request->filled('area')) {
+                $areaFilter = strtoupper($request->input('area'));
+                if ($areaFilter === 'WRM') {
+                    $query->where(function ($q) {
+                        $q->whereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'B006')->orWhere('name', 'LIKE', '%WRM%'))
+                          ->orWhere('status', 'LIKE', '%wrm%');
+                    });
+                } elseif ($areaFilter === 'WPM') {
+                    $query->where(function ($q) {
+                        $q->whereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'C001')->orWhere('name', 'LIKE', '%WPM%'))
+                          ->orWhere('status', 'LIKE', '%wpm%');
+                    });
+                }
+            }
+
+            $transactions = $query->orderBy('id', 'desc')->get();
+
+            if ($transactions->isEmpty()) {
+                return response()->json([
+                    'status'  => 'success',
+                    'found'   => false,
+                    'message' => 'Data transaksi kendaraan untuk area WRM/WPM dengan nomor SPB "' . $searchSpb . '" tidak ditemukan.',
+                    'total'   => 0,
+                    'data'    => $request->boolean('single', false) ? null : [],
+                ]);
+            }
+
+            $results = $transactions->map(function ($tx) {
+                $sloc = $tx->targetLocation ? $tx->targetLocation->s_loc : '';
+                $locName = strtoupper($tx->targetLocation ? $tx->targetLocation->name : '');
+                $status = strtolower($tx->status ?? '');
+
+                $area = 'WRM';
+                if ($sloc === 'C001' || str_contains($locName, 'WPM') || str_contains($status, 'wpm')) {
+                    $area = 'WPM';
+                } elseif ($sloc === 'B006' || str_contains($locName, 'WRM') || str_contains($status, 'wrm')) {
+                    $area = 'WRM';
+                }
+
+                // Jam kedatangan: utamakan checkin_pos1 (Security Pos 1), lalu check_in_time (Timbangan), lalu created_at
+                $arrivalTime = $tx->checkin_pos1 ?: ($tx->check_in_time ?: ($tx->activeTracking ? $tx->activeTracking->arrival_time : $tx->created_at));
+
+                return [
+                    'id'                    => $tx->id,
+                    'no_transaction'        => $tx->no_transaction,
+                    'no_spb'                => $tx->no_spb,
+                    'no_pol'                => $tx->vehicle ? $tx->vehicle->no_pol : null,
+                    'jam_kedatangan'        => $arrivalTime ? $arrivalTime->format('Y-m-d H:i:s') : null,
+                    'jam_kedatangan_format' => $arrivalTime ? $arrivalTime->format('H:i') : null,
+                    'checkin_pos1'          => $tx->checkin_pos1 ? $tx->checkin_pos1->format('Y-m-d H:i:s') : null,
+                    'check_in_time'         => $tx->check_in_time ? $tx->check_in_time->format('Y-m-d H:i:s') : null,
+                    'area_arrival_time'     => ($tx->activeTracking && $tx->activeTracking->arrival_time) ? $tx->activeTracking->arrival_time->format('Y-m-d H:i:s') : null,
+                    'area'                  => $area,
+                    'target_location'       => $tx->targetLocation ? [
+                        'id'    => $tx->targetLocation->id,
+                        's_loc' => $tx->targetLocation->s_loc,
+                        'name'  => $tx->targetLocation->name,
+                    ] : null,
+                    'vendor'                => $tx->vendor,
+                    'nama_driver'           => $tx->nama_driver,
+                    'no_hp_driver'          => $tx->no_hp_driver,
+                    'item_id'               => $tx->item_id,
+                    'item_name'             => $tx->item ? $tx->item->name : null,
+                    'qty_spb'               => $tx->qty_spb,
+                    'status'                => $tx->status,
+                    'qc_status'             => $tx->qc_status,
+                    'unloading_status'      => $tx->unloading_status ?? 'pending',
+                    'no_antrian'            => $tx->no_antrian,
+                    'start_loading_time'    => $tx->start_loading_time ? $tx->start_loading_time->format('Y-m-d H:i:s') : null,
+                    'finish_loading_time'   => $tx->finish_loading_time ? $tx->finish_loading_time->format('Y-m-d H:i:s') : null,
+                    'created_at'            => $tx->created_at ? $tx->created_at->format('Y-m-d H:i:s') : null,
+                ];
+            });
+
+            $isSingle = $request->boolean('single', false);
+
+            return response()->json([
+                'status'  => 'success',
+                'found'   => true,
+                'message' => 'Data kendaraan untuk area WRM/WPM berhasil ditemukan.',
+                'total'   => $results->count(),
+                'data'    => $isSingle ? $results->first() : $results,
+                'latest'  => $results->first(),
+            ]);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Terjadi kesalahan saat mencari data kendaraan berdasarkan SPB.',
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Get list of vehicle transactions with optional search and filter.
      */
     public function index(Request $request)
