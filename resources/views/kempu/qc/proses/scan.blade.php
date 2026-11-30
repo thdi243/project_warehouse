@@ -824,7 +824,7 @@
                                             confirmButtonText: 'Tutup & Scan Lain'
                                         };
 
-                                        if (QC_TYPE === 'qc-pm' && (k.can_force_scan || {{ \App\Http\Controllers\Kempu\KempuQcController::canForceScan() ? 'true' : 'false' }})) {
+                                        if (QC_TYPE === 'qc-pm' && !k.is_pas_blocked && (k.can_force_scan || {{ \App\Http\Controllers\Kempu\KempuQcController::canForceScan() ? 'true' : 'false' }})) {
                                             swalConfig.showCancelButton = true;
                                             swalConfig.cancelButtonText = '<i class="ri-shield-flash-line me-1"></i> Buka Force Scan QC PM';
                                             swalConfig.cancelButtonColor = '#dc3545';

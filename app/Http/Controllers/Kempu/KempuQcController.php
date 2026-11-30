@@ -1391,6 +1391,24 @@ class KempuQcController extends Controller
             }
         }
 
+        // Ambil foto dokumentasi pengisian (filling) untuk verifikasi QC After Filling
+        $activeCycle = $cycleFilling ?: $latestFilledCycle;
+        $cyclePhotos = $activeCycle?->photo_urls ?: ($kempu->main?->photo_urls ?: []);
+
+        // Jika foto di cycleFilling / main kosong, coba cari di tracking history proses filling terakhir
+        if (empty(array_filter($cyclePhotos))) {
+            $lastFillingTracking = KempuTrackingHistoryModel::where('kempu_master_id', $kempu->id)
+                ->where('action', 'like', '%Filling%')
+                ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.photos')) IS NOT NULL")
+                ->latest('id')
+                ->first();
+            if ($lastFillingTracking && !empty($lastFillingTracking->photo_urls)) {
+                $cyclePhotos = $lastFillingTracking->photo_urls;
+            }
+        }
+
+        $isFillingDraft = ($activeCycle && $activeCycle->is_draft) || ($kempu->main?->current_status === MasterKempuModel::STATUS_PROD_FILLING_DRAFT);
+
         return response()->json([
             'status' => true,
             'data'   => [
@@ -1403,6 +1421,10 @@ class KempuQcController extends Controller
                 'reused_count'     => (int)($kempu->main->reused_count ?? 0),
                 'condition'        => $kempu->condition ?? 'OK',
                 'qc_title'         => $card['title'],
+                'cycle_photos'     => $cyclePhotos,
+                'photo_urls'       => $cyclePhotos,
+                'photos'           => $cyclePhotos,
+                'is_filling_draft' => $isFillingDraft,
                 'is_force_scan'    => in_array($qcType, ['qc-force', 'qc-pm-force', 'qc-proses-force', 'qc-retur']),
                 'can_force_scan'   => self::canForceScan(),
                 'can_manual_reused' => !str_contains($qcType, 'pm') && $qcType !== 'qc-retur' && self::canForceScan(),

@@ -27,6 +27,14 @@ class KempuMainModel extends Model
         'foto_2',
         'foto_3',
         'foto_4',
+        'foto_before_1',
+        'foto_before_2',
+        'foto_before_3',
+        'foto_before_4',
+        'foto_after_1',
+        'foto_after_2',
+        'foto_after_3',
+        'foto_after_4',
         'last_scanned_at',
         'last_action',
     ];
@@ -47,10 +55,18 @@ class KempuMainModel extends Model
     public function getPhotoUrlsAttribute(): array
     {
         return [
-            'foto_1' => $this->foto_1 ? asset('storage/' . $this->foto_1) : null,
-            'foto_2' => $this->foto_2 ? asset('storage/' . $this->foto_2) : null,
-            'foto_3' => $this->foto_3 ? asset('storage/' . $this->foto_3) : null,
-            'foto_4' => $this->foto_4 ? asset('storage/' . $this->foto_4) : null,
+            'foto_before_1' => $this->foto_before_1 ? asset('storage/' . $this->foto_before_1) : ($this->foto_1 ? asset('storage/' . $this->foto_1) : null),
+            'foto_before_2' => $this->foto_before_2 ? asset('storage/' . $this->foto_before_2) : ($this->foto_2 ? asset('storage/' . $this->foto_2) : null),
+            'foto_before_3' => $this->foto_before_3 ? asset('storage/' . $this->foto_before_3) : ($this->foto_3 ? asset('storage/' . $this->foto_3) : null),
+            'foto_before_4' => $this->foto_before_4 ? asset('storage/' . $this->foto_before_4) : ($this->foto_4 ? asset('storage/' . $this->foto_4) : null),
+            'foto_after_1'  => $this->foto_after_1 ? asset('storage/' . $this->foto_after_1) : null,
+            'foto_after_2'  => $this->foto_after_2 ? asset('storage/' . $this->foto_after_2) : null,
+            'foto_after_3'  => $this->foto_after_3 ? asset('storage/' . $this->foto_after_3) : null,
+            'foto_after_4'  => $this->foto_after_4 ? asset('storage/' . $this->foto_after_4) : null,
+            'foto_1'        => $this->foto_before_1 ? asset('storage/' . $this->foto_before_1) : ($this->foto_1 ? asset('storage/' . $this->foto_1) : null),
+            'foto_2'        => $this->foto_before_2 ? asset('storage/' . $this->foto_before_2) : ($this->foto_2 ? asset('storage/' . $this->foto_2) : null),
+            'foto_3'        => $this->foto_before_3 ? asset('storage/' . $this->foto_before_3) : ($this->foto_3 ? asset('storage/' . $this->foto_3) : null),
+            'foto_4'        => $this->foto_before_4 ? asset('storage/' . $this->foto_before_4) : ($this->foto_4 ? asset('storage/' . $this->foto_4) : null),
         ];
     }
 

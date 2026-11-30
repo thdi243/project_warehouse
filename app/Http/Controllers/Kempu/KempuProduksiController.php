@@ -96,8 +96,12 @@ class KempuProduksiController extends Controller
                     MasterKempuModel::STATUS_PROD_CUCI_KEMPU,
                     'CUCI_KEMPU_COMPLETED',
                     'Cuci Kempu Selesai',
+                    MasterKempuModel::STATUS_PROD_FILLING_DRAFT,
+                    'PROD_FILLING_DRAFT',
+                    'FILLING_DRAFT',
+                    'Filling Kempu (Draft)',
                 ],
-                'description'     => 'Pengisian muatan kempu pasca pencucian (Wajib H+1 s/d H+3 dari waktu Cuci Kempu).',
+                'description'     => 'Pengisian muatan kempu pasca pencucian (Wajib H+1 s/d H+3 dari waktu Cuci Kempu, dokumentasi Foto Before & After).',
             ],
             'transfer-out-to-wfg' => [
                 'key'             => 'transfer-out-to-wfg',
@@ -580,12 +584,19 @@ class KempuProduksiController extends Controller
 
         // Pengecekan Waktu Khusus untuk Scan Filling Kempu (Wajib H+1 s/d H+3 dari Cuci Kempu)
         if ($cardKey === 'scan-1-filling-kempu') {
-            $timing = self::getCuciKempuTiming($kempu);
-            if (!$timing['is_valid_time']) {
-                return [
-                    'valid'   => false,
-                    'message' => $timing['message'],
-                ];
+            $isDraft = (
+                strcasecmp($currentStatus, MasterKempuModel::STATUS_PROD_FILLING_DRAFT) === 0 ||
+                str_contains(strtoupper($currentStatus), 'FILLING_DRAFT')
+            );
+            // Jika kempu baru pertama kali masuk filling (bukan kelanjutan draft), wajib validasi jeda waktu cuci (H+1 s/d H+3)
+            if (!$isDraft) {
+                $timing = self::getCuciKempuTiming($kempu);
+                if (!$timing['is_valid_time']) {
+                    return [
+                        'valid'   => false,
+                        'message' => $timing['message'],
+                    ];
+                }
             }
         }
 
@@ -662,11 +673,21 @@ class KempuProduksiController extends Controller
         }
 
         $currentReusedCount = (int)($kempu->main->reused_count ?? 0);
-        $cycleFilling = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
+        $currentCycleFilling = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
             ->where('reused_count', $currentReusedCount)
-            ->whereNotNull('no_po')
-            ->where('no_po', '!=', '')
             ->first();
+
+        $cycleFilling = $currentCycleFilling;
+        if (!$cycleFilling || empty($cycleFilling->no_po)) {
+            $cycleFillingWithPo = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
+                ->where('reused_count', $currentReusedCount)
+                ->whereNotNull('no_po')
+                ->where('no_po', '!=', '')
+                ->first();
+            if ($cycleFillingWithPo) {
+                $cycleFilling = $cycleFillingWithPo;
+            }
+        }
 
         $latestFilledCycle = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
             ->whereNotNull('no_po')
@@ -674,11 +695,18 @@ class KempuProduksiController extends Controller
             ->latest('id')
             ->first();
 
+        $isFillingDraft = (
+            strcasecmp($kempu->main?->current_status ?? '', MasterKempuModel::STATUS_PROD_FILLING_DRAFT) === 0 ||
+            str_contains(strtoupper($kempu->main?->current_status ?? ''), 'FILLING_DRAFT') ||
+            (bool)($currentCycleFilling?->is_draft ?? false)
+        );
+
         // Nomor PO/SPB tetap tampil di area WPM, Retur WFG, Pre Cuci, hingga Cuci, dan baru di-reset saat Filling Kempu
-        $cycleNoPo = $cycleFilling?->no_po
-            ?: ($kempu->main?->no_po
-                ?: ($latestFilledCycle?->no_po
-                    ?: ($kempu->no_spb ?? '')));
+        $cycleNoPo = $currentCycleFilling?->no_po
+            ?: ($cycleFilling?->no_po
+                ?: ($kempu->main?->no_po
+                    ?: ($latestFilledCycle?->no_po
+                        ?: ($kempu->no_spb ?? ''))));
 
         if (empty($cycleNoPo)) {
             $lastTracking = KempuTrackingHistoryModel::where('kempu_master_id', $kempu->id)
@@ -689,6 +717,18 @@ class KempuProduksiController extends Controller
                 $cycleNoPo = $lastTracking->metadata['no_po'];
             }
         }
+
+        // Resolusi foto-foto siklus filling saat ini
+        $sourceCycle = $currentCycleFilling ?? $cycleFilling;
+        $fb1 = $sourceCycle?->foto_before_1 ?: ($sourceCycle?->foto_1 ?: ($kempu->main?->foto_before_1 ?: $kempu->main?->foto_1));
+        $fb2 = $sourceCycle?->foto_before_2 ?: ($sourceCycle?->foto_2 ?: ($kempu->main?->foto_before_2 ?: $kempu->main?->foto_2));
+        $fb3 = $sourceCycle?->foto_before_3 ?: ($sourceCycle?->foto_3 ?: ($kempu->main?->foto_before_3 ?: $kempu->main?->foto_3));
+        $fb4 = $sourceCycle?->foto_before_4 ?: ($sourceCycle?->foto_4 ?: ($kempu->main?->foto_before_4 ?: $kempu->main?->foto_4));
+
+        $fa1 = $sourceCycle?->foto_after_1 ?: ($kempu->main?->foto_after_1);
+        $fa2 = $sourceCycle?->foto_after_2 ?: ($kempu->main?->foto_after_2);
+        $fa3 = $sourceCycle?->foto_after_3 ?: ($kempu->main?->foto_after_3);
+        $fa4 = $sourceCycle?->foto_after_4 ?: ($kempu->main?->foto_after_4);
 
         return response()->json([
             'status' => true,
@@ -704,14 +744,24 @@ class KempuProduksiController extends Controller
                 'max_reused'            => (int)($kempu->main->max_reused ?? 21),
                 'no_po'                 => $cycleNoPo,
                 'cycle_photos'          => [
-                    'foto_1' => $cycleFilling?->foto_1 ? asset('storage/' . $cycleFilling->foto_1) : null,
-                    'foto_2' => $cycleFilling?->foto_2 ? asset('storage/' . $cycleFilling->foto_2) : null,
-                    'foto_3' => $cycleFilling?->foto_3 ? asset('storage/' . $cycleFilling->foto_3) : null,
-                    'foto_4' => $cycleFilling?->foto_4 ? asset('storage/' . $cycleFilling->foto_4) : null,
+                    'foto_before_1' => $fb1 ? asset('storage/' . $fb1) : null,
+                    'foto_before_2' => $fb2 ? asset('storage/' . $fb2) : null,
+                    'foto_before_3' => $fb3 ? asset('storage/' . $fb3) : null,
+                    'foto_before_4' => $fb4 ? asset('storage/' . $fb4) : null,
+                    'foto_after_1'  => $fa1 ? asset('storage/' . $fa1) : null,
+                    'foto_after_2'  => $fa2 ? asset('storage/' . $fa2) : null,
+                    'foto_after_3'  => $fa3 ? asset('storage/' . $fa3) : null,
+                    'foto_after_4'  => $fa4 ? asset('storage/' . $fa4) : null,
+                    'foto_1'        => $fb1 ? asset('storage/' . $fb1) : null,
+                    'foto_2'        => $fb2 ? asset('storage/' . $fb2) : null,
+                    'foto_3'        => $fb3 ? asset('storage/' . $fb3) : null,
+                    'foto_4'        => $fb4 ? asset('storage/' . $fb4) : null,
                 ],
+                'is_filling_draft'      => $isFillingDraft,
+                'draft_no_po'           => $isFillingDraft ? ($currentCycleFilling?->no_po ?: ($kempu->main?->no_po ?: '')) : '',
                 'condition'             => $kempu->main->condition ?? 'OK',
-                'has_barcode'           => (bool)($cycleFilling?->has_barcode ?? $kempu->main?->has_barcode ?? true),
-                'has_rfid'              => (bool)($cycleFilling?->has_rfid ?? $kempu->main?->has_rfid ?? true),
+                'has_barcode'           => (bool)($sourceCycle?->has_barcode ?? $kempu->main?->has_barcode ?? true),
+                'has_rfid'              => (bool)($sourceCycle?->has_rfid ?? $kempu->main?->has_rfid ?? true),
                 'has_nti'               => (bool)($cycleFilling?->has_nti ?? $kempu->main?->has_nti ?? true),
                 'card_title'            => $card['title'],
                 'is_force_scan'         => ($cardKey === 'prod-force'),
@@ -950,7 +1000,8 @@ class KempuProduksiController extends Controller
                 ], 422);
             }
         } elseif ($cardKey === 'scan-1-filling-kempu') {
-            $noPo = trim($request->input('no_po', ''));
+            $isDraft = $request->boolean('is_draft');
+            $noPo    = trim($request->input('no_po', ''));
             if (!$noPo) {
                 return response()->json([
                     'status'  => false,
@@ -958,30 +1009,99 @@ class KempuProduksiController extends Controller
                 ], 422);
             }
 
-            for ($i = 1; $i <= 4; $i++) {
-                if ($request->hasFile("foto_{$i}")) {
-                    $file = $request->file("foto_{$i}");
+            $existingCycle = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
+                ->where('reused_count', $currentReused)
+                ->first();
+
+            $photoKeys = [
+                'foto_before_1', 'foto_before_2', 'foto_before_3', 'foto_before_4',
+                'foto_after_1', 'foto_after_2', 'foto_after_3', 'foto_after_4'
+            ];
+
+            // Validasi ukuran setiap foto yang diunggah
+            foreach ($photoKeys as $pKey) {
+                if ($request->hasFile($pKey)) {
+                    $file = $request->file($pKey);
                     if ($file->getSize() > 2 * 1024 * 1024) {
+                        $label = ucwords(str_replace('_', ' ', $pKey));
                         return response()->json([
                             'status'  => false,
-                            'message' => "Ukuran Foto {$i} melebihi batas maksimal 2MB.",
+                            'message' => "Ukuran {$label} melebihi batas maksimal 2MB.",
                         ], 422);
                     }
                 }
             }
 
+            // Simpan foto yang baru diunggah
             $uploadedPhotos = [];
-            for ($i = 1; $i <= 4; $i++) {
-                if ($request->hasFile("foto_{$i}")) {
-                    $uploadedPhotos["foto_{$i}"] = $request->file("foto_{$i}")->store('kempu/filling', 'public');
+            foreach ($photoKeys as $pKey) {
+                if ($request->hasFile($pKey)) {
+                    $uploadedPhotos[$pKey] = $request->file($pKey)->store('kempu/filling', 'public');
                 }
             }
 
-            $nextStatus    = MasterKempuModel::STATUS_PROD_FILLING_KEMPU;
-            $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-            $condition     = 'OK';
-            $actionResult  = 'OK';
-            $resultMessage = "Scan 1 Filling Kempu (PO: {$noPo}) berhasil. Kempu siap untuk pemeriksaan QC After Filling.";
+            // Kompatibilitas mundur: jika foto dikirim dengan key foto_1..4
+            for ($i = 1; $i <= 4; $i++) {
+                if (!isset($uploadedPhotos["foto_before_{$i}"]) && $request->hasFile("foto_{$i}")) {
+                    $uploadedPhotos["foto_before_{$i}"] = $request->file("foto_{$i}")->store('kempu/filling', 'public');
+                }
+            }
+
+            // Susun status foto akhir (gabungan foto baru dan arsip foto sebelumnya)
+            $finalPhotos = [];
+            foreach ($photoKeys as $pKey) {
+                if (isset($uploadedPhotos[$pKey])) {
+                    $finalPhotos[$pKey] = $uploadedPhotos[$pKey];
+                } else {
+                    $prevPhoto = $existingCycle?->{$pKey} ?? $kempu->main?->{$pKey};
+                    if (!$prevPhoto && str_starts_with($pKey, 'foto_before_')) {
+                        $idx = substr($pKey, -1);
+                        $prevPhoto = $existingCycle?->{"foto_{$idx}"} ?? $kempu->main?->{"foto_{$idx}"};
+                    }
+                    $finalPhotos[$pKey] = $prevPhoto;
+                }
+            }
+
+            // Jika Konfirmasi Selesai (Bukan Draft): Wajib seluruh 8 foto terisi (4 Before & 4 After)
+            if (!$isDraft) {
+                $missingBefore = [];
+                $missingAfter  = [];
+                for ($i = 1; $i <= 4; $i++) {
+                    if (empty($finalPhotos["foto_before_{$i}"])) {
+                        $missingBefore[] = "Before {$i}";
+                    }
+                    if (empty($finalPhotos["foto_after_{$i}"])) {
+                        $missingAfter[] = "After {$i}";
+                    }
+                }
+
+                $allMissing = array_merge($missingBefore, $missingAfter);
+                if (!empty($allMissing)) {
+                    return response()->json([
+                        'status'         => false,
+                        'is_incomplete'  => true,
+                        'missing_photos' => $allMissing,
+                        'missing_before' => $missingBefore,
+                        'missing_after'  => $missingAfter,
+                        'message'        => 'Dokumentasi foto belum lengkap! Seluruh 8 foto (4 Before & 4 After) wajib terisi. Foto yang belum diunggah: ' . implode(', ', $allMissing) . '. Anda dapat menggunakan tombol Simpan Sementara (Draft) jika pengisian belum selesai.',
+                    ], 422);
+                }
+
+                $nextStatus    = MasterKempuModel::STATUS_PROD_FILLING_KEMPU;
+                $toLocation    = MasterKempuModel::LOC_PRODUKSI;
+                $condition     = 'OK';
+                $actionResult  = 'OK';
+                $actionTitle   = 'Filling Kempu';
+                $resultMessage = "Scan Filling Kempu (PO: {$noPo}) selesai. Seluruh 8 foto Before & After telah lengkap. Kempu siap untuk pemeriksaan QC After Filling.";
+            } else {
+                // Simpan Sementara / Draft Filling
+                $nextStatus    = MasterKempuModel::STATUS_PROD_FILLING_DRAFT;
+                $toLocation    = MasterKempuModel::LOC_PRODUKSI;
+                $condition     = 'OK';
+                $actionResult  = 'DRAFT';
+                $actionTitle   = 'Filling Kempu (Simpan Sementara / Draft)';
+                $resultMessage = "Data Filling Kempu (PO: {$noPo}) berhasil disimpan sementara (Draft). Kempu dapat discan ulang setelah pengisian selesai untuk melengkapi foto.";
+            }
         } elseif ($cardKey === 'cuci-kempu') {
             // Reused siklus bertambah +1 di Cuci Kempu Produksi
             $currentReused = min(21, $currentReused + 1);
@@ -1057,27 +1177,29 @@ class KempuProduksiController extends Controller
             ];
 
             if ($cardKey === 'scan-1-filling-kempu') {
-                $existingCycle = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
-                    ->where('reused_count', $currentReused)
-                    ->first();
-
-                $foto1 = $uploadedPhotos['foto_1'] ?? $existingCycle?->foto_1;
-                $foto2 = $uploadedPhotos['foto_2'] ?? $existingCycle?->foto_2;
-                $foto3 = $uploadedPhotos['foto_3'] ?? $existingCycle?->foto_3;
-                $foto4 = $uploadedPhotos['foto_4'] ?? $existingCycle?->foto_4;
-
                 $hasBarcode = filter_var($request->input('has_barcode', $existingCycle?->has_barcode ?? $kempu->main?->has_barcode ?? true), FILTER_VALIDATE_BOOLEAN);
                 $hasRfid    = filter_var($request->input('has_rfid', $existingCycle?->has_rfid ?? $kempu->main?->has_rfid ?? true), FILTER_VALIDATE_BOOLEAN);
                 $hasNti     = filter_var($request->input('has_nti', $existingCycle?->has_nti ?? $kempu->main?->has_nti ?? true), FILTER_VALIDATE_BOOLEAN);
 
-                $mainPayload['no_po']       = $noPo;
-                $mainPayload['foto_1']      = $foto1;
-                $mainPayload['foto_2']      = $foto2;
-                $mainPayload['foto_3']      = $foto3;
-                $mainPayload['foto_4']      = $foto4;
-                $mainPayload['has_barcode'] = $hasBarcode;
-                $mainPayload['has_rfid']    = $hasRfid;
-                $mainPayload['has_nti']     = $hasNti;
+                $mainPayload['no_po']         = $noPo;
+                $mainPayload['foto_before_1'] = $finalPhotos['foto_before_1'];
+                $mainPayload['foto_before_2'] = $finalPhotos['foto_before_2'];
+                $mainPayload['foto_before_3'] = $finalPhotos['foto_before_3'];
+                $mainPayload['foto_before_4'] = $finalPhotos['foto_before_4'];
+                $mainPayload['foto_after_1']  = $finalPhotos['foto_after_1'];
+                $mainPayload['foto_after_2']  = $finalPhotos['foto_after_2'];
+                $mainPayload['foto_after_3']  = $finalPhotos['foto_after_3'];
+                $mainPayload['foto_after_4']  = $finalPhotos['foto_after_4'];
+
+                // Kompatibilitas mundur dengan legacy foto_1..4
+                $mainPayload['foto_1']        = $finalPhotos['foto_before_1'];
+                $mainPayload['foto_2']        = $finalPhotos['foto_before_2'];
+                $mainPayload['foto_3']        = $finalPhotos['foto_before_3'];
+                $mainPayload['foto_4']        = $finalPhotos['foto_before_4'];
+
+                $mainPayload['has_barcode']   = $hasBarcode;
+                $mainPayload['has_rfid']      = $hasRfid;
+                $mainPayload['has_nti']       = $hasNti;
 
                 // Simpan / perbarui arsip siklus filling kempu per nilai reused_count
                 KempuCycleFillingModel::updateOrCreate(
@@ -1086,17 +1208,26 @@ class KempuProduksiController extends Controller
                         'reused_count'    => $currentReused,
                     ],
                     [
-                        'id_kempu'    => $kempu->id_kempu,
-                        'no_po'       => $noPo,
-                        'foto_1'      => $foto1,
-                        'foto_2'      => $foto2,
-                        'foto_3'      => $foto3,
-                        'foto_4'      => $foto4,
-                        'has_barcode' => $hasBarcode,
-                        'has_rfid'    => $hasRfid,
-                        'has_nti'     => $hasNti,
-                        'filled_at'   => now(),
-                        'created_by'  => $creatorId ?? Auth::id(),
+                        'id_kempu'       => $kempu->id_kempu,
+                        'no_po'          => $noPo,
+                        'foto_before_1'  => $finalPhotos['foto_before_1'],
+                        'foto_before_2'  => $finalPhotos['foto_before_2'],
+                        'foto_before_3'  => $finalPhotos['foto_before_3'],
+                        'foto_before_4'  => $finalPhotos['foto_before_4'],
+                        'foto_after_1'   => $finalPhotos['foto_after_1'],
+                        'foto_after_2'   => $finalPhotos['foto_after_2'],
+                        'foto_after_3'   => $finalPhotos['foto_after_3'],
+                        'foto_after_4'   => $finalPhotos['foto_after_4'],
+                        'foto_1'         => $finalPhotos['foto_before_1'],
+                        'foto_2'         => $finalPhotos['foto_before_2'],
+                        'foto_3'         => $finalPhotos['foto_before_3'],
+                        'foto_4'         => $finalPhotos['foto_before_4'],
+                        'is_draft'       => $isDraft,
+                        'has_barcode'    => $hasBarcode,
+                        'has_rfid'       => $hasRfid,
+                        'has_nti'        => $hasNti,
+                        'filled_at'      => $isDraft ? ($existingCycle?->filled_at ?? now()) : now(),
+                        'created_by'     => $creatorId ?? Auth::id(),
                     ]
                 );
             } elseif ($cardKey === 'cuci-kempu' || ($cardKey === 'prod-force' && in_array($forceTarget, ['PROD_CUCI_KEMPU', 'CUCI-KEMPU']))) {
@@ -1148,8 +1279,9 @@ class KempuProduksiController extends Controller
             ];
 
             if ($cardKey === 'scan-1-filling-kempu') {
-                $trackingMetadata['no_po'] = $noPo;
-                $trackingMetadata['photos'] = $uploadedPhotos;
+                $trackingMetadata['no_po']    = $noPo;
+                $trackingMetadata['is_draft'] = $isDraft;
+                $trackingMetadata['photos']   = $finalPhotos;
             }
 
             // Auto-insert step "Transfer Out To Produksi" di WPM jika kempu bypass langsung dari QC PM Release
@@ -1475,12 +1607,16 @@ class KempuProduksiController extends Controller
                             $mq->whereNotNull('foto_1')
                                 ->orWhereNotNull('foto_2')
                                 ->orWhereNotNull('foto_3')
-                                ->orWhereNotNull('foto_4');
+                                ->orWhereNotNull('foto_4')
+                                ->orWhereNotNull('foto_before_1')
+                                ->orWhereNotNull('foto_after_1');
                         })->orWhereHas('cycleFillings', function ($cq) {
                             $cq->whereNotNull('foto_1')
                                 ->orWhereNotNull('foto_2')
                                 ->orWhereNotNull('foto_3')
-                                ->orWhereNotNull('foto_4');
+                                ->orWhereNotNull('foto_4')
+                                ->orWhereNotNull('foto_before_1')
+                                ->orWhereNotNull('foto_after_1');
                         });
                     });
                 } elseif ($request->has_photo === 'no') {
@@ -1488,12 +1624,16 @@ class KempuProduksiController extends Controller
                         $mq->whereNotNull('foto_1')
                             ->orWhereNotNull('foto_2')
                             ->orWhereNotNull('foto_3')
-                            ->orWhereNotNull('foto_4');
+                            ->orWhereNotNull('foto_4')
+                            ->orWhereNotNull('foto_before_1')
+                            ->orWhereNotNull('foto_after_1');
                     })->whereDoesntHave('cycleFillings', function ($cq) {
                         $cq->whereNotNull('foto_1')
                             ->orWhereNotNull('foto_2')
                             ->orWhereNotNull('foto_3')
-                            ->orWhereNotNull('foto_4');
+                            ->orWhereNotNull('foto_4')
+                            ->orWhereNotNull('foto_before_1')
+                            ->orWhereNotNull('foto_after_1');
                     });
                 }
             }
@@ -1799,8 +1939,8 @@ class KempuProduksiController extends Controller
                 $no = 1;
                 foreach ($records as $item) {
                     $main = $item->main;
-                    $hasPhotos = ($main?->foto_1 || $main?->foto_2 || $main?->foto_3 || $main?->foto_4 ||
-                        $item->latestCycleFilling?->foto_1 || $item->latestCycleFilling?->foto_2) ? 'YA' : 'TIDAK';
+                    $hasPhotos = ($main?->foto_before_1 || $main?->foto_1 || $main?->foto_after_1 ||
+                        $item->latestCycleFilling?->foto_before_1 || $item->latestCycleFilling?->foto_1) ? 'YA' : 'TIDAK';
 
                     fputcsv($file, [
                         $no++,
@@ -1882,8 +2022,8 @@ class KempuProduksiController extends Controller
                 $no = 1;
                 foreach ($records as $item) {
                     $main = $item->main;
-                    $hasPhotos = ($main?->foto_1 || $main?->foto_2 || $main?->foto_3 || $main?->foto_4 ||
-                        $item->latestCycleFilling?->foto_1 || $item->latestCycleFilling?->foto_2) ? 'YA' : 'TIDAK';
+                    $hasPhotos = ($main?->foto_before_1 || $main?->foto_1 || $main?->foto_after_1 ||
+                        $item->latestCycleFilling?->foto_before_1 || $item->latestCycleFilling?->foto_1) ? 'YA' : 'TIDAK';
 
                     fputcsv($file, [
                         $no++,

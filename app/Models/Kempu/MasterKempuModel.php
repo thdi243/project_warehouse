@@ -48,6 +48,7 @@ class MasterKempuModel extends Model
     // 5. Produksi Cards
     const STATUS_PROD_TRANSFER_IN_WPM     = 'PROD_TRANSFER_IN_FROM_WPM';
     const STATUS_PROD_CUCI_KEMPU          = 'PROD_CUCI_KEMPU';
+    const STATUS_PROD_FILLING_DRAFT       = 'PROD_FILLING_DRAFT';
     const STATUS_PROD_FILLING_KEMPU       = 'PROD_FILLING_KEMPU';
     const STATUS_PROD_TRANSFER_OUT_WFG    = 'PROD_TRANSFER_OUT_TO_WFG';
     const STATUS_PROD_REPRO_KEMPU         = 'PROD_REPRO_KEMPU';
@@ -622,6 +623,14 @@ class MasterKempuModel extends Model
             return "Flow Salah! Kempu belum scan Filling Kempu oleh Tim Produksi.";
         }
 
+        // 12.5. Simpan Sementara / Draft Filling (Filling belum selesai, foto belum lengkap)
+        if (
+            in_array($clean, ['PROD_FILLING_DRAFT', 'FILLING_DRAFT', 'PROD_FILLING_IN_PROGRESS']) ||
+            str_contains($clean, 'FILLING_DRAFT')
+        ) {
+            return "Flow Salah! Kempu masih dalam status Simpan Sementara (Draft Filling). Silakan lanjutkan pengisian foto dan konfirmasi di menu Filling Kempu.";
+        }
+
         // 13. Selesai Filling (Scan 1 Filling selesai, belum di-QC After Filling)
         if (
             in_array($clean, ['PROD_FILLING_KEMPU', 'SCAN1_FILLED', 'SCAN_1_FILLED', 'SCAN_1_FILLING_KEMPU', 'QC_AFTER_FILLING_PENDING']) ||
@@ -669,7 +678,7 @@ class MasterKempuModel extends Model
             in_array($clean, ['PAS_TRANSFER_IN_FROM_BAS', 'PAS_RECEIVED', 'TRANSFER_IN_FROM_BAS']) ||
             (str_contains($clean, 'PAS') && str_contains($clean, 'TRANSFER_IN'))
         ) {
-            return "Flow Salah! Kempu belum scan Transfer Out to BAS oleh Tim PAS.";
+            return "Flow Salah! Kempu belum scan Transfer in From PAS oleh Tim WPM.";
         }
 
         // 19. Transfer Out to BAS (In Transit kempu kosong dari PAS kembali ke BAS WPM)

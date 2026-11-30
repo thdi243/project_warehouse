@@ -200,7 +200,7 @@
     <!-- MODAL CONFIRM KEMPU -->
     <div class="modal fade" id="modalKempuConfirm" tabindex="-1" aria-labelledby="modalKempuConfirmLabel"
         aria-hidden="true" data-bs-backdrop="static">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered {{ $card['key'] === 'scan-1-filling-kempu' ? 'modal-lg' : '' }}">
             <div class="modal-content border-0 shadow-lg">
                 <!-- Modal Header -->
                 <div class="modal-header bg-light border-bottom">
@@ -314,42 +314,107 @@
                             <div class="form-text fs-11 text-muted">Nomor PO wajib diisi saat proses pengisian muatan kempu.</div>
                         </div>
 
-                        <!-- Upload 4 Foto Kempu -->
+                        <!-- Upload 8 Foto Kempu (4 Before & 4 After) -->
                         <div class="mb-3">
-                            <label class="form-label fs-12 fw-bold text-body mb-2 d-flex align-items-center justify-content-between">
-                                <span><i class="ri-camera-lens-line text-success me-1"></i> Dokumentasi Foto Kempu:</span>
-                                <span class="text-muted fs-11 fw-normal">Maksimal 4 Foto</span>
-                            </label>
-                            <div class="row g-2">
-                                @for ($i = 1; $i <= 4; $i++)
-                                    <div class="col-6 col-sm-3">
-                                        <!-- Hidden Inputs (Kamera langsung & Galeri) -->
-                                        <input type="file" id="modalInputFoto{{ $i }}" class="d-none input-foto-kempu" data-index="{{ $i }}" accept="image/*" capture="environment">
-                                        <input type="file" id="modalInputFotoGallery{{ $i }}" class="d-none input-foto-kempu" data-index="{{ $i }}" accept="image/*">
-
-                                        <div class="border rounded-3 p-2 text-center position-relative photo-upload-box bg-light"
-                                             id="photoBox{{ $i }}" data-index="{{ $i }}" style="min-height: 118px; cursor: pointer; overflow: hidden;">
-                                            <div class="photo-placeholder d-flex flex-column align-items-center justify-content-center py-1" id="placeholderFoto{{ $i }}">
-                                                <i class="ri-camera-fill fs-22 text-success mb-1"></i>
-                                                <span class="fs-12 fw-semibold text-dark">Foto {{ $i }}</span>
-                                                <span class="fs-10 text-muted mb-2"><i class="ri-camera-line me-1"></i>Kamera</span>
-                                                <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-choose-gallery"
-                                                        data-index="{{ $i }}" style="font-size: 10px; border-radius: 8px;">
-                                                    <i class="ri-image-line me-1"></i>Galeri
-                                                </button>
-                                            </div>
-                                            <img src="" id="previewFoto{{ $i }}" class="img-fluid rounded d-none" style="max-height: 100px; width: 100%; object-fit: cover;">
-                                            <button type="button" class="btn btn-danger btn-xs position-absolute top-0 end-0 m-1 rounded-circle p-0 d-none btn-remove-photo"
-                                                    data-index="{{ $i }}" style="line-height: 1; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; z-index: 5;"
-                                                    title="Hapus Foto">
-                                                <i class="ri-close-line fs-12"></i>
-                                            </button>
-                                        </div>
+                            <!-- Alert jika kempu berstatus Draft -->
+                            <div id="alertFillingDraftBox" class="alert alert-warning py-2 px-3 mb-3 fs-12 d-none">
+                                <div class="d-flex align-items-center gap-2">
+                                    <i class="ri-file-edit-line fs-18 text-warning flex-shrink-0"></i>
+                                    <div>
+                                        <strong>Mode Lanjutan (Draft Tersimpan):</strong> Kempu ini sebelumnya telah disimpan sementara. Data No PO dan foto yang telah diunggah dimuat kembali. Silakan lengkapi sisa foto lalu konfirmasi selesai.
                                     </div>
-                                @endfor
+                                </div>
                             </div>
+
+                            <div class="d-flex align-items-center justify-content-between mb-2">
+                                <label class="form-label fs-13 fw-bold text-body mb-0">
+                                    <i class="ri-camera-lens-line text-success me-1"></i> Dokumentasi Foto Kempu (8 Foto):
+                                </label>
+                                <span class="badge bg-light text-dark border fs-12" id="totalPhotoBadge">
+                                    <span id="totalPhotosFilled">0</span> / 8 Foto Terisi
+                                </span>
+                            </div>
+
+                            <!-- 1. SECTION FOTO BEFORE (1 - 4) -->
+                            <div class="card border border-primary-subtle shadow-none mb-3 bg-light" style="border-radius: 10px;">
+                                <div class="card-header bg-primary bg-opacity-10 py-2 px-3 d-flex align-items-center justify-content-between border-bottom border-primary-subtle">
+                                    <span class="fs-12 fw-bold text-primary">
+                                        <i class="ri-camera-line me-1"></i> 1. Foto BEFORE Filling (Sebelum Pengisian)
+                                    </span>
+                                    <span class="badge bg-primary text-white fs-11" id="badgeBeforeCount">0 / 4 Foto</span>
+                                </div>
+                                <div class="card-body p-2">
+                                    <div class="row g-2">
+                                        @for ($i = 1; $i <= 4; $i++)
+                                            <div class="col-6 col-sm-3">
+                                                <input type="file" id="modalInputFoto_before_{{ $i }}" class="d-none input-foto-kempu" data-slot="before_{{ $i }}" accept="image/*" capture="environment">
+                                                <input type="file" id="modalInputFotoGallery_before_{{ $i }}" class="d-none input-foto-kempu" data-slot="before_{{ $i }}" accept="image/*">
+
+                                                <div class="border rounded-3 p-2 text-center position-relative photo-upload-box bg-white"
+                                                     id="photoBox_before_{{ $i }}" data-slot="before_{{ $i }}" style="min-height: 115px; cursor: pointer; overflow: hidden;">
+                                                    <div class="photo-placeholder d-flex flex-column align-items-center justify-content-center py-1" id="placeholderFoto_before_{{ $i }}">
+                                                        <i class="ri-camera-fill fs-22 text-primary mb-1"></i>
+                                                        <span class="fs-11 fw-semibold text-dark">Before {{ $i }}</span>
+                                                        <span class="fs-10 text-muted mb-2"><i class="ri-camera-line me-1"></i>Kamera</span>
+                                                        <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-choose-gallery"
+                                                                data-slot="before_{{ $i }}" style="font-size: 10px; border-radius: 8px;">
+                                                            <i class="ri-image-line me-1"></i>Galeri
+                                                        </button>
+                                                    </div>
+                                                    <img src="" id="previewFoto_before_{{ $i }}" class="img-fluid rounded d-none" style="max-height: 95px; width: 100%; object-fit: cover;">
+                                                    <button type="button" class="btn btn-danger btn-xs position-absolute top-0 end-0 m-1 rounded-circle p-0 d-none btn-remove-photo"
+                                                            data-slot="before_{{ $i }}" style="line-height: 1; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; z-index: 5;"
+                                                            title="Hapus Foto">
+                                                        <i class="ri-close-line fs-12"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        @endfor
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 2. SECTION FOTO AFTER (1 - 4) -->
+                            <div class="card border border-success-subtle shadow-none mb-2 bg-light" style="border-radius: 10px;">
+                                <div class="card-header bg-success bg-opacity-10 py-2 px-3 d-flex align-items-center justify-content-between border-bottom border-success-subtle">
+                                    <span class="fs-12 fw-bold text-success">
+                                        <i class="ri-checkbox-circle-line me-1"></i> 2. Foto AFTER Filling (Setelah Pengisian)
+                                    </span>
+                                    <span class="badge bg-success text-white fs-11" id="badgeAfterCount">0 / 4 Foto</span>
+                                </div>
+                                <div class="card-body p-2">
+                                    <div class="row g-2">
+                                        @for ($i = 1; $i <= 4; $i++)
+                                            <div class="col-6 col-sm-3">
+                                                <input type="file" id="modalInputFoto_after_{{ $i }}" class="d-none input-foto-kempu" data-slot="after_{{ $i }}" accept="image/*" capture="environment">
+                                                <input type="file" id="modalInputFotoGallery_after_{{ $i }}" class="d-none input-foto-kempu" data-slot="after_{{ $i }}" accept="image/*">
+
+                                                <div class="border rounded-3 p-2 text-center position-relative photo-upload-box bg-white"
+                                                     id="photoBox_after_{{ $i }}" data-slot="after_{{ $i }}" style="min-height: 115px; cursor: pointer; overflow: hidden;">
+                                                    <div class="photo-placeholder d-flex flex-column align-items-center justify-content-center py-1" id="placeholderFoto_after_{{ $i }}">
+                                                        <i class="ri-camera-fill fs-22 text-success mb-1"></i>
+                                                        <span class="fs-11 fw-semibold text-dark">After {{ $i }}</span>
+                                                        <span class="fs-10 text-muted mb-2"><i class="ri-camera-line me-1"></i>Kamera</span>
+                                                        <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-choose-gallery"
+                                                                data-slot="after_{{ $i }}" style="font-size: 10px; border-radius: 8px;">
+                                                            <i class="ri-image-line me-1"></i>Galeri
+                                                        </button>
+                                                    </div>
+                                                    <img src="" id="previewFoto_after_{{ $i }}" class="img-fluid rounded d-none" style="max-height: 95px; width: 100%; object-fit: cover;">
+                                                    <button type="button" class="btn btn-danger btn-xs position-absolute top-0 end-0 m-1 rounded-circle p-0 d-none btn-remove-photo"
+                                                            data-slot="after_{{ $i }}" style="line-height: 1; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; z-index: 5;"
+                                                            title="Hapus Foto">
+                                                        <i class="ri-close-line fs-12"></i>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        @endfor
+                                    </div>
+                                </div>
+                            </div>
+
                             <div class="form-text fs-11 text-muted mt-1">
-                                <i class="ri-information-line text-info me-1"></i>Klik kotak foto untuk langsung membuka <strong>Kamera</strong>, atau klik tombol <strong>Galeri</strong> untuk memilih file.
+                                <i class="ri-information-line text-info me-1"></i>Jika pengisian belum selesai, Anda dapat mengambil 4 foto Before terlebih dahulu lalu klik <strong>Simpan Sementara</strong>. Kempu dapat discan ulang nanti untuk melengkapi 4 foto After.
                             </div>
                         </div>
                     @endif
@@ -365,13 +430,28 @@
 
                     <!-- Action Button -->
                     <div class="pt-2 border-top">
-                        <button type="button"
-                            class="btn btn-{{ $card['badge_color'] }} btn-lg w-100 py-3 fw-bold fs-15 shadow-sm"
-                            id="btnModalConfirm">
-                            <i
-                                class="{{ $card['key'] === 'prod-force' ? 'ri-shield-flash-line' : 'ri-checkbox-circle-line' }} me-1"></i>
-                            {{ $card['key'] === 'prod-force' ? 'Eksekusi Force Decision' : 'Konfirmasi ' . $card['title'] }}
-                        </button>
+                        @if ($card['key'] === 'scan-1-filling-kempu')
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <button type="button"
+                                    class="btn btn-outline-warning btn-lg fw-bold fs-14 py-2 px-3 shadow-sm"
+                                    id="btnModalSaveDraft" title="Simpan sementara foto dan No PO agar kempu dapat discan ulang nanti">
+                                    <i class="ri-save-line me-1"></i> Simpan Sementara (Draft)
+                                </button>
+                                <button type="button"
+                                    class="btn btn-success btn-lg flex-grow-1 py-2 fw-bold fs-14 shadow-sm"
+                                    id="btnModalConfirm">
+                                    <i class="ri-checkbox-circle-line me-1"></i> Konfirmasi Selesai Filling
+                                </button>
+                            </div>
+                        @else
+                            <button type="button"
+                                class="btn btn-{{ $card['badge_color'] }} btn-lg w-100 py-3 fw-bold fs-15 shadow-sm"
+                                id="btnModalConfirm">
+                                <i
+                                    class="{{ $card['key'] === 'prod-force' ? 'ri-shield-flash-line' : 'ri-checkbox-circle-line' }} me-1"></i>
+                                {{ $card['key'] === 'prod-force' ? 'Eksekusi Force Decision' : 'Konfirmasi ' . $card['title'] }}
+                            </button>
+                        @endif
                     </div>
                 </div>
             </div>
@@ -388,9 +468,73 @@
             const CARD_KEY = "{{ $card['key'] }}";
             const CARD_TITLE = "{{ $card['title'] }}";
 
-            // State file foto terkompresi (Slot 1 - 4)
-            const selectedPhotos = { 1: null, 2: null, 3: null, 4: null };
+            // State file foto terkompresi & URL arsip (8 Slot: Before 1-4 & After 1-4)
+            const photoSlots = [
+                'before_1', 'before_2', 'before_3', 'before_4',
+                'after_1', 'after_2', 'after_3', 'after_4'
+            ];
+            const selectedPhotos = {};
+            const existingPhotoUrls = {};
+            photoSlots.forEach(s => {
+                selectedPhotos[s] = null;
+                existingPhotoUrls[s] = null;
+            });
+
             let activeCompressions = 0;
+
+            function updatePhotoCounts() {
+                let beforeCount = 0;
+                let afterCount = 0;
+                for (let i = 1; i <= 4; i++) {
+                    if (selectedPhotos['before_' + i] || existingPhotoUrls['before_' + i]) {
+                        beforeCount++;
+                    }
+                    if (selectedPhotos['after_' + i] || existingPhotoUrls['after_' + i]) {
+                        afterCount++;
+                    }
+                }
+                const totalFilled = beforeCount + afterCount;
+
+                $('#badgeBeforeCount').text(`${beforeCount} / 4 Foto`);
+                if (beforeCount === 4) {
+                    $('#badgeBeforeCount').removeClass('bg-primary bg-warning').addClass('bg-success');
+                } else {
+                    $('#badgeBeforeCount').removeClass('bg-success').addClass('bg-primary');
+                }
+
+                $('#badgeAfterCount').text(`${afterCount} / 4 Foto`);
+                if (afterCount === 4) {
+                    $('#badgeAfterCount').removeClass('bg-secondary bg-warning').addClass('bg-success');
+                } else {
+                    $('#badgeAfterCount').removeClass('bg-success').addClass(afterCount > 0 ? 'bg-warning' : 'bg-secondary');
+                }
+
+                $('#totalPhotosFilled').text(totalFilled);
+                if (totalFilled === 8) {
+                    $('#totalPhotoBadge').removeClass('bg-light text-dark').addClass('bg-success text-white');
+                } else {
+                    $('#totalPhotoBadge').removeClass('bg-success text-white').addClass('bg-light text-dark');
+                }
+
+                return { beforeCount, afterCount, totalFilled };
+            }
+
+            function resetPlaceholderHtml(slot) {
+                const isBefore = slot.startsWith('before_');
+                const idx = slot.split('_')[1];
+                const colorClass = isBefore ? 'text-primary' : 'text-success';
+                const label = isBefore ? `Before ${idx}` : `After ${idx}`;
+
+                $(`#placeholderFoto_${slot}`).html(`
+                    <i class="ri-camera-fill fs-22 ${colorClass} mb-1"></i>
+                    <span class="fs-11 fw-semibold text-dark">${label}</span>
+                    <span class="fs-10 text-muted mb-2"><i class="ri-camera-line me-1"></i>Kamera</span>
+                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-choose-gallery"
+                            data-slot="${slot}" style="font-size: 10px; border-radius: 8px;">
+                        <i class="ri-image-line me-1"></i>Galeri
+                    </button>
+                `).removeClass('d-none');
+            }
 
             // Fungsi kompresi gambar di browser (HTML5 Canvas)
             async function compressImage(file, maxDimension = 1600, quality = 0.8) {
@@ -458,12 +602,14 @@
                     $('#btnModalConfirm').prop('disabled', true).addClass('disabled').html(
                         '<i class="ri-loader-4-line ri-spin me-1"></i> Mengompres foto...'
                     );
+                    $('#btnModalSaveDraft').prop('disabled', true).addClass('disabled');
                 } else {
                     $('#btnModalConfirm').prop('disabled', false).removeClass('disabled').html(
                         CARD_KEY === 'prod-force' ?
                         '<i class="ri-shield-flash-line me-1"></i> Eksekusi Force Decision' :
-                        `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`
+                        (CARD_KEY === 'scan-1-filling-kempu' ? '<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi Selesai Filling' : `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`)
                     );
+                    $('#btnModalSaveDraft').prop('disabled', false).removeClass('disabled');
                 }
             }
 
@@ -784,30 +930,35 @@
                             </div>
                         `).removeClass('alert-danger alert-warning alert-success').addClass('alert-info').show();
                     } else if (CARD_KEY === 'scan-1-filling-kempu') {
-                        $('#modalInputNoPo').val('');
-                        for (let i = 1; i <= 4; i++) {
-                            selectedPhotos[i] = null;
-                            $('#modalInputFoto' + i).val('');
-                            $('#modalInputFotoGallery' + i).val('');
-                            const existingPhoto = (k.cycle_photos && k.cycle_photos['foto_' + i]) ? k.cycle_photos['foto_' + i] : null;
-                            if (existingPhoto) {
-                                $('#previewFoto' + i).attr('src', existingPhoto).removeClass('d-none');
-                                $('#placeholderFoto' + i).addClass('d-none');
-                                $(`.btn-remove-photo[data-index="${i}"]`).removeClass('d-none');
-                            } else {
-                                $('#previewFoto' + i).attr('src', '').addClass('d-none');
-                                $(`#placeholderFoto${i}`).html(`
-                                    <i class="ri-camera-fill fs-22 text-success mb-1"></i>
-                                    <span class="fs-12 fw-semibold text-dark">Foto ${i}</span>
-                                    <span class="fs-10 text-muted mb-2"><i class="ri-camera-line me-1"></i>Kamera</span>
-                                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-choose-gallery"
-                                            data-index="${i}" style="font-size: 10px; border-radius: 8px;">
-                                        <i class="ri-image-line me-1"></i>Galeri
-                                    </button>
-                                `).removeClass('d-none');
-                                $(`.btn-remove-photo[data-index="${i}"]`).addClass('d-none');
-                            }
+                        if (k.is_filling_draft) {
+                            $('#alertFillingDraftBox').removeClass('d-none');
+                            $('#modalInputNoPo').val(k.draft_no_po || k.no_po || '');
+                            $('#modalKempuNoPo').html(`<span class="badge bg-warning text-dark font-monospace">${k.draft_no_po || k.no_po} (Draft)</span>`);
+                        } else {
+                            $('#alertFillingDraftBox').addClass('d-none');
+                            $('#modalInputNoPo').val('');
+                            $('#modalKempuNoPo').html('<span class="badge bg-soft-warning text-warning border border-warning-subtle fw-normal">Menunggu Input PO</span>');
                         }
+
+                        photoSlots.forEach(slot => {
+                            selectedPhotos[slot] = null;
+                            $(`#modalInputFoto_${slot}`).val('');
+                            $(`#modalInputFotoGallery_${slot}`).val('');
+                            const existingPhoto = (k.cycle_photos && k.cycle_photos['foto_' + slot]) ? k.cycle_photos['foto_' + slot] : null;
+                            if (existingPhoto) {
+                                existingPhotoUrls[slot] = existingPhoto;
+                                $(`#previewFoto_${slot}`).attr('src', existingPhoto).removeClass('d-none');
+                                $(`#placeholderFoto_${slot}`).addClass('d-none');
+                                $(`.btn-remove-photo[data-slot="${slot}"]`).removeClass('d-none');
+                            } else {
+                                existingPhotoUrls[slot] = null;
+                                $(`#previewFoto_${slot}`).attr('src', '').addClass('d-none');
+                                resetPlaceholderHtml(slot);
+                                $(`.btn-remove-photo[data-slot="${slot}"]`).addClass('d-none');
+                            }
+                        });
+
+                        updatePhotoCounts();
 
                         let cuciBadge = '';
                         if (k.cuci_info && k.cuci_info.cuci_date && k.cuci_info.cuci_date !== '-') {
@@ -891,64 +1042,70 @@
                 if ($(e.target).closest('.btn-choose-gallery').length) return;
                 if ($(e.target).is('input[type="file"]')) return;
 
-                const idx = $(this).data('index');
-                // Klik kotak langsung membuka kamera
-                $(`#modalInputFoto${idx}`).trigger('click');
+                const slot = $(this).data('slot');
+                if (slot) {
+                    $(`#modalInputFoto_${slot}`).trigger('click');
+                }
             });
 
             // Klik tombol galeri membuka file picker tanpa capture kamera langsung
             $(document).on('click', '.btn-choose-gallery', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                const idx = $(this).data('index');
-                $(`#modalInputFotoGallery${idx}`).trigger('click');
+                const slot = $(this).data('slot');
+                if (slot) {
+                    $(`#modalInputFotoGallery_${slot}`).trigger('click');
+                }
             });
 
             $(document).on('change', '.input-foto-kempu', async function() {
                 const input = this;
-                const idx = $(input).data('index');
+                const slot = $(input).data('slot');
+                if (!slot) return;
+
                 if (input.files && input.files[0]) {
                     const rawFile = input.files[0];
 
-                    if (input.id === 'modalInputFoto' + idx) {
-                        $('#modalInputFotoGallery' + idx).val('');
+                    if (input.id === 'modalInputFoto_' + slot) {
+                        $('#modalInputFotoGallery_' + slot).val('');
                     } else {
-                        $('#modalInputFoto' + idx).val('');
+                        $('#modalInputFoto_' + slot).val('');
                     }
 
                     activeCompressions++;
                     updateSubmitButtonState();
 
                     // Tampilkan indikator proses kompresi
-                    $(`#placeholderFoto${idx}`).html(`
-                        <div class="spinner-border spinner-border-sm text-success mb-1" role="status"></div>
+                    $(`#placeholderFoto_${slot}`).html(`
+                        <div class="spinner-border spinner-border-sm text-primary mb-1" role="status"></div>
                         <span class="fs-11 text-muted d-block">Mengompres...</span>
                     `).removeClass('d-none');
 
                     try {
                         const compressedFile = await compressImage(rawFile, 1600, 0.8);
-                        selectedPhotos[idx] = compressedFile;
+                        selectedPhotos[slot] = compressedFile;
 
                         const reader = new FileReader();
                         reader.onload = function(e) {
-                            $(`#previewFoto${idx}`).attr('src', e.target.result).removeClass('d-none');
-                            $(`#placeholderFoto${idx}`).addClass('d-none');
-                            $(`.btn-remove-photo[data-index="${idx}"]`).removeClass('d-none');
+                            $(`#previewFoto_${slot}`).attr('src', e.target.result).removeClass('d-none');
+                            $(`#placeholderFoto_${slot}`).addClass('d-none');
+                            $(`.btn-remove-photo[data-slot="${slot}"]`).removeClass('d-none');
                         };
                         reader.readAsDataURL(compressedFile);
                     } catch (err) {
                         console.error('Gagal kompresi foto:', err);
-                        selectedPhotos[idx] = rawFile;
+                        selectedPhotos[slot] = rawFile;
                         const reader = new FileReader();
                         reader.onload = function(e) {
-                            $(`#previewFoto${idx}`).attr('src', e.target.result).removeClass('d-none');
-                            $(`#placeholderFoto${idx}`).addClass('d-none');
-                            $(`.btn-remove-photo[data-index="${idx}"]`).removeClass('d-none');
+                            $(`#previewFoto_${slot}`).attr('src', e.target.result).removeClass('d-none');
+                            $(`#placeholderFoto_${slot}`).addClass('d-none');
+                            $(`.btn-remove-photo[data-slot="${slot}"]`).removeClass('d-none');
                         };
                         reader.readAsDataURL(rawFile);
                     } finally {
                         activeCompressions = Math.max(0, activeCompressions - 1);
                         updateSubmitButtonState();
+                        updatePhotoCounts();
                     }
                 }
             });
@@ -956,21 +1113,17 @@
             $(document).on('click', '.btn-remove-photo', function(e) {
                 e.preventDefault();
                 e.stopPropagation();
-                const idx = $(this).data('index');
-                selectedPhotos[idx] = null;
-                $(`#modalInputFoto${idx}`).val('');
-                $(`#modalInputFotoGallery${idx}`).val('');
-                $(`#previewFoto${idx}`).attr('src', '').addClass('d-none');
-                $(`#placeholderFoto${idx}`).html(`
-                    <i class="ri-camera-fill fs-22 text-success mb-1"></i>
-                    <span class="fs-12 fw-semibold text-dark">Foto ${idx}</span>
-                    <span class="fs-10 text-muted mb-2"><i class="ri-camera-line me-1"></i>Kamera</span>
-                    <button type="button" class="btn btn-xs btn-outline-secondary py-0 px-2 btn-choose-gallery"
-                            data-index="${idx}" style="font-size: 10px; border-radius: 8px;">
-                        <i class="ri-image-line me-1"></i>Galeri
-                    </button>
-                `).removeClass('d-none');
+                const slot = $(this).data('slot');
+                if (!slot) return;
+
+                selectedPhotos[slot] = null;
+                existingPhotoUrls[slot] = null;
+                $(`#modalInputFoto_${slot}`).val('');
+                $(`#modalInputFotoGallery_${slot}`).val('');
+                $(`#previewFoto_${slot}`).attr('src', '').addClass('d-none');
+                resetPlaceholderHtml(slot);
                 $(this).addClass('d-none');
+                updatePhotoCounts();
             });
 
             // Reset saat modal ditutup
@@ -979,8 +1132,8 @@
                 $('#inputManualId').val('').focus();
             });
 
-            // Tombol Confirm Action di Dalam Modal
-            $('#btnModalConfirm').on('click', function() {
+            // Eksekusi Submit Form (Draft vs Final)
+            function executeFormSubmit(isDraft = false) {
                 if (!currentKempu) return;
 
                 if (activeCompressions > 0) {
@@ -995,11 +1148,34 @@
                         $('#modalInputNoPo').focus();
                         return;
                     }
+
+                    // Jika bukan draft (Konfirmasi Selesai), periksa kelengkapan 8 foto
+                    if (!isDraft) {
+                        const counts = updatePhotoCounts();
+                        if (counts.totalFilled < 8) {
+                            Swal.fire({
+                                title: 'Foto Belum Lengkap',
+                                html: `Anda baru mengisi <strong>${counts.totalFilled} dari 8 foto</strong> (Before: ${counts.beforeCount}/4, After: ${counts.afterCount}/4).<br><small class="text-muted">Untuk menyelesaikan tahap Filling, seluruh 8 foto Before & After wajib terisi.</small><br><br>Apakah Anda ingin <strong>Menyimpan Sementara (Draft)</strong> agar kempu ini dapat discan ulang nanti setelah pengisian selesai?`,
+                                icon: 'warning',
+                                showCancelButton: true,
+                                confirmButtonColor: '#f59e0b',
+                                cancelButtonColor: '#6c757d',
+                                confirmButtonText: '<i class="ri-save-line me-1"></i> Ya, Simpan Sementara (Draft)',
+                                cancelButtonText: 'Kembali & Lengkapi Foto'
+                            }).then((result) => {
+                                if (result.isConfirmed) {
+                                    executeFormSubmit(true);
+                                }
+                            });
+                            return;
+                        }
+                    }
                 }
 
-                const btn = $(this);
-                btn.prop('disabled', true).html(
-                    '<i class="ri-loader-4-line ri-spin me-1"></i> Memproses...');
+                const btn = isDraft ? $('#btnModalSaveDraft') : $('#btnModalConfirm');
+                const origHtml = btn.html();
+                $('#btnModalConfirm, #btnModalSaveDraft').prop('disabled', true);
+                btn.html('<i class="ri-loader-4-line ri-spin me-1"></i> Memproses...');
 
                 const formData = new FormData();
                 formData.append('_token', "{{ csrf_token() }}");
@@ -1014,11 +1190,13 @@
 
                 if (CARD_KEY === 'scan-1-filling-kempu') {
                     formData.append('no_po', $('#modalInputNoPo').val().trim());
-                    for (let i = 1; i <= 4; i++) {
-                        if (selectedPhotos[i]) {
-                            formData.append('foto_' + i, selectedPhotos[i]);
+                    formData.append('is_draft', isDraft ? 1 : 0);
+
+                    photoSlots.forEach(slot => {
+                        if (selectedPhotos[slot]) {
+                            formData.append('foto_' + slot, selectedPhotos[slot]);
                         }
-                    }
+                    });
                 }
 
                 $.ajax({
@@ -1028,20 +1206,18 @@
                     processData: false,
                     contentType: false,
                     success: function(res) {
-                        btn.prop('disabled', false).html(
-                            CARD_KEY === 'prod-force' ?
-                            '<i class="ri-shield-flash-line me-1"></i> Eksekusi Force Decision' :
-                            `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`
-                        );
+                        $('#btnModalConfirm, #btnModalSaveDraft').prop('disabled', false);
+                        btn.html(origHtml);
+
                         if (res.status) {
                             confirmModal.hide();
                             // playBeep('confirm');
 
                             Swal.fire({
-                                icon: 'success',
-                                title: 'Berhasil',
+                                icon: isDraft ? 'info' : 'success',
+                                title: isDraft ? 'Tersimpan Sementara' : 'Berhasil',
                                 html: res.message,
-                                timer: 2000,
+                                timer: isDraft ? 2800 : 2200,
                                 timerProgressBar: true,
                                 showConfirmButton: false
                             });
@@ -1051,9 +1227,8 @@
                         }
                     },
                     error: function(xhr) {
-                        btn.prop('disabled', false).html(
-                            `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`
-                        );
+                        $('#btnModalConfirm, #btnModalSaveDraft').prop('disabled', false);
+                        btn.html(origHtml);
                         // playBeep('error');
                         let msg = 'Terjadi kesalahan server saat memproses konfirmasi.';
                         if (xhr.responseJSON && xhr.responseJSON.message) {
@@ -1062,6 +1237,16 @@
                         Swal.fire('Gagal', msg, 'error');
                     }
                 });
+            }
+
+            // Tombol Confirm Action di Dalam Modal
+            $('#btnModalConfirm').on('click', function() {
+                executeFormSubmit(false);
+            });
+
+            // Tombol Simpan Sementara di Dalam Modal
+            $('#btnModalSaveDraft').on('click', function() {
+                executeFormSubmit(true);
             });
 
             // Manual Input Triggers
