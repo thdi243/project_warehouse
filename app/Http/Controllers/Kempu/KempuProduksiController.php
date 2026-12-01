@@ -953,14 +953,6 @@ class KempuProduksiController extends Controller
             ? strtoupper(trim($request->input('force_target', $request->input('target_status', ''))))
             : null;
 
-        $isBypassWpm = false;
-        $isTargetingTransferInWpm = ($cardKey === 'transfer-in-from-wpm') ||
-            ($cardKey === 'prod-force' && in_array($forceTarget ?? '', ['PROD_TRANSFER_IN_WPM', 'TRANSFER-IN-FROM-WPM']));
-
-        if ($isTargetingTransferInWpm) {
-            $isBypassWpm = self::isQcPmReleaseStatus($currentStatus);
-        }
-
         // Logika khusus per Card
         if ($cardKey === 'prod-force') {
             if (!$notes) {
@@ -1367,64 +1359,6 @@ class KempuProduksiController extends Controller
                 $trackingMetadata['no_po']    = $noPo;
                 $trackingMetadata['is_draft'] = $isDraft;
                 $trackingMetadata['photos']   = $finalPhotos;
-            }
-
-            // Auto-insert step "Transfer Out To Produksi" di WPM jika kempu bypass langsung dari QC PM Release
-            if ($isBypassWpm) {
-                // User ID 93 adalah akun dari database project_warehouse (BUKAN ID dari aplikasi/portal produksi)
-                $wpmWarehouseUserId = 48;
-                $wpmWarehouseUser   = User::find($wpmWarehouseUserId);
-
-                if (!$wpmWarehouseUser) {
-                    // Fallback jika belum ada di database lokal/baru
-                    DB::table('users')->insert([
-                        'id'           => 93,
-                        'username'     => 'wpm_system',
-                        'nama_lengkap' => 'WPM System (Warehouse)',
-                        'email'        => 'wpm_system@pt-bas.co.id',
-                        'password'     => bcrypt('wpm_auto_system_93'),
-                        'jabatan'      => 'operator',
-                        'departemen'   => 'Warehouse',
-                        'bagian'       => 'WPM',
-                        'is_active'    => 1,
-                        'created_at'   => now(),
-                        'updated_at'   => now(),
-                    ]);
-                    $wpmWarehouseUser = User::find($wpmWarehouseUserId);
-                }
-
-                $wpmOperatorName = $wpmWarehouseUser?->nama_lengkap
-                    ?? $wpmWarehouseUser?->username
-                    ?? $wpmWarehouseUser?->name
-                    ?? 'Foreman';
-
-                KempuTrackingHistoryModel::create([
-                    'kempu_master_id' => $kempu->id,
-                    'id_kempu'        => $kempu->id_kempu,
-                    'stage'           => 'WPM',
-                    'action'          => 'Transfer Out To Produksi',
-                    'action_result'   => 'SUCCESS',
-                    'from_location'   => MasterKempuModel::LOC_WPM,
-                    'to_location'     => MasterKempuModel::LOC_PRODUKSI,
-                    'reused_count'    => $currentReused,
-                    'condition'       => $condition,
-                    'notes'           => '[Fisik: Barcode: Ada, RFID: Ada, Kitir: Ada] [Input Manual] [Supervisi: Bypass Alur Status PAS]',
-                    'metadata'        => [
-                        'app_source'        => 'warehouse', // Sumber aplikasi adalah Warehouse (project_warehouse), bukan produksi
-                        'operator_name'     => $wpmOperatorName,
-                        'operator_email'    => $wpmWarehouseUser?->email ?? null,
-                        'operator_nik'      => $wpmWarehouseUser?->nik ?? null,
-                        'warehouse_user_id' => $wpmWarehouseUserId,
-                        'is_auto_step'      => true,
-                        'auto_reason'       => 'Bypass Transfer In from WPM (QC PM Released)',
-                        'previous_status'   => $currentStatus,
-                        'triggered_by'      => $operatorName,
-                        'triggered_source'  => $appSource,
-                    ],
-                    'created_by'      => $wpmWarehouseUserId, // Strictly ID 93 dari database project_warehouse
-                ]);
-
-                $trackingMetadata['is_wpm_bypassed'] = true;
             }
 
             KempuTrackingHistoryModel::create([
