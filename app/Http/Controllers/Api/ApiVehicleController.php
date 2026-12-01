@@ -69,10 +69,11 @@ class ApiVehicleController extends Controller
                 }
             }
 
-            // Default: hanya tampilkan kendaraan yang masih aktif di sistem vehicle (belum closed / check-out timbangan)
+            // Default: hanya tampilkan kendaraan yang masih aktif di area (belum timbangan_out / closed timbangan)
             if (!$request->boolean('include_closed', false)) {
-                $query->where('status', '!=', 'completed')
-                    ->whereNull('check_out_time');
+                $query->whereNotIn('status', ['completed', 'timbangan_out'])
+                    ->whereNull('check_out_time')
+                    ->whereNull('timbangan_out_time');
             }
 
             $query->orderBy('id', 'desc');
