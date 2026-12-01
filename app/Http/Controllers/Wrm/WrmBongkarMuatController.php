@@ -87,11 +87,19 @@ class WrmBongkarMuatController extends Controller
 
     public function approval()
     {
+        if (!auth()->user()->can('permission', 'verifikasi-bongkar-muat-wrm') && !auth()->user()->hasRole('verificator-bongkar-muat-wrm')) {
+            abort(403, 'Anda tidak memiliki izin (verifikasi-bongkar-muat-wrm) untuk mengakses halaman verifikasi.');
+        }
+
         return view('wrm.bongkar_muat.approval');
     }
 
     public function approvalData(Request $request)
     {
+        if (!auth()->user()->can('permission', 'verifikasi-bongkar-muat-wrm') && !auth()->user()->hasRole('verificator-bongkar-muat-wrm')) {
+            return response()->json(['status' => false, 'message' => 'Anda tidak memiliki izin (verifikasi-bongkar-muat-wrm).'], 403);
+        }
+
         $perPage = 10;
         $search = $request->input('search');
         $startDate = $request->input('start_date');
@@ -718,7 +726,15 @@ class WrmBongkarMuatController extends Controller
 
     public function validateOrder(Request $request, $id)
     {
+        if (!auth()->user()->can('permission', 'verifikasi-bongkar-muat-wrm') && !auth()->user()->hasRole('verificator-bongkar-muat-wrm')) {
+            return back()->with('error', 'Akses ditolak. Anda tidak memiliki izin verificator (verifikasi-bongkar-muat-wrm).');
+        }
+
         $order = WrmBongkarMuat::findOrFail($id);
+
+        if ($order->status !== 'finished') {
+            return back()->with('error', 'Order belum siap untuk diverifikasi.');
+        }
 
         $signaturePath = null;
         if ($request->boolean('use_stored_signature') && auth()->user()->signature) {

@@ -7,6 +7,8 @@
 @section('content')
     @php
         $insp = is_array($order->inspection_data) ? $order->inspection_data : [];
+        $canVerifyWrm = auth()->user()->can('permission', 'verifikasi-bongkar-muat-wrm') ||
+            auth()->user()->hasRole('verificator-bongkar-muat-wrm');
     @endphp
     <div class="page-content">
         <div class="container-fluid">
@@ -252,9 +254,16 @@
                                         @else
                                             <div class="py-2 text-primary"><i class="ri-check-double-line fs-24"></i><div class="small">Menunggu Verifikasi</div></div>
                                             @if ($order->status === 'finished')
-                                                <button type="button" class="btn btn-sm btn-success mt-2" data-bs-toggle="modal" data-bs-target="#modalTtdVerificator">
-                                                    Verifikasi Akhir
-                                                </button>
+                                                @if ($canVerifyWrm)
+                                                    <button type="button" class="btn btn-sm btn-success mt-2" data-bs-toggle="modal" data-bs-target="#modalTtdVerificator">
+                                                        Verifikasi Akhir
+                                                    </button>
+                                                @else
+                                                    <button type="button" class="btn btn-sm btn-secondary opacity-50 mt-2" style="cursor: not-allowed;" disabled
+                                                        title="Akses khusus Verificator (permission: verifikasi-bongkar-muat-wrm)">
+                                                        <i class="ri-lock-line me-1"></i>Verifikasi Akhir
+                                                    </button>
+                                                @endif
                                             @endif
                                         @endif
                                     </div>
@@ -366,38 +375,40 @@
         </div>
     </div>
 
-    {{-- Modal Verifikator --}}
-    <div class="modal fade" id="modalTtdVerificator" tabindex="-1" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title">Verifikasi Akhir Administrasi (WRM)</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <form action="{{ route('wrm.bongkar_muat.validate', $order->id) }}" method="POST">
-                    @csrf
-                    <div class="modal-body">
-                        <div class="mb-3">
-                            <label class="form-label">Catatan Verifikator (Opsional):</label>
-                            <textarea name="note" class="form-control" rows="2" placeholder="Catatan..."></textarea>
-                        </div>
-                        <div class="mb-3">
-                            <label class="form-label">Tanda Tangan Verifikator:</label>
-                            <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
-                                <canvas id="pad-verificator" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
-                                <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-verificator">Clear</button>
+    @if ($canVerifyWrm)
+        {{-- Modal Verifikator --}}
+        <div class="modal fade" id="modalTtdVerificator" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title">Verifikasi Akhir Administrasi (WRM)</h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <form action="{{ route('wrm.bongkar_muat.validate', $order->id) }}" method="POST">
+                        @csrf
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label class="form-label">Catatan Verifikator (Opsional):</label>
+                                <textarea name="note" class="form-control" rows="2" placeholder="Catatan..."></textarea>
                             </div>
-                            <input type="hidden" name="signature" id="sig-data-verificator" required>
+                            <div class="mb-3">
+                                <label class="form-label">Tanda Tangan Verifikator:</label>
+                                <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
+                                    <canvas id="pad-verificator" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
+                                    <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-verificator">Clear</button>
+                                </div>
+                                <input type="hidden" name="signature" id="sig-data-verificator" required>
+                            </div>
                         </div>
-                    </div>
-                    <div class="modal-footer">
-                        <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-success" id="btn-submit-verificator">Verifikasi Data</button>
-                    </div>
-                </form>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
+                            <button type="submit" class="btn btn-success" id="btn-submit-verificator">Verifikasi Data</button>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
-    </div>
+    @endif
 @endsection
 
 @section('scripts')
