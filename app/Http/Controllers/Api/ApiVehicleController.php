@@ -17,18 +17,9 @@ class ApiVehicleController extends Controller
     public function getBySpb(Request $request, $spb = null)
     {
         try {
-            $searchSpb = trim($spb ?? $request->input('spb', $request->input('no_spb', $request->input('search', ''))));
+            $searchSpb = trim((string) ($spb ?? $request->input('spb', $request->input('no_spb', $request->input('search', $request->input('q', ''))))));
 
-            if ($searchSpb === '') {
-                return response()->json([
-                    'status'  => 'error',
-                    'found'   => false,
-                    'message' => 'Parameter nomor SPB tidak boleh kosong. Gunakan parameter ?spb=... atau route /api/vehicle/spb/{spb}.',
-                    'data'    => null,
-                ], 400);
-            }
-
-            // Query khusus area WRM (B006) dan WPM (C001)
+            // Query khusus area WRM (B006) dan WPM (C001) yang memiliki No. SPB
             $query = VehicleTransaction::with([
                 'vehicle',
                 'targetLocation',
@@ -36,19 +27,30 @@ class ApiVehicleController extends Controller
                 'item',
                 'activeTracking',
             ])
+                ->whereNotNull('no_spb')
+                ->where('no_spb', '!=', '')
+                ->where('no_spb', '!=', '-')
                 ->where(function ($q) {
                     $q->whereHas('targetLocation', function ($tl) {
                         $tl->whereIn('s_loc', ['B006', 'C001'])
-                            ->orWhere('name',  'WRM')
-                            ->orWhere('name',  'WPM');
-                    });
+                            ->orWhere('name', 'LIKE', '%WRM%')
+                            ->orWhere('name', 'LIKE', '%WPM%');
+                    })
+                        ->orWhere('status', 'LIKE', '%wrm%')
+                        ->orWhere('status', 'LIKE', '%wpm%');
                 });
 
-            // Filter nomor SPB (mendukung exact atau partial search)
-            if ($request->boolean('exact', false)) {
-                $query->where('no_spb', $searchSpb);
-            } else {
-                $query->where('no_spb', 'LIKE', "%{$searchSpb}%");
+            // Jika parameter SPB diisi, filter berdasarkan SPB (mendukung exact atau partial search)
+            // Jika kosong, tampilkan semua data SPB WRM/WPM agar user bisa langsung pilih (select)
+            if ($searchSpb !== '') {
+                if ($request->boolean('exact', false)) {
+                    $query->where('no_spb', $searchSpb);
+                } else {
+                    $query->where(function ($q) use ($searchSpb) {
+                        $q->where('no_spb', 'LIKE', "%{$searchSpb}%")
+                            ->orWhereHas('vehicle', fn($v) => $v->where('no_pol', 'LIKE', "%{$searchSpb}%"));
+                    });
+                }
             }
 
             // Filter spesifik area jika diinginkan (opsional: ?area=wrm atau ?area=wpm)
@@ -67,14 +69,30 @@ class ApiVehicleController extends Controller
                 }
             }
 
-            $transactions = $query->orderBy('id', 'desc')->get();
+            // Filter opsional: hanya yang masih aktif (belum checkout) jika ?active_only=1
+            if ($request->boolean('active_only', false)) {
+                $query->whereNotIn('status', ['completed', 'timbangan_out'])
+                    ->whereNull('check_out_time');
+            }
+
+            $query->orderBy('id', 'desc');
+
+            // Opsional limit (contoh: ?limit=100)
+            if ($request->filled('limit') && is_numeric($request->input('limit'))) {
+                $query->limit((int) $request->input('limit'));
+            }
+
+            $transactions = $query->get();
 
             if ($transactions->isEmpty()) {
                 return response()->json([
                     'status'  => 'success',
                     'found'   => false,
-                    'message' => 'Data kendaraan WRM/WPM untuk SPB "' . $searchSpb . '" tidak ditemukan.',
-                    'data'    => null,
+                    'total'   => 0,
+                    'message' => $searchSpb !== ''
+                        ? 'Data kendaraan WRM/WPM untuk SPB "' . $searchSpb . '" tidak ditemukan.'
+                        : 'Belum ada data kendaraan WRM/WPM dengan nomor SPB.',
+                    'data'    => $request->boolean('single', false) ? null : [],
                 ]);
             }
 
@@ -103,14 +121,14 @@ class ApiVehicleController extends Controller
                     'jenis_bahan'    => $tx->item ? $tx->item->name : null,
                     'qty'            => $tx->qty_spb,
                 ];
-            });
+            })->values();
 
-            // Jika hanya 1 data, langsung kembalikan object tunggal agar mudah dipakai di frontend/sistem lain
-            $data = $mapped->count() === 1 ? $mapped->first() : $mapped;
+            $data = $request->boolean('single', false) ? $mapped->first() : $mapped;
 
             return response()->json([
                 'status'  => 'success',
                 'found'   => true,
+                'total'   => $mapped->count(),
                 'message' => 'Data kendaraan berhasil ditemukan.',
                 'data'    => $data,
             ]);
