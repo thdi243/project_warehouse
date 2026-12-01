@@ -46,9 +46,9 @@
                 @endcan
                 @can('permission', 'dashboard-bongkar-muat')
                     <li class="nav-item">
-                        <a href="{{ route('dashboard.wfg.bongkar-muat') }}"
-                            class="nav-link {{ request()->routeIs('dashboard.wfg.bongkar-muat') ? 'active' : '' }}">
-                            <i class="mdi mdi-truck-cargo-container"></i>Bongkar Muat WFG </a>
+                        <a href="{{ route('dashboard.bongkar-muat') }}"
+                            class="nav-link {{ request()->routeIs('dashboard.bongkar-muat', 'dashboard.wfg.bongkar-muat') ? 'active' : '' }}">
+                            <i class="mdi mdi-truck-cargo-container"></i>Bongkar Muat </a>
                     </li>
                 @endcan
                 @can('permission', 'dashboard-vehicle-monitoring')

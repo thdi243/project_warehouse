@@ -5,7 +5,7 @@ use App\Http\Controllers\Dashboard\IkatTerpalDashboardController;
 use App\Http\Controllers\Dashboard\P2hDashboardController;
 use App\Http\Controllers\Dashboard\RakDashboardController;
 use App\Http\Controllers\Dashboard\UserDashboardController;
-use App\Http\Controllers\Dashboard\WfgBongkarMuatDashboardController;
+use App\Http\Controllers\Dashboard\BongkarMuatDashboardController;
 use App\Http\Controllers\Dashboard\WrmInventoryController;
 use App\Http\Controllers\Dashboard\WspManRakController;
 use App\Http\Controllers\NotificationController;
@@ -73,14 +73,25 @@ Route::prefix('dashboard')->group(function () {
         Route::get('/inventory/location-layout', [WrmInventoryController::class, 'getLocationLayout']);
     });
 
-    // WFG Bongkar Muat Dashboard
+    // All-Section Bongkar Muat Dashboard (WFG, WRM, WPM)
+    Route::prefix('bongkar-muat')->group(function () {
+        Route::get('/kpi',               [BongkarMuatDashboardController::class, 'getKpi']);
+        Route::get('/wavepick-status',   [BongkarMuatDashboardController::class, 'getWavepickByStatus']);
+        Route::get('/chart-trend',       [BongkarMuatDashboardController::class, 'getChartTrend']);
+        Route::get('/chart-status',      [BongkarMuatDashboardController::class, 'getChartStatus']);
+        Route::get('/chart-destination', [BongkarMuatDashboardController::class, 'getChartDestination']);
+        Route::get('/loading-visual',    [BongkarMuatDashboardController::class, 'getLoadingVisual']);
+        Route::get('/live-monitor',      [BongkarMuatDashboardController::class, 'getLoadingVisual']);
+    });
+
+    // Backward-compatible WFG Bongkar Muat Dashboard routes
     Route::prefix('wfg')->group(function () {
-        Route::get('/bongkar-muat/kpi',          [WfgBongkarMuatDashboardController::class, 'getKpi']);
-        Route::get('/bongkar-muat/wavepick-status', [WfgBongkarMuatDashboardController::class, 'getWavepickByStatus']);
-        Route::get('/bongkar-muat/chart-trend',  [WfgBongkarMuatDashboardController::class, 'getChartTrend']);
-        Route::get('/bongkar-muat/chart-status', [WfgBongkarMuatDashboardController::class, 'getChartStatus']);
-        Route::get('/bongkar-muat/chart-destination', [WfgBongkarMuatDashboardController::class, 'getChartDestination']);
-        Route::get('/bongkar-muat/loading-visual', [WfgBongkarMuatDashboardController::class, 'getLoadingVisual']);
+        Route::get('/bongkar-muat/kpi',          [BongkarMuatDashboardController::class, 'getKpi']);
+        Route::get('/bongkar-muat/wavepick-status', [BongkarMuatDashboardController::class, 'getWavepickByStatus']);
+        Route::get('/bongkar-muat/chart-trend',  [BongkarMuatDashboardController::class, 'getChartTrend']);
+        Route::get('/bongkar-muat/chart-status', [BongkarMuatDashboardController::class, 'getChartStatus']);
+        Route::get('/bongkar-muat/chart-destination', [BongkarMuatDashboardController::class, 'getChartDestination']);
+        Route::get('/bongkar-muat/loading-visual', [BongkarMuatDashboardController::class, 'getLoadingVisual']);
     });
 
     // WSP
@@ -289,5 +300,3 @@ Route::prefix('kempu')->name('api.kempu.')->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::match(['get', 'post'], '/fonnte/webhook', [\App\Http\Controllers\Api\FonnteWebhookController::class, 'handleWebhook'])->name('api.fonnte.webhook');
-
-

@@ -7,7 +7,7 @@ use App\Http\Controllers\Admin\UserPermissionController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\Dashboard\BpsDashboardController;
 use App\Http\Controllers\Dashboard\IkatTerpalDashboardController;
-use App\Http\Controllers\Dashboard\WfgBongkarMuatDashboardController;
+use App\Http\Controllers\Dashboard\BongkarMuatDashboardController;
 use App\Http\Controllers\Dashboard\WrmInventoryController;
 use App\Http\Controllers\Dashboard\StockOpnameDashboardController;
 use App\Http\Controllers\Dashboard\KempuDashboardController;
@@ -144,7 +144,8 @@ Route::middleware('auth')->group(function () {
 
             Route::get('/ikat-terpal', [IkatTerpalDashboardController::class, 'index'])->name('dashboard.ikat-terpal');
             Route::get('/wrm/index', [WrmInventoryController::class, 'index'])->name('dashboard.wrm.index')->middleware(['permission:dashboard-wrm']);
-            Route::get('/wfg/bongkar-muat', [WfgBongkarMuatDashboardController::class, 'index'])->name('dashboard.wfg.bongkar-muat');
+            Route::get('/bongkar-muat', [BongkarMuatDashboardController::class, 'index'])->name('dashboard.bongkar-muat');
+            Route::get('/wfg/bongkar-muat', [BongkarMuatDashboardController::class, 'index'])->name('dashboard.wfg.bongkar-muat');
 
             // Vehicle Monitoring Dashboard
             Route::get('/vehicle', [VehicleTrackingController::class, 'dashboard'])->name('dashboard.vehicle')
