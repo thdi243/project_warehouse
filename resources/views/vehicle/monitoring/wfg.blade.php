@@ -149,6 +149,7 @@
                                             <th>Waktu</th>
                                             <th>No. Polisi</th>
                                             <th>Vendor</th>
+                                            <th>No. ECP</th>
                                             @if ($canAdminWfg)
                                                 <th>Durasi Aktivitas</th>
                                             @endif
@@ -157,7 +158,7 @@
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td colspan="{{ $canAdminWfg ? 10 : 5 }}" class="text-center py-4 text-muted">
+                                            <td colspan="{{ $canAdminWfg ? 7 : 6 }}" class="text-center py-4 text-muted">
                                                 Loading data...</td>
                                         </tr>
                                     </tbody>
@@ -313,7 +314,7 @@
             const canPengawasWfg = {{ $canPengawasWfg ? 'true' : 'false' }};
             const canAdminWfg = {{ $canAdminWfg ? 'true' : 'false' }};
             const canUpdateForeman = {{ $canUpdateForeman ? 'true' : 'false' }};
-            const totalCols = canAdminWfg ? 10 : 5;
+            const totalCols = canAdminWfg ? 7 : 6;
 
             function formatDuration(diffSeconds) {
                 if (isNaN(diffSeconds) || diffSeconds < 0) return '0d';
@@ -399,11 +400,13 @@
                         const noPol = (tx.no_pol || '').toLowerCase();
                         const vendor = (tx.vendor || '').toLowerCase();
                         const noSpb = (tx.no_spb || '').toLowerCase();
+                        const noEcp = (tx.no_ecp || '').toLowerCase();
                         const driver = (tx.nama_driver || '').toLowerCase();
                         const item = (tx.item_name || '').toLowerCase();
                         return noPol.includes(searchQuery) ||
                             vendor.includes(searchQuery) ||
                             noSpb.includes(searchQuery) ||
+                            noEcp.includes(searchQuery) ||
                             driver.includes(searchQuery) ||
                             item.includes(searchQuery);
                     });
@@ -624,6 +627,10 @@
                             `;
                         }
 
+                        const ecpHtml = tx.no_ecp ?
+                            `<span class="badge bg-soft-info text-info fs-12 fw-semibold"><i class="ri-file-text-line me-1"></i>${tx.no_ecp}</span>` :
+                            `<span class="text-muted small">-</span>`;
+
                         html += `<tr id="row-${tx.id}">
                             <td class="text-center">${antrianBadge}</td>
                             <td>${timelineHtml}</td>
@@ -639,6 +646,7 @@
                                 <strong>${tx.vendor || '-'}</strong><br>
                                 <small class="text-muted">Driver: ${tx.nama_driver || '-'} (${tx.no_hp_driver || '-'})</small>
                             </td>
+                            <td>${ecpHtml}</td>
                             ${detailsHtml}
                             <td class="text-center">
                                 ${actionBtn}

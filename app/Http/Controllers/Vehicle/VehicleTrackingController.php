@@ -1132,10 +1132,80 @@ class VehicleTrackingController extends Controller
     }
 
     /**
+     * Helper: Bangun peta No. ECP aktif dari form Bongkar/Muat berdasarkan No. Polisi
+     * (menghindari N+1 query untuk kolom bayangan No. ECP di Vehicle Monitoring).
+     */
+    private function buildActiveEcpMap(string $modelClass): array
+    {
+        try {
+            $cutoffDate = Carbon::today()->subDays(3)->toDateString();
+
+            $forms = $modelClass::query()
+                ->select('id', 'no_mobil', 'no_ecp', 'status', 'tanggal')
+                ->whereNotNull('no_mobil')
+                ->where('no_mobil', '!=', '')
+                ->whereNotNull('no_ecp')
+                ->where('no_ecp', '!=', '')
+                ->where(function ($q) use ($cutoffDate) {
+                    $q->whereIn('status', ['draft', 'submitted', 'approved', 'finished'])
+                        ->orWhereDate('tanggal', '>=', $cutoffDate);
+                })
+                ->orderByDesc('id')
+                ->get();
+
+            $exactMap = [];
+            $suffixMap = [];
+
+            foreach ($forms as $form) {
+                $clean = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) $form->no_mobil));
+                $ecp = trim((string) $form->no_ecp);
+                if ($clean === '' || $ecp === '') continue;
+
+                if (!isset($exactMap[$clean])) {
+                    $exactMap[$clean] = $ecp;
+                }
+
+                $suffix = preg_replace('/^[A-Z]{1,2}/', '', $clean);
+                if (strlen($suffix) >= 3 && !isset($suffixMap[$suffix])) {
+                    $suffixMap[$suffix] = $ecp;
+                }
+            }
+
+            return ['exact' => $exactMap, 'suffix' => $suffixMap];
+        } catch (\Throwable $th) {
+            Log::warning("[VehicleTracking] Gagal memuat peta No. ECP dari {$modelClass}: " . $th->getMessage());
+            return ['exact' => [], 'suffix' => []];
+        }
+    }
+
+    /**
+     * Helper: Resolusi No. ECP untuk sebuah No. Polisi dari peta ECP aktif.
+     */
+    private function resolveEcpFromMap(?string $noPol, array $ecpMap): ?string
+    {
+        if (empty($noPol)) return null;
+        $clean = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $noPol));
+        if ($clean === '') return null;
+
+        if (isset($ecpMap['exact'][$clean])) {
+            return $ecpMap['exact'][$clean];
+        }
+
+        $suffix = preg_replace('/^[A-Z]{1,2}/', '', $clean);
+        if (strlen($suffix) >= 3 && isset($ecpMap['suffix'][$suffix])) {
+            return $ecpMap['suffix'][$suffix];
+        }
+
+        return null;
+    }
+
+    /**
      * Get JSON data for WPM Unloading Area.
      */
     public function wpmData()
     {
+        $ecpMap = $this->buildActiveEcpMap(\App\Models\Wpm\WpmBongkarMuat::class);
+
         $queue = VehicleTransaction::with(['vehicle', 'item', 'activeTracking', 'targetLocation'])
             ->where(function ($q) {
                 $q->where('status', 'wpm')
@@ -1146,16 +1216,18 @@ class VehicleTrackingController extends Controller
             ->whereNotIn('status', ['completed', 'timbangan_out'])
             ->orderBy('check_in_time', 'asc')
             ->get()
-            ->map(function ($tx) {
+            ->map(function ($tx) use ($ecpMap) {
                 $tracking = $tx->activeTracking;
                 $arrivalTime = $tracking ? $tracking->arrival_time : $tx->check_in_time;
                 $actionName = $tx->jenis === 'bongkaran' ? 'Bongkar' : 'Muat';
                 $isOvernight = $tx->check_in_time ? $tx->check_in_time->lt(Carbon::today()) : false;
+                $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
 
                 return [
                     'id' => $tx->id,
                     'is_overnight' => $isOvernight,
-                    'no_pol' => $tx->vehicle ? $tx->vehicle->no_pol : 'N/A',
+                    'no_pol' => $noPol,
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,
@@ -1752,6 +1824,8 @@ class VehicleTrackingController extends Controller
      */
     public function wrmData()
     {
+        $ecpMap = $this->buildActiveEcpMap(\App\Models\Wrm\WrmBongkarMuat::class);
+
         $queue = VehicleTransaction::with(['vehicle', 'item', 'activeTracking', 'targetLocation'])
             ->where(function ($q) {
                 $q->where('status', 'wrm_bongkar')
@@ -1762,16 +1836,18 @@ class VehicleTrackingController extends Controller
             ->whereNotIn('status', ['completed', 'timbangan_out'])
             ->orderBy('check_in_time', 'asc')
             ->get()
-            ->map(function ($tx) {
+            ->map(function ($tx) use ($ecpMap) {
                 $tracking = $tx->activeTracking;
                 $arrivalTime = $tracking ? $tracking->arrival_time : $tx->check_in_time;
                 $actionName = $tx->jenis === 'bongkaran' ? 'Bongkar' : 'Muat';
                 $isOvernight = $tx->check_in_time ? $tx->check_in_time->lt(Carbon::today()) : false;
+                $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
 
                 return [
                     'id' => $tx->id,
                     'is_overnight' => $isOvernight,
-                    'no_pol' => $tx->vehicle ? $tx->vehicle->no_pol : 'N/A',
+                    'no_pol' => $noPol,
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,
@@ -1984,21 +2060,26 @@ class VehicleTrackingController extends Controller
      */
     public function wfgData()
     {
+        // Mencakup Form Muat maupun Form Bongkar di WFG (tabel bongkar_muats)
+        $ecpMap = $this->buildActiveEcpMap(\App\Models\Wfg\BongkarMuat::class);
+
         $queue = VehicleTransaction::with(['vehicle', 'item', 'targetLocation', 'activeTracking'])
             ->where('status', 'wfg')
             ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
             ->get()
-            ->map(function ($tx) {
+            ->map(function ($tx) use ($ecpMap) {
                 $tracking = $tx->activeTracking;
 
                 $arrivalTime = $tracking ? $tracking->arrival_time : $tx->check_in_time;
                 $isOvernight = $tx->queue_taken_time ? $tx->queue_taken_time->lt(Carbon::today()) : ($tx->created_at ? $tx->created_at->lt(Carbon::today()) : false);
+                $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
 
                 return [
                     'id' => $tx->id,
                     'no_antrian' => $tx->no_antrian,
                     'is_overnight' => $isOvernight,
-                    'no_pol' => $tx->vehicle->no_pol,
+                    'no_pol' => $noPol,
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,
@@ -2223,21 +2304,26 @@ class VehicleTrackingController extends Controller
      */
     public function smuData()
     {
+        // Mencakup Form Muat maupun Form Bongkar di WFG/SMU (tabel bongkar_muats)
+        $ecpMap = $this->buildActiveEcpMap(\App\Models\Wfg\BongkarMuat::class);
+
         $queue = VehicleTransaction::with(['vehicle', 'item', 'activeTracking'])
             ->where('status', 'smu')
             ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
             ->get()
-            ->map(function ($tx) {
+            ->map(function ($tx) use ($ecpMap) {
                 $tracking = $tx->activeTracking;
 
                 $arrivalTime = $tracking ? $tracking->arrival_time : $tx->check_in_time;
                 $isOvernight = $tx->queue_taken_time ? $tx->queue_taken_time->lt(Carbon::today()) : ($tx->created_at ? $tx->created_at->lt(Carbon::today()) : false);
+                $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
 
                 return [
                     'id' => $tx->id,
                     'no_antrian' => $tx->no_antrian,
                     'is_overnight' => $isOvernight,
-                    'no_pol' => $tx->vehicle ? $tx->vehicle->no_pol : 'N/A',
+                    'no_pol' => $noPol,
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,

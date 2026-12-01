@@ -67,6 +67,7 @@
                                             <th>Waktu</th>
                                             <th>No. Polisi</th>
                                             <th>Vendor</th>
+                                            <th>No. ECP</th>
                                             @if ($canAdminSmu)
                                                 <th>Durasi Aktivitas</th>
                                             @endif
@@ -75,7 +76,7 @@
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td colspan="{{ $canAdminSmu ? 9 : 5 }}" class="text-center py-4 text-muted">
+                                            <td colspan="{{ $canAdminSmu ? 7 : 6 }}" class="text-center py-4 text-muted">
                                                 Loading data...</td>
                                         </tr>
                                     </tbody>
@@ -231,7 +232,7 @@
             const canPengawasSmu = {{ $canPengawasSmu ? 'true' : 'false' }};
             const canAdminSmu = {{ $canAdminSmu ? 'true' : 'false' }};
             const canUpdateForeman = {{ $canUpdateForeman ? 'true' : 'false' }};
-            const totalCols = canAdminSmu ? 9 : 5;
+            const totalCols = canAdminSmu ? 7 : 6;
 
             function formatDuration(diffSeconds) {
                 if (isNaN(diffSeconds) || diffSeconds < 0) return '0d';
@@ -276,7 +277,8 @@
                     filtered = allSmuData.filter(function(tx) {
                         const noPol = (tx.no_pol || '').toLowerCase();
                         const vendor = (tx.vendor || '').toLowerCase();
-                        return noPol.includes(searchQuery) || vendor.includes(searchQuery);
+                        const noEcp = (tx.no_ecp || '').toLowerCase();
+                        return noPol.includes(searchQuery) || vendor.includes(searchQuery) || noEcp.includes(searchQuery);
                     });
                 }
 
@@ -485,6 +487,10 @@
                             `;
                         }
 
+                        const ecpHtml = tx.no_ecp ?
+                            `<span class="badge bg-soft-info text-info fs-12 fw-semibold"><i class="ri-file-text-line me-1"></i>${tx.no_ecp}</span>` :
+                            `<span class="text-muted small">-</span>`;
+
                         html += `<tr id="row-${tx.id}">
                             <td class="text-center">${antrianBadge}</td>
                             <td>${timelineHtml}</td>
@@ -500,6 +506,7 @@
                                 <strong>${tx.vendor || '-'}</strong><br>
                                 <small class="text-muted">Driver: ${tx.nama_driver || '-'} (${tx.no_hp_driver || '-'})</small>
                             </td>
+                            <td>${ecpHtml}</td>
                             ${detailsHtml}
                             <td class="text-center">
                                 ${actionBtn}

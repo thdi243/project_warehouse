@@ -67,6 +67,7 @@
                                             <th>Waktu</th>
                                             <th>No. Polisi</th>
                                             <th>Vendor</th>
+                                            <th>No. ECP</th>
                                             @if ($canAdminWpm)
                                                 <th>Item</th>
                                                 <th>No. SPB / Qty</th>
@@ -79,7 +80,7 @@
                                     </thead>
                                     <tbody>
                                         <tr>
-                                            <td colspan="{{ $canAdminWpm ? 10 : 5 }}" class="text-center py-4 text-muted">
+                                            <td colspan="{{ $canAdminWpm ? 11 : 6 }}" class="text-center py-4 text-muted">
                                                 Loading data...</td>
                                         </tr>
                                     </tbody>
@@ -227,7 +228,7 @@
         $(document).ready(function() {
             const canPengawasWpm = {{ $canPengawasWpm ? 'true' : 'false' }};
             const canAdminWpm = {{ $canAdminWpm ? 'true' : 'false' }};
-            const totalCols = canAdminWpm ? 10 : 5;
+            const totalCols = canAdminWpm ? 11 : 6;
 
             function formatDuration(diffSeconds) {
                 if (isNaN(diffSeconds) || diffSeconds < 0) return '0d';
@@ -274,9 +275,10 @@
                         const noPol = (tx.no_pol || '').toLowerCase();
                         const vendor = (tx.vendor || '').toLowerCase();
                         const noSpb = (tx.no_spb || '').toLowerCase();
+                        const noEcp = (tx.no_ecp || '').toLowerCase();
                         const item = (tx.item_name || '').toLowerCase();
                         return noPol.includes(searchQuery) || vendor.includes(searchQuery) ||
-                            noSpb.includes(searchQuery) || item.includes(searchQuery);
+                            noSpb.includes(searchQuery) || noEcp.includes(searchQuery) || item.includes(searchQuery);
                     });
                 }
 
@@ -432,6 +434,10 @@
                             `;
                         }
 
+                        const ecpHtml = tx.no_ecp ?
+                            `<span class="badge bg-soft-info text-info fs-12 fw-semibold"><i class="ri-file-text-line me-1"></i>${tx.no_ecp}</span>` :
+                            `<span class="text-muted small">-</span>`;
+
                         html += `<tr id="row-${tx.id}">
                             <td>${index + 1}</td>
                             <td>${timelineHtml}</td>
@@ -447,6 +453,7 @@
                                 <strong>${tx.vendor || '-'}</strong><br>
                                 <small class="text-muted">Driver: ${tx.nama_driver || '-'} (${tx.no_hp_driver || '-'})</small>
                             </td>
+                            <td>${ecpHtml}</td>
                             ${detailsHtml}
                             <td class="text-center">
                                 ${actionBtn}
