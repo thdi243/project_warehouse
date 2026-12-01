@@ -69,9 +69,9 @@ class ApiVehicleController extends Controller
                 }
             }
 
-            // Filter opsional: hanya yang masih aktif (belum checkout) jika ?active_only=1
-            if ($request->boolean('active_only', false)) {
-                $query->whereNotIn('status', ['completed', 'timbangan_out'])
+            // Default: hanya tampilkan kendaraan yang masih aktif di sistem vehicle (belum closed / check-out timbangan)
+            if (!$request->boolean('include_closed', false)) {
+                $query->where('status', '!=', 'completed')
                     ->whereNull('check_out_time');
             }
 
