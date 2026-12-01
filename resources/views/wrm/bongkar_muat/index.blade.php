@@ -455,16 +455,18 @@
                                         <button type="button" class="btn btn-soft-info btn-sm btn-detail" data-order="${orderJson}" title="Quick View Detail">
                                             <i class="ri-eye-line"></i>
                                         </button>
-                                        ${order.status === 'draft' ? 
-                                            `<a href="${editDraftUrl}" class="btn btn-soft-primary btn-sm" title="Resume Draft"><i class="ri-edit-line"></i></a>` : 
-                                            `<button type="button" class="btn btn-soft-primary btn-sm btn-edit" data-order="${orderJson}" title="Edit Data"><i class="ri-edit-line"></i></button>`
-                                        }
-                                        <button type="button" class="btn btn-soft-danger btn-sm btn-delete" data-id="${order.id}" title="Delete">
-                                            <i class="ri-delete-bin-line"></i>
-                                        </button>
-                                        <button type="button" class="btn btn-soft-warning btn-sm btn-follow-up-checker" data-id="${order.id}" title="Follow Up Checker" ${(order.status === 'submitted' || order.status === 'draft' || order.status === 'approved') && order.checker_id ? '' : 'disabled'}>
-                                            <i class="ri-notification-3-line"></i>
-                                        </button>
+                                        @can('permission', 'data-bongkar-muat-wrm-plus')
+                                            ${order.status === 'draft' ? 
+                                                `<a href="${editDraftUrl}" class="btn btn-soft-primary btn-sm" title="Resume Draft"><i class="ri-edit-line"></i></a>` : 
+                                                `<button type="button" class="btn btn-soft-primary btn-sm btn-edit" data-order="${orderJson}" title="Edit Data"><i class="ri-edit-line"></i></button>`
+                                            }
+                                            <button type="button" class="btn btn-soft-danger btn-sm btn-delete" data-id="${order.id}" title="Delete">
+                                                <i class="ri-delete-bin-line"></i>
+                                            </button>
+                                            <button type="button" class="btn btn-soft-warning btn-sm btn-follow-up-checker" data-id="${order.id}" title="Follow Up Checker" ${(order.status === 'submitted' || order.status === 'draft' || order.status === 'approved') && order.checker_id ? '' : 'disabled'}>
+                                                <i class="ri-notification-3-line"></i>
+                                            </button>
+                                        @endcan
                                         <button type="button" class="btn btn-soft-success btn-sm btn-download" data-id="${order.id}" title="Download PDF">
                                             <i class="ri-download-line"></i>
                                         </button>

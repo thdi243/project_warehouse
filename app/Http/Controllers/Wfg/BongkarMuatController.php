@@ -1554,6 +1554,10 @@ class BongkarMuatController extends Controller
 
     public function destroy($id)
     {
+        if (!auth()->user()->can('permission', 'data-bongkar-muat-plus')) {
+            return response()->json(['status' => false, 'message' => 'Anda tidak memiliki izin (data-bongkar-muat-plus) untuk menghapus data ini.'], 403);
+        }
+
         $order = BongkarMuat::findOrFail($id);
 
         // Only allow deletion if not yet verified or heavily processed
@@ -1799,6 +1803,10 @@ class BongkarMuatController extends Controller
 
     public function update(Request $request, $id)
     {
+        if (!auth()->user()->can('permission', 'data-bongkar-muat-plus')) {
+            return response()->json(['status' => false, 'message' => 'Anda tidak memiliki izin (data-bongkar-muat-plus) untuk mengubah data ini.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'tanggal' => 'required|date',
             'shipment_smu' => 'nullable|string',

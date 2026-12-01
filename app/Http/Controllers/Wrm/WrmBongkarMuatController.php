@@ -961,6 +961,10 @@ class WrmBongkarMuatController extends Controller
 
     public function update(Request $request, $id)
     {
+        if (!auth()->user()->can('permission', 'data-bongkar-muat-wrm-plus')) {
+            return response()->json(['status' => false, 'message' => 'Anda tidak memiliki izin (data-bongkar-muat-wrm-plus) untuk mengubah data ini.'], 403);
+        }
+
         $validator = Validator::make($request->all(), [
             'tanggal' => 'required|date',
             'no_mobil' => 'nullable|string|max:50',
@@ -1018,6 +1022,10 @@ class WrmBongkarMuatController extends Controller
 
     public function destroy($id)
     {
+        if (!auth()->user()->can('permission', 'data-bongkar-muat-wrm-plus')) {
+            return response()->json(['status' => false, 'message' => 'Anda tidak memiliki izin (data-bongkar-muat-wrm-plus) untuk menghapus data ini.'], 403);
+        }
+
         $order = WrmBongkarMuat::findOrFail($id);
 
         if (in_array($order->status, ['draft', 'submitted', 'rejected', 'approved', 'finished'])) {
@@ -1035,6 +1043,10 @@ class WrmBongkarMuatController extends Controller
 
     public function followUpChecker($id)
     {
+        if (!auth()->user()->can('permission', 'data-bongkar-muat-wrm-plus')) {
+            return response()->json(['status' => false, 'message' => 'Anda tidak memiliki izin (data-bongkar-muat-wrm-plus) untuk mengirim follow up.'], 403);
+        }
+
         $order = WrmBongkarMuat::with('checker')->findOrFail($id);
 
         if (!in_array($order->status, ['submitted', 'draft', 'approved'])) {
