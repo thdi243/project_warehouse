@@ -4735,6 +4735,12 @@ class VehicleTrackingController extends Controller
             $currentNoPol = $currentTx->vehicle ? $currentTx->vehicle->no_pol : 'N/A';
             $nextNoPol = $nextTx->vehicle ? $nextTx->vehicle->no_pol : 'N/A';
 
+            // Pengecualian keamanan tambahan: pastikan truk dengan hasil QC Rejected tidak menerima panggilan otomatis
+            if (strtolower(trim($nextTx->qc_status ?? '')) === 'rejected') {
+                Log::info("[VehicleTracking] Skip panggilan otomatis dock {$areaUpper}: Truk {$nextNoPol} berstatus QC Rejected.");
+                return ['status' => false, 'message' => "Dilewati: Truk {$nextNoPol} berstatus QC Rejected."];
+            }
+
             // Anti-spam / Duplicate Lock: Jika truk antrian berikutnya sudah pernah dikirimi pesan siap-siap atau dipanggil dock,
             // JANGAN kirim ulang ke truk ini, dan JANGAN loncat broadcast ke antrian nomor berikutnya (misal #5).
             // Langsung hentikan proses (notifikasi persiapan cukup sekali saja per transaksi antrian).
@@ -4804,6 +4810,12 @@ class VehicleTrackingController extends Controller
             if (!empty($transaction->follow_up_time)) {
                 Log::info("[VehicleTracking] Skip notif selesai supir: Truk {$transaction->id} memiliki follow up dari timbangan.");
                 return ['status' => false, 'message' => 'Dilewati: Truk dalam status follow up dari timbangan.'];
+            }
+
+            // Pengecualian: tidak mengirim notif WA otomatis jika hasil sampling QC Rejected
+            if (strtolower(trim($transaction->qc_status ?? '')) === 'rejected') {
+                Log::info("[VehicleTracking] Skip notif selesai supir: Truk {$transaction->id} memiliki status QC Rejected.");
+                return ['status' => false, 'message' => 'Dilewati: Hasil sampling QC Rejected.'];
             }
 
             $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : 'N/A';
@@ -4890,6 +4902,10 @@ class VehicleTrackingController extends Controller
                 ->whereNull('start_loading_time')
                 ->whereNull('finish_loading_time')
                 ->whereNull('follow_up_time')
+                ->where(function ($q) {
+                    // Pengecualian: truk dengan hasil sampling QC Rejected tidak dipanggil otomatis via WA
+                    $q->whereNull('qc_status')->orWhere('qc_status', '!=', 'rejected');
+                })
                 ->whereNotNull('no_hp_driver');
 
             // Prioritas 1: Dahulukan yang status hasil sampling QC nya RELEASED (urut tanggal & id ASC)
@@ -4927,6 +4943,12 @@ class VehicleTrackingController extends Controller
             }
 
             $nextNoPol = $nextTx->vehicle ? $nextTx->vehicle->no_pol : 'N/A';
+
+            // Pengecualian keamanan tambahan: pastikan truk dengan hasil QC Rejected tidak menerima panggilan otomatis
+            if (strtolower(trim($nextTx->qc_status ?? '')) === 'rejected') {
+                Log::info("[VehicleTracking] Skip panggilan otomatis dock {$areaUpper}: Truk {$nextNoPol} berstatus QC Rejected.");
+                return ['status' => false, 'message' => "Dilewati: Truk {$nextNoPol} berstatus QC Rejected."];
+            }
 
             // Anti-spam / Duplicate Lock: jangan panggil supir yang sama jika sudah pernah dipanggil masuk dock
             if (Cache::has("driver_dock_called_{$nextTx->id}")) {
@@ -5059,6 +5081,12 @@ class VehicleTrackingController extends Controller
 
             $nextNoPol = $nextTx->vehicle ? $nextTx->vehicle->no_pol : 'N/A';
 
+            // Pengecualian keamanan tambahan: pastikan truk dengan hasil QC Rejected tidak menerima panggilan otomatis
+            if (strtolower(trim($nextTx->qc_status ?? '')) === 'rejected') {
+                Log::info("[VehicleTracking] Skip panggilan otomatis dock {$areaUpper}: Truk {$nextNoPol} berstatus QC Rejected.");
+                return ['status' => false, 'message' => "Dilewati: Truk {$nextNoPol} berstatus QC Rejected."];
+            }
+
             // Anti-spam / Duplicate Lock: jangan panggil supir yang sama jika sudah pernah dipanggil masuk dock
             if (Cache::has("driver_dock_called_{$nextTx->id}")) {
                 Log::info("[VehicleTracking] Truk {$nextNoPol} sudah pernah dipanggil masuk dock sebelumnya. Skip duplicate WA.");
@@ -5168,9 +5196,9 @@ class VehicleTrackingController extends Controller
                 return ['status' => false, 'message' => 'Notifikasi serahkan dokumen QC hanya aktif untuk WRM dan WPM.'];
             }
 
-            // Jika retur atau QC tidak diperlukan
-            if ($transaction->jenis === 'retur' || $transaction->qc_status === 'not_required') {
-                return ['status' => false, 'message' => 'Tidak memerlukan sampling QC.'];
+            // Jika retur, QC tidak diperlukan, atau QC Rejected
+            if ($transaction->jenis === 'retur' || in_array(strtolower(trim($transaction->qc_status ?? '')), ['not_required', 'rejected'])) {
+                return ['status' => false, 'message' => 'Tidak memerlukan notifikasi sampling QC (retur / tanpa QC / QC Rejected).'];
             }
 
             // Tidak berjalan jika ada follow-up dari timbangan
@@ -5300,6 +5328,12 @@ class VehicleTrackingController extends Controller
                 return ['status' => false, 'message' => 'Bukan muatan retur.'];
             }
 
+            // Pengecualian: tidak mengirim notif WA otomatis jika hasil sampling QC Rejected
+            if (strtolower(trim($transaction->qc_status ?? '')) === 'rejected') {
+                Log::info("[VehicleTracking] Skip notif retur ke dock: Truk {$transaction->id} berstatus QC Rejected.");
+                return ['status' => false, 'message' => 'Dilewati: Hasil sampling QC Rejected.'];
+            }
+
             // Tidak berjalan jika ada follow-up dari timbangan
             if (!empty($transaction->follow_up_time)) {
                 Log::info("[VehicleTracking] Skip notif retur ke dock: Truk {$transaction->id} dalam status follow up dari timbangan.");
@@ -5365,6 +5399,11 @@ class VehicleTrackingController extends Controller
             // Cek apakah item adalah pengecualian ('Packaging' atau 'Import')
             if (!$this->isQcExceptionItem($transaction)) {
                 return ['status' => false, 'message' => 'Bukan item pengecualian Packaging/Import.'];
+            }
+
+            // Pengecualian: tidak mengirim notif WA otomatis jika hasil sampling QC Rejected
+            if (strtolower(trim($transaction->qc_status ?? '')) === 'rejected') {
+                return ['status' => false, 'message' => 'Dilewati: Hasil sampling QC Rejected.'];
             }
 
             $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : 'N/A';
@@ -5444,6 +5483,12 @@ class VehicleTrackingController extends Controller
                 return ['status' => false, 'message' => 'Notifikasi release QC hanya aktif untuk WRM dan WPM.'];
             }
 
+            // Pengecualian: tidak mengirim notif WA otomatis jika hasil sampling QC Rejected
+            if (strtolower(trim($transaction->qc_status ?? '')) === 'rejected') {
+                Log::info("[VehicleTracking] Skip notif QC released: Truk {$noPol} berstatus QC Rejected.");
+                return ['status' => false, 'message' => 'Dilewati: Hasil sampling QC Rejected.'];
+            }
+
             // Poin 4 & 3: Barang pengecualian ('Packaging', 'Import') tidak perlu notif release karena sudah diarahkan langsung ke dock
             if ($this->isQcExceptionItem($transaction)) {
                 $itemName = $transaction->item ? $transaction->item->name : 'Packaging/Import';
@@ -5518,6 +5563,15 @@ class VehicleTrackingController extends Controller
     {
         try {
             $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : 'N/A';
+
+            // 0. Validasi QC Rejected: Tidak dapat mengirim panggilan WA manual jika hasil sampling QC Rejected
+            if (strtolower(trim($transaction->qc_status ?? '')) === 'rejected') {
+                Log::info("[VehicleTracking] Block WA manual ({$area}): Truk {$noPol} berstatus QC Rejected.");
+                return [
+                    'status' => false,
+                    'message' => "Panggilan WhatsApp tidak dapat dikirim karena hasil sampling QC untuk Truk {$noPol} berstatus REJECTED."
+                ];
+            }
 
             // 1. Anti-spam / Cooldown Lock (20 menit per transaksi truk)
             $cooldownMinutes = 20;
@@ -6485,7 +6539,8 @@ class VehicleTrackingController extends Controller
             $today = $now->format('Y-m-d');
 
             // Alert Proses Bongkar/Muat > 2 Jam (120 Menit kerja efektif, di luar jam istirahat)
-            if ($tx->unloading_status === 'process' && !empty($tx->start_loading_time)) {
+            // Pengecualian: tidak kirim alert WA otomatis jika hasil sampling QC Rejected
+            if ($tx->unloading_status === 'process' && !empty($tx->start_loading_time) && strtolower(trim($tx->qc_status ?? '')) !== 'rejected') {
                 $startTime = Carbon::parse($tx->start_loading_time);
                 $diffMinutes = $this->calculateEffectiveLoadingMinutes($startTime, $now);
 

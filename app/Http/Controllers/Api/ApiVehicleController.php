@@ -100,6 +100,8 @@ class ApiVehicleController extends Controller
                     'area'           => $area,
                     'vendor'         => $tx->vendor,
                     'driver'         => $tx->nama_driver,
+                    'jenis_bahan'    => $tx->item ? $tx->item->name : null,
+                    'qty'            => $tx->qty_spb,
                 ];
             });
 

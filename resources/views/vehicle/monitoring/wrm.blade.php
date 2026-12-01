@@ -338,12 +338,20 @@
 
                         // Tombol Aksi
                         let actionBtn = '';
-                        const waBtn = `<button type="button" class="btn btn-sm btn-push-wa text-white" 
+                        const isQcRejected = String(tx.qc_status || '').toLowerCase() === 'rejected';
+                        const waBtn = isQcRejected ? `<button type="button" class="btn btn-sm btn-secondary text-white opacity-50"
+                            style="cursor: not-allowed;"
+                            disabled
+                            data-qc="rejected"
+                            title="Tidak dapat mengirim WhatsApp: Hasil sampling QC Rejected">
+                            <i class="ri-whatsapp-line align-middle me-1"></i>Push WA
+                        </button>` : `<button type="button" class="btn btn-sm btn-push-wa text-white" 
                             style="background-color: #25D366; border-color: #21ba5b;"
                             data-id="${tx.id}" 
                             data-nopol="${tx.no_pol}"
                             data-driver="${tx.nama_driver || ''}"
                             data-phone="${tx.no_hp_driver || ''}"
+                            data-qc="${tx.qc_status || ''}"
                             data-area="WRM"
                             title="Kirim Notifikasi Panggilan WhatsApp ke Nomor Pribadi Supir">
                             <i class="ri-whatsapp-line align-middle me-1"></i>Push WA
@@ -736,6 +744,9 @@
 
             // Push WA ke Supir Click Handler
             $(document).on('click', '.btn-push-wa', function() {
+                if ($(this).is(':disabled') || String($(this).data('qc') || '').toLowerCase() === 'rejected') {
+                    return;
+                }
                 const id = $(this).data('id');
                 const nopol = $(this).data('nopol');
                 const driver = $(this).data('driver') || 'Supir';
