@@ -186,7 +186,7 @@ class BongkarMuatController extends Controller
                     $q->where('tipe', 'muat')->orWhereNull('tipe');
                 })
                 ->whereIn('status', ['draft', 'submitted', 'approved'])
-                ->latest()
+                ->orderByRaw("CASE WHEN status = 'draft' THEN 0 ELSE 1 END, id DESC")
                 ->first();
 
             if ($latestActive) {
@@ -348,7 +348,7 @@ class BongkarMuatController extends Controller
             $latestActive = BongkarMuat::where('created_by', Auth::id())
                 ->where('tipe', 'bongkar')
                 ->whereIn('status', ['draft', 'submitted', 'approved'])
-                ->latest()
+                ->orderByRaw("CASE WHEN status = 'draft' THEN 0 ELSE 1 END, id DESC")
                 ->first();
 
             if ($latestActive) {
@@ -1236,7 +1236,20 @@ class BongkarMuatController extends Controller
             return response()->json(['status' => true, 'order' => $order]);
         }
         $checkers = User::role('checker')->get();
-        return view('wfg.bongkar_muat.show', compact('order', 'checkers'));
+        $isBongkar = ($order->tipe ?? 'muat') === 'bongkar';
+        $allDrafts = BongkarMuat::where('created_by', Auth::id())
+            ->when($isBongkar, function ($q) {
+                $q->where('tipe', 'bongkar');
+            }, function ($q) {
+                $q->where(function ($sub) {
+                    $sub->where('tipe', 'muat')->orWhereNull('tipe');
+                });
+            })
+            ->whereIn('status', ['draft', 'submitted', 'approved'])
+            ->latest()
+            ->get();
+
+        return view('wfg.bongkar_muat.show', compact('order', 'checkers', 'allDrafts'));
     }
 
     public function approveChecker(Request $request, $id)

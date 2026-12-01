@@ -120,20 +120,20 @@
                                         ? route('wfg.bongkar_muat.form_bongkar', ['draft_id' => $d->id])
                                         : route('wfg.bongkar_muat.show', $d->id);
 
-                                $statusBadge = '';
+                                $statusBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
                                 if ($d->status === 'submitted') {
                                     $statusBadge =
-                                        '<span class="badge bg-warning-subtle text-warning rounded-pill">Submitted</span>';
+                                        '<span class="badge bg-warning-subtle text-warning rounded-pill">Tunggu TTD Checker</span>';
                                 } elseif ($d->status === 'approved') {
                                     $statusBadge =
-                                        '<span class="badge bg-primary-subtle text-primary rounded-pill">Approved</span>';
+                                        '<span class="badge bg-primary-subtle text-primary rounded-pill">Tunggu TTD Sopir</span>';
                                 }
                             @endphp
                             <li class="nav-item">
                                 <a class="nav-link {{ $isCurrent ? 'active' : '' }} d-flex align-items-center gap-2"
                                     href="{{ $tabUrl }}">
-                                    <i class="ri-draft-line"></i>
-                                    <span>Draft Bongkar #{{ $d->id }}</span>
+                                    <i class="{{ $d->status === 'draft' ? 'ri-draft-line' : 'ri-quill-pen-line' }}"></i>
+                                    <span>{{ $d->status === 'draft' ? 'Draft Bongkar #' . $d->id : ($d->no_dokumen ?: 'Bongkar #' . $d->id) }}</span>
                                     @if ($d->no_mobil)
                                         <span class="badge bg-info-subtle text-info rounded-pill">{{ $d->no_mobil }}</span>
                                     @endif

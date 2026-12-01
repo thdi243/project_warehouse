@@ -119,20 +119,20 @@
                                         ? route('wrm.bongkar_muat.form', ['draft_id' => $d->id])
                                         : route('wrm.bongkar_muat.show', $d->id);
 
-                                $statusBadge = '';
+                                $statusBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
                                 if ($d->status === 'submitted') {
                                     $statusBadge =
-                                        '<span class="badge bg-warning-subtle text-warning rounded-pill">Submitted</span>';
+                                        '<span class="badge bg-warning-subtle text-warning rounded-pill">Tunggu TTD Pengawas</span>';
                                 } elseif ($d->status === 'approved') {
                                     $statusBadge =
-                                        '<span class="badge bg-primary-subtle text-primary rounded-pill">Approved</span>';
+                                        '<span class="badge bg-primary-subtle text-primary rounded-pill">Tunggu TTD Sopir</span>';
                                 }
                             @endphp
                             <li class="nav-item">
                                 <a class="nav-link {{ $isCurrent ? 'active' : '' }} d-flex align-items-center gap-2"
                                     href="{{ $tabUrl }}">
-                                    <i class="ri-draft-line"></i>
-                                    <span>Draft WRM #{{ $d->id }}</span>
+                                    <i class="{{ $d->status === 'draft' ? 'ri-draft-line' : 'ri-quill-pen-line' }}"></i>
+                                    <span>{{ $d->status === 'draft' ? 'Draft WRM #' . $d->id : ($d->no_dokumen ?: 'WRM #' . $d->id) }}</span>
                                     @if ($d->no_mobil)
                                         <span class="badge bg-info-subtle text-info rounded-pill">{{ $d->no_mobil }}</span>
                                     @endif
@@ -1392,6 +1392,7 @@
             // Auto Save Draft Progress & Indicator
             let autoSaveTimer = null;
             let currentAutoSaveRequest = null;
+            let hasPendingAutoSave = false;
 
             function setAutoSaveStatus(status) {
                 const $badges = $('#autosave-status, .autosave-status-bottom');
@@ -1421,6 +1422,7 @@
 
             function triggerAutoSave() {
                 clearTimeout(autoSaveTimer);
+                hasPendingAutoSave = true;
                 setAutoSaveStatus('saving');
                 autoSaveTimer = setTimeout(function() {
                     autoSaveDraft(false);
@@ -1428,6 +1430,8 @@
             }
 
             function autoSaveDraft(isManual = false) {
+                clearTimeout(autoSaveTimer);
+                hasPendingAutoSave = false;
                 let formData = $('#form-bongkar-wrm').serialize();
 
                 if (currentAutoSaveRequest) {
@@ -1448,6 +1452,8 @@
                         if (res.status) {
                             if (res.jam_muat) {
                                 $('#jam').val(res.jam_muat);
+                            } else if (res.jam_muat === null) {
+                                $('#jam').val('');
                             }
                             if (res.driver_name) {
                                 $('#driver_name').val(res.driver_name);
@@ -1502,9 +1508,23 @@
                 autoSaveDraft(true);
             });
 
+            // Flush draft otomatis jika user keluar halaman / reload sebelum timer debounce selesai
+            window.addEventListener('pagehide', function() {
+                if (hasPendingAutoSave && navigator.sendBeacon) {
+                    clearTimeout(autoSaveTimer);
+                    hasPendingAutoSave = false;
+                    const formEl = document.getElementById('form-bongkar-wrm');
+                    if (formEl) {
+                        navigator.sendBeacon('{{ route('wrm.bongkar_muat.save_draft') }}', new FormData(formEl));
+                    }
+                }
+            });
+
             // Submit Form
             $('#form-bongkar-wrm').on('submit', function(e) {
                 e.preventDefault();
+                clearTimeout(autoSaveTimer);
+                hasPendingAutoSave = false;
                 let rowCount = $('#table-details tbody tr').length;
                 if (rowCount === 0) {
                     Swal.fire({
@@ -1587,6 +1607,8 @@
                     confirmButtonText: 'Ya, Batalkan!'
                 }).then((result) => {
                     if (result.isConfirmed) {
+                        clearTimeout(autoSaveTimer);
+                        hasPendingAutoSave = false;
                         $.ajax({
                             url: '{{ route('wrm.bongkar_muat.cancel_draft') }}',
                             type: 'POST',

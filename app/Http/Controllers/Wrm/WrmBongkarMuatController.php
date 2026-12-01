@@ -44,7 +44,12 @@ class WrmBongkarMuatController extends Controller
         $tipe = $request->input('tipe');
 
         $query = WrmBongkarMuat::with(['forkliftDriver', 'checker', 'qcUser', 'details.material', 'verificator'])
-            ->whereNotNull('jam_muat');
+            ->where(function ($q) {
+                $q->whereNotNull('jam_muat')
+                    ->orWhere(function ($sub) {
+                        $sub->whereNotNull('no_mobil')->where('no_mobil', '!=', '');
+                    });
+            });
 
         if ($tipe) {
             $query->where('tipe', $tipe);
@@ -139,7 +144,7 @@ class WrmBongkarMuatController extends Controller
         if (!$draftId) {
             $latestActive = WrmBongkarMuat::where('created_by', Auth::id())
                 ->whereIn('status', ['draft', 'submitted', 'approved'])
-                ->latest()
+                ->orderByRaw("CASE WHEN status = 'draft' THEN 0 ELSE 1 END, id DESC")
                 ->first();
 
             if ($latestActive) {
@@ -377,12 +382,28 @@ class WrmBongkarMuatController extends Controller
                 'jam_release_qc' => $request->has('jam_release_qc') ? $this->cleanNull($request->jam_release_qc) : $order->jam_release_qc,
                 'forklift_driver_id' => is_numeric($request->forklift_driver_id) ? $request->forklift_driver_id : $order->forklift_driver_id,
                 'checker_id' => $order->checker_id ?? Auth::id(),
+                'updated_by' => Auth::id(),
                 'inspection_data' => $this->extractInspectionData($request, $order->inspection_data),
                 'catatan' => $this->cleanNull($request->catatan) ?? $order->catatan,
             ]);
 
+            $hasMaterialDetails = collect($request->details ?? [])->contains(
+                fn($d) => !empty($d['material_id']) || !empty($d['mid']) || !empty($d['nama_barang'])
+            );
+
+            if ($hasMaterialDetails) {
+                if (empty($order->jam_muat)) {
+                    $order->jam_muat = $this->cleanNull($request->jam_muat) ?: Carbon::now()->format('H:i:s');
+                    $order->save();
+                }
+            } else {
+                $order->jam_muat = null;
+                $order->tanggal = date('Y-m-d');
+                $order->save();
+            }
+
+            $order->details()->delete();
             if ($request->has('details') && is_array($request->details)) {
-                $order->details()->delete();
                 foreach ($request->details as $detail) {
                     $matId = $this->cleanNull($detail['material_id'] ?? null);
                     $mid = $this->cleanNull($detail['mid'] ?? null);
@@ -570,7 +591,12 @@ class WrmBongkarMuatController extends Controller
             return response()->json(['status' => true, 'order' => $order]);
         }
 
-        return view('wrm.bongkar_muat.show', compact('order'));
+        $allDrafts = WrmBongkarMuat::where('created_by', Auth::id())
+            ->whereIn('status', ['draft', 'submitted', 'approved'])
+            ->latest()
+            ->get();
+
+        return view('wrm.bongkar_muat.show', compact('order', 'allDrafts'));
     }
 
     public function cancelDraft(Request $request)
@@ -624,6 +650,31 @@ class WrmBongkarMuatController extends Controller
         return back()->with('success', 'Tanda tangan Quality Control (QC) berhasil disimpan.');
     }
 
+    private function getVerificatorRecipients()
+    {
+        return User::where('is_active', true)
+            ->where(function ($q) {
+                // 1. User yang memiliki permission verifikasi / admin WRM (langsung atau via role)
+                $q->whereHas('permissions', function ($pq) {
+                    $pq->whereIn('name', ['verifikasi-bongkar-muat-wrm', 'vms-admin-wrm']);
+                })
+                ->orWhereHas('roles', function ($rq) {
+                    $rq->where('name', 'verificator-bongkar-muat-wrm')
+                        ->orWhereHas('permissions', function ($rpq) {
+                            $rpq->whereIn('name', ['verifikasi-bongkar-muat-wrm', 'vms-admin-wrm']);
+                        });
+                })
+                // 2. Admin / Foreman Warehouse bagian Raw Material
+                ->orWhere(function ($u) {
+                    $u->where('departemen', 'warehouse')
+                        ->where('bagian', 'warehouse_raw_material')
+                        ->whereIn('jabatan', ['admin', 'foreman']);
+                });
+            })
+            ->get()
+            ->unique('id');
+    }
+
     public function approveDriver(Request $request, $id)
     {
         $request->validate([
@@ -641,6 +692,27 @@ class WrmBongkarMuatController extends Controller
             'status' => 'finished',
         ]);
 
+        // Hapus notifikasi follow-up checker sebelumnya terkait order ini
+        NotificationsModel::where('notifiable_type', WrmBongkarMuat::class)
+            ->where('notifiable_id', $order->id)
+            ->delete();
+
+        // Kirim notifikasi aplikasi ke Admin / Foreman (Verificator WRM)
+        $verificators = $this->getVerificatorRecipients();
+        $docLabel = $order->no_dokumen ?: ('#' . $order->id);
+        $nopolLabel = $order->no_mobil ? " ({$order->no_mobil})" : '';
+        foreach ($verificators as $verificator) {
+            NotificationsModel::create([
+                'user_id' => $verificator->id,
+                'notifiable_type' => WrmBongkarMuat::class,
+                'notifiable_id' => $order->id,
+                'title' => 'Bongkar WRM Menunggu Verifikasi',
+                'message' => "Bongkar WRM {$docLabel}{$nopolLabel} telah diselesaikan dan menunggu verifikasi Anda.",
+                'url' => route('wrm.bongkar_muat.show', $order->id),
+                'is_read' => false,
+            ]);
+        }
+
         return back()->with('success', 'Tanda tangan Sopir berhasil disimpan.');
     }
 
@@ -655,6 +727,11 @@ class WrmBongkarMuatController extends Controller
             $request->validate(['signature' => 'required|string']);
             $signaturePath = $this->saveSignature($request->signature, '/wrm/verificator_' . $id);
         }
+
+        // Hapus semua notifikasi terkait order ini untuk semua verificator
+        NotificationsModel::where('notifiable_type', WrmBongkarMuat::class)
+            ->where('notifiable_id', $order->id)
+            ->delete();
 
         $order->update([
             'status' => 'verified',

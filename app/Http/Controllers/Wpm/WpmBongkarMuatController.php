@@ -139,7 +139,7 @@ class WpmBongkarMuatController extends Controller
         if (!$draftId) {
             $latestActive = WpmBongkarMuat::where('created_by', Auth::id())
                 ->whereIn('status', ['draft', 'submitted', 'approved'])
-                ->latest()
+                ->orderByRaw("CASE WHEN status = 'draft' THEN 0 ELSE 1 END, id DESC")
                 ->first();
 
             if ($latestActive) {
@@ -192,7 +192,7 @@ class WpmBongkarMuatController extends Controller
 
         $bookedGates = $this->queryAllBookedGates($draftId);
 
-        // Kendaraan aktif di area WPM jenis bongkaran
+        // Kendaraan aktif di area WPM (bongkaran / retur)
         $wpmVehicles = VehicleTransaction::with(['vehicle', 'targetLocation'])
             ->where(function ($q) {
                 $q->whereIn('status', ['wpm'])
@@ -204,10 +204,9 @@ class WpmBongkarMuatController extends Controller
                             });
                     });
             })
-            ->where(function ($q) {
-                $q->where('jenis', 'bongkaran')
-                    ->orWhere('jenis', 'like', '%bongkar%');
-            })
+            ->whereNotIn('status', ['completed', 'timbangan_out'])
+            ->whereNull('check_out_time')
+            ->whereNull('timbangan_out_time')
             ->get()
             ->filter(fn($tx) => $tx->vehicle && !empty($tx->vehicle->no_pol))
             ->unique(fn($tx) => strtoupper(str_replace([' ', '-', '.', '_'], '', $tx->vehicle->no_pol)))
@@ -573,7 +572,12 @@ class WpmBongkarMuatController extends Controller
             return response()->json(['status' => true, 'order' => $order]);
         }
 
-        return view('wpm.bongkar_muat.show', compact('order'));
+        $allDrafts = WpmBongkarMuat::where('created_by', Auth::id())
+            ->whereIn('status', ['draft', 'submitted', 'approved'])
+            ->latest()
+            ->get();
+
+        return view('wpm.bongkar_muat.show', compact('order', 'allDrafts'));
     }
 
     public function cancelDraft(Request $request)
@@ -627,6 +631,31 @@ class WpmBongkarMuatController extends Controller
         return back()->with('success', 'Tanda tangan Quality Control (QC) berhasil disimpan.');
     }
 
+    private function getVerificatorRecipients()
+    {
+        return User::where('is_active', true)
+            ->where(function ($q) {
+                // 1. User yang memiliki permission verifikasi / admin WPM (langsung atau via role)
+                $q->whereHas('permissions', function ($pq) {
+                    $pq->whereIn('name', ['verifikasi-bongkar-muat-wpm', 'vms-admin-wpm']);
+                })
+                ->orWhereHas('roles', function ($rq) {
+                    $rq->where('name', 'verificator-bongkar-muat-wpm')
+                        ->orWhereHas('permissions', function ($rpq) {
+                            $rpq->whereIn('name', ['verifikasi-bongkar-muat-wpm', 'vms-admin-wpm']);
+                        });
+                })
+                // 2. Admin / Foreman Warehouse bagian Raw Material / Packaging Material
+                ->orWhere(function ($u) {
+                    $u->where('departemen', 'warehouse')
+                        ->whereIn('bagian', ['warehouse_raw_material', 'warehouse_packaging_material'])
+                        ->whereIn('jabatan', ['admin', 'foreman']);
+                });
+            })
+            ->get()
+            ->unique('id');
+    }
+
     public function approveDriver(Request $request, $id)
     {
         $request->validate([
@@ -644,6 +673,27 @@ class WpmBongkarMuatController extends Controller
             'status' => 'finished',
         ]);
 
+        // Hapus notifikasi follow-up checker sebelumnya terkait order ini
+        NotificationsModel::where('notifiable_type', WpmBongkarMuat::class)
+            ->where('notifiable_id', $order->id)
+            ->delete();
+
+        // Kirim notifikasi aplikasi ke Admin / Foreman (Verificator WPM)
+        $verificators = $this->getVerificatorRecipients();
+        $docLabel = $order->no_dokumen ?: ('#' . $order->id);
+        $nopolLabel = $order->no_mobil ? " ({$order->no_mobil})" : '';
+        foreach ($verificators as $verificator) {
+            NotificationsModel::create([
+                'user_id' => $verificator->id,
+                'notifiable_type' => WpmBongkarMuat::class,
+                'notifiable_id' => $order->id,
+                'title' => 'Bongkar WPM Menunggu Verifikasi',
+                'message' => "Bongkar WPM {$docLabel}{$nopolLabel} telah diselesaikan dan menunggu verifikasi Anda.",
+                'url' => route('wpm.bongkar_muat.show', $order->id),
+                'is_read' => false,
+            ]);
+        }
+
         return back()->with('success', 'Tanda tangan Sopir berhasil disimpan.');
     }
 
@@ -658,6 +708,11 @@ class WpmBongkarMuatController extends Controller
             $request->validate(['signature' => 'required|string']);
             $signaturePath = $this->saveSignature($request->signature, '/wpm/verificator_' . $id);
         }
+
+        // Hapus semua notifikasi terkait order ini untuk semua verificator
+        NotificationsModel::where('notifiable_type', WpmBongkarMuat::class)
+            ->where('notifiable_id', $order->id)
+            ->delete();
 
         $order->update([
             'status' => 'verified',
@@ -808,52 +863,141 @@ class WpmBongkarMuatController extends Controller
         return "{$formattedNumber}/WPM/{$romanMonth}/{$currentYear}";
     }
 
+    private function releaseKantongParkirSlot(?string $noPol, ?string $keterangan = null): void
+    {
+        try {
+            if (empty($noPol)) return;
+            $baseUrl = env('MYBAS_API_URL', 'http://127.0.0.1:8081');
+            $url = rtrim($baseUrl, '/') . '/api/kantong-parkir/release';
+
+            Http::timeout(3)->post($url, [
+                'no_polisi' => $noPol,
+                'keterangan' => $keterangan ?? 'Mulai proses Bongkar di WPM (Form Bongkar WPM)',
+            ]);
+        } catch (\Throwable $th) {
+            Log::warning("Gagal mengirim release parkir ke MyBAS untuk {$noPol}: " . $th->getMessage());
+        }
+    }
+
+    /**
+     * Sinkronisasi "Mulai Bongkar" ke Vehicle Monitoring WPM saat Form Bongkar WPM diisi (draft / submit).
+     * Khusus untuk mulai bongkar saja (tidak memicu selesai bongkar / timbangan_out).
+     */
     private function syncVehicleDraftLoading($noMobil, $area = 'WPM')
     {
         try {
             if (!$noMobil) return;
-            $cleanNoMobil = strtoupper(str_replace([' ', '-', '.', '_'], '', $noMobil));
+            $cleanNoMobil = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $noMobil));
+            if ($cleanNoMobil === '') return;
 
-            $transaction = VehicleTransaction::whereNotIn('status', ['completed', 'timbangan_out'])
-                ->whereHas('vehicle', function ($q) use ($cleanNoMobil) {
-                    $q->whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(no_pol, ' ', ''), '-', ''), '.', ''), '_', '') = ?", [$cleanNoMobil]);
+            $baseQuery = VehicleTransaction::with(['vehicle', 'targetLocation'])
+                ->whereNotIn('status', ['completed', 'timbangan_out'])
+                ->whereNull('check_out_time')
+                ->whereNull('timbangan_out_time')
+                ->where(function ($q) {
+                    $q->whereNull('unloading_status')
+                        ->orWhere('unloading_status', '!=', 'completed');
                 })
-                ->where('unloading_status', '!=', 'completed')
+                ->where(function ($q) {
+                    $q->where('status', 'wpm')
+                        ->orWhereHas('targetLocation', function ($tl) {
+                            $tl->where('s_loc', 'C001')
+                                ->orWhere('name', 'like', '%WPM%');
+                        });
+                });
+
+            $transaction = (clone $baseQuery)
+                ->whereHas('vehicle', function ($q) use ($cleanNoMobil) {
+                    $q->whereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(no_pol, ' ', ''), '-', ''), '.', ''), '_', '')) = ?", [$cleanNoMobil]);
+                })
+                ->latest('id')
                 ->first();
 
-            if ($transaction && ($transaction->unloading_status !== 'process' || empty($transaction->no_antrian))) {
-                DB::beginTransaction();
-                $now = Carbon::now();
-                $assignedAntrian = $transaction->no_antrian ?: app(VehicleTrackingController::class)->generateNextQueueNumber($transaction);
+            // Fallback suffix match (jika nopol di form tanpa kode wilayah)
+            if (!$transaction) {
+                $noMobilSuffix = preg_replace('/^[A-Z]{1,2}/', '', $cleanNoMobil);
+                if (!empty($noMobilSuffix) && strlen($noMobilSuffix) >= 3) {
+                    $transaction = (clone $baseQuery)
+                        ->whereHas('vehicle', function ($q) use ($noMobilSuffix) {
+                            $q->whereRaw("UPPER(REPLACE(REPLACE(REPLACE(REPLACE(no_pol, ' ', ''), '-', ''), '.', ''), '_', '')) LIKE ?", ['%' . $noMobilSuffix]);
+                        })
+                        ->latest('id')
+                        ->first();
+                }
+            }
 
-                $transaction->update([
+            if ($transaction && ($transaction->unloading_status !== 'process' || empty($transaction->start_loading_time))) {
+                DB::beginTransaction();
+
+                $now = Carbon::now();
+                $wpmLoc = Location::where('s_loc', 'C001')->first();
+
+                $updateData = [
                     'status' => 'wpm',
-                    'no_antrian' => $assignedAntrian,
-                    'queue_taken_time' => $transaction->queue_taken_time ?? $now,
-                    'queue_taken_by' => $transaction->queue_taken_by ?? Auth::id(),
                     'unloading_status' => 'process',
                     'start_loading_time' => $transaction->start_loading_time ?? $now,
                     'start_loading_by' => $transaction->start_loading_by ?? Auth::id(),
-                    'updated_by' => Auth::id()
-                ]);
+                    'updated_by' => Auth::id(),
+                ];
+
+                if ($wpmLoc && $transaction->current_location_id !== $wpmLoc->id) {
+                    $prevTrack = VehicleTracking::where('vehicle_transaction_id', $transaction->id)
+                        ->whereNull('departure_time')
+                        ->latest()
+                        ->first();
+
+                    if ($prevTrack) {
+                        $prevTrack->update([
+                            'departure_time' => $now,
+                            'duration_seconds' => $prevTrack->arrival_time ? abs($now->diffInSeconds($prevTrack->arrival_time, false)) : 0,
+                            'status_notes' => $prevTrack->status_notes ?: "Menuju area {$area} (Mulai Bongkar dari Form Bongkar {$area}).",
+                        ]);
+                    }
+
+                    VehicleTracking::create([
+                        'vehicle_transaction_id' => $transaction->id,
+                        'location_id' => $wpmLoc->id,
+                        'arrival_time' => $now,
+                        'status_notes' => "Mulai Proses Bongkar di {$area} (Sinkron dari Form Bongkar {$area}).",
+                        'created_by' => Auth::id(),
+                    ]);
+
+                    $updateData['current_location_id'] = $wpmLoc->id;
+                } else {
+                    $activeTrack = VehicleTracking::where('vehicle_transaction_id', $transaction->id)
+                        ->where('location_id', $transaction->current_location_id)
+                        ->whereNull('departure_time')
+                        ->latest()
+                        ->first();
+
+                    if ($activeTrack) {
+                        $activeTrack->update([
+                            'status_notes' => "Mulai Proses Bongkar di {$area} (Sinkron dari Form Bongkar {$area}).",
+                        ]);
+                    }
+                }
+
+                $transaction->update($updateData);
 
                 $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : $noMobil;
+
+                // Pastikan ter-release dari slot kantong parkir jika masih menempati slot
+                $this->releaseKantongParkirSlot($noPol, "Mulai proses Bongkar di {$area} (Form Bongkar {$area})");
 
                 event(new VehicleStatusUpdated([
                     'transaction_id' => $transaction->id,
                     'no_pol' => $noPol,
                     'current_location' => 'C001',
                     'status' => 'wpm',
-                    'no_antrian' => $assignedAntrian,
-                    'message' => "Truk {$noPol} mulai proses Bongkar di {$area} (Antrian #{$assignedAntrian} - Form Bongkar Draft).",
-                    'time' => $now->format('H:i:s')
+                    'message' => "Truk {$noPol} mulai proses Bongkar di {$area} (Sinkron dari Form Bongkar {$area}).",
+                    'time' => $now->format('H:i:s'),
                 ]));
 
                 DB::commit();
             }
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::warning("Gagal sinkronisasi draft WPM ke Vehicle Monitoring untuk {$noMobil}: " . $e->getMessage());
+            Log::warning("Gagal sinkronisasi mulai bongkar WPM ke Vehicle Monitoring untuk {$noMobil}: " . $e->getMessage());
         }
     }
 

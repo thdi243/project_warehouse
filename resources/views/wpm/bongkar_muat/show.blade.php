@@ -26,6 +26,51 @@
                 </div>
             </div>
 
+            {{-- Tabs Aktif: Draft & Menunggu TTD (memudahkan pindah antara form baru & form menunggu TTD sopir) --}}
+            @if ((isset($allDrafts) && $allDrafts->isNotEmpty()) || $order->created_by == auth()->id())
+                <div class="row mb-3">
+                    <div class="col-12">
+                        <ul class="nav nav-tabs nav-tabs-custom nav-warning" role="tablist">
+                            @foreach ($allDrafts ?? [] as $d)
+                                @php
+                                    $isCurrent = $order->id == $d->id;
+                                    $tabUrl =
+                                        $d->status === 'draft'
+                                            ? route('wpm.bongkar_muat.form', ['draft_id' => $d->id])
+                                            : route('wpm.bongkar_muat.show', $d->id);
+
+                                    $statusBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
+                                    if ($d->status === 'submitted') {
+                                        $statusBadge =
+                                            '<span class="badge bg-warning-subtle text-warning rounded-pill">Tunggu TTD Pengawas</span>';
+                                    } elseif ($d->status === 'approved') {
+                                        $statusBadge =
+                                            '<span class="badge bg-primary-subtle text-primary rounded-pill">Tunggu TTD Sopir</span>';
+                                    }
+                                @endphp
+                                <li class="nav-item">
+                                    <a class="nav-link {{ $isCurrent ? 'active' : '' }} d-flex align-items-center gap-2"
+                                        href="{{ $tabUrl }}">
+                                        <i class="{{ $d->status === 'draft' ? 'ri-draft-line' : 'ri-quill-pen-line' }}"></i>
+                                        <span>{{ $d->status === 'draft' ? 'Draft WPM #' . $d->id : ($d->no_dokumen ?: 'WPM #' . $d->id) }}</span>
+                                        @if ($d->no_mobil)
+                                            <span class="badge bg-info-subtle text-info rounded-pill">{{ $d->no_mobil }}</span>
+                                        @endif
+                                        {!! $statusBadge !!}
+                                    </a>
+                                </li>
+                            @endforeach
+                            <li class="nav-item ms-auto">
+                                <a class="nav-link fw-medium bg-warning text-dark"
+                                    href="{{ route('wpm.bongkar_muat.form', ['create_new' => 1]) }}">
+                                    <i class="ri-add-line me-1"></i> Draft Bongkar Baru
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            @endif
+
             <div class="row justify-content-center">
                 <div class="col-lg-12">
                     <div class="card shadow-sm border-0">
