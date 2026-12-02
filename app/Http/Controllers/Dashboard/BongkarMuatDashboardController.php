@@ -389,10 +389,10 @@ class BongkarMuatDashboardController extends Controller
             }
 
             // Validasi ketat: HANYA status draft yang sudah memiliki jam_muat (sudah mulai muat/bongkar)
+            // Tanpa filter tanggal agar draft kemarin yang masih berjalan tetap terpantau.
             $records = $modelClass::with($with)
                 ->where('status', 'draft')
                 ->whereNotNull('jam_muat')
-                ->where('jam_muat', '!=', '')
                 ->where('jam_muat', '!=', '00:00:00')
                 ->latest('updated_at')
                 ->limit(40)
@@ -481,7 +481,6 @@ class BongkarMuatDashboardController extends Controller
             $liveDraftQuery = $modelClass::query()
                 ->where('status', 'draft')
                 ->whereNotNull('jam_muat')
-                ->where('jam_muat', '!=', '')
                 ->where('jam_muat', '!=', '00:00:00');
             $secLiveActive = (clone $liveDraftQuery)->count();
             $secOccupiedGates = (clone $liveDraftQuery)

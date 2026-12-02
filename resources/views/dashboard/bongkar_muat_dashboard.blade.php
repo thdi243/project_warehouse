@@ -1493,7 +1493,7 @@
                                     <span class="live-dot"></span>
                                     <div>
                                         <div class="fw-semibold bm-text-strong" style="font-size:11px">Sedang Berlangsung</div>
-                                        <div class="bm-text-muted" style="font-size:10.5px">Mulai: ${esc(o.jam_muat)} WIB</div>
+                                        <div class="bm-text-muted" style="font-size:10.5px">${esc(o.tanggal)} &bull; Mulai ${esc(o.jam_muat)} WIB</div>
                                     </div>
                                 </div>
                                 <div class="text-end">
