@@ -282,14 +282,82 @@
             box-shadow: var(--bm-shadow);
         }
 
-        /* Live Dock Cards Grid */
+        /* Live Dock Cards — Smooth Horizontal Scroll Rail */
+        .live-carousel-wrap {
+            position: relative;
+        }
+
         .live-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(335px, 1fr));
+            display: flex;
+            flex-wrap: nowrap;
             gap: 16px;
+            overflow-x: auto;
+            overflow-y: hidden;
+            scroll-behavior: smooth;
+            scroll-snap-type: x proximity;
+            padding: 4px 2px 12px 2px;
+            cursor: grab;
+            -webkit-overflow-scrolling: touch;
+            scrollbar-width: thin;
+            scrollbar-color: var(--bm-border-strong) transparent;
+        }
+
+        .live-grid.is-dragging {
+            cursor: grabbing;
+            scroll-behavior: auto;
+            scroll-snap-type: none;
+            user-select: none;
+        }
+
+        .live-grid::-webkit-scrollbar {
+            height: 7px;
+        }
+
+        .live-grid::-webkit-scrollbar-track {
+            background: var(--bm-surface-alt);
+            border-radius: 99px;
+        }
+
+        .live-grid::-webkit-scrollbar-thumb {
+            background: var(--bm-border-strong);
+            border-radius: 99px;
+        }
+
+        .live-grid::-webkit-scrollbar-thumb:hover {
+            background: var(--bm-muted);
+        }
+
+        .live-nav-btn {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid var(--bm-border);
+            background: var(--bm-surface-soft);
+            color: var(--bm-text-strong);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all .16s ease;
+            font-size: 16px;
+        }
+
+        .live-nav-btn:hover:not(:disabled) {
+            background: var(--bm-active-bg);
+            border-color: var(--bm-active-bg);
+            color: var(--bm-active-fg);
+        }
+
+        .live-nav-btn:disabled {
+            opacity: .38;
+            cursor: not-allowed;
         }
 
         .dock-card {
+            flex: 0 0 340px;
+            min-width: 340px;
+            max-width: 340px;
+            scroll-snap-align: start;
             background: var(--bm-surface);
             border: 1px solid var(--bm-border);
             border-radius: 14px;
@@ -298,6 +366,14 @@
             flex-direction: column;
             transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
             position: relative;
+        }
+
+        @media (max-width: 575.98px) {
+            .dock-card {
+                flex: 0 0 88%;
+                min-width: 280px;
+                max-width: 88%;
+            }
         }
 
         .dock-card:hover {
@@ -918,6 +994,14 @@
                             <span class="input-group-text bm-input-addon border-end-0"><i class="bx bx-search"></i></span>
                             <input type="text" id="liveSearchInput" class="form-control border-start-0" placeholder="Cari nopol, gate, ECP, vendor...">
                         </div>
+                        <div class="d-inline-flex align-items-center gap-1" id="liveNavControls" style="display:none !important;">
+                            <button type="button" class="live-nav-btn" id="btnLivePrev" title="Geser ke kiri" disabled>
+                                <i class="bx bx-chevron-left"></i>
+                            </button>
+                            <button type="button" class="live-nav-btn" id="btnLiveNext" title="Geser ke kanan" disabled>
+                                <i class="bx bx-chevron-right"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -1467,6 +1551,7 @@
                             <p class="bm-text-muted small mb-0">Semua dock sedang standby atau belum ada draft yang memulai jam muat/bongkar.</p>
                         </div>
                     `);
+                    updateLiveNavButtons();
                     return;
                 }
 
@@ -1632,8 +1717,88 @@
                 });
                 html += '</div>';
 
-                $('#liveMonitorContainer').html(html);
+                $('#liveMonitorContainer').html('<div class="live-carousel-wrap">' + html + '</div>');
                 tickLiveTimers();
+                initLiveHorizontalScroll();
+            }
+
+            function updateLiveNavButtons() {
+                const track = document.querySelector('#liveMonitorContainer .live-grid');
+                const navWrap = document.getElementById('liveNavControls');
+                const btnPrev = document.getElementById('btnLivePrev');
+                const btnNext = document.getElementById('btnLiveNext');
+                if (!track || !navWrap || !btnPrev || !btnNext) {
+                    if (navWrap) navWrap.style.setProperty('display', 'none', 'important');
+                    return;
+                }
+
+                const canScroll = track.scrollWidth > track.clientWidth + 4;
+                if (!canScroll) {
+                    navWrap.style.setProperty('display', 'none', 'important');
+                    return;
+                }
+
+                navWrap.style.removeProperty('display');
+                navWrap.style.display = 'inline-flex';
+                btnPrev.disabled = track.scrollLeft <= 2;
+                btnNext.disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 2;
+            }
+
+            function initLiveHorizontalScroll() {
+                const track = document.querySelector('#liveMonitorContainer .live-grid');
+                updateLiveNavButtons();
+                if (!track) return;
+
+                track.addEventListener('scroll', updateLiveNavButtons, { passive: true });
+
+                // Smooth drag-to-scroll on desktop
+                let isDown = false;
+                let startX = 0;
+                let scrollStart = 0;
+                let moved = false;
+
+                track.addEventListener('mousedown', function(e) {
+                    if (e.target.closest('a, button, input')) return;
+                    isDown = true;
+                    moved = false;
+                    startX = e.pageX - track.offsetLeft;
+                    scrollStart = track.scrollLeft;
+                    track.classList.add('is-dragging');
+                });
+
+                const stopDrag = function() {
+                    if (!isDown) return;
+                    isDown = false;
+                    track.classList.remove('is-dragging');
+                };
+
+                track.addEventListener('mouseleave', stopDrag);
+                track.addEventListener('mouseup', stopDrag);
+
+                track.addEventListener('mousemove', function(e) {
+                    if (!isDown) return;
+                    e.preventDefault();
+                    const x = e.pageX - track.offsetLeft;
+                    const walk = (x - startX) * 1.25;
+                    if (Math.abs(walk) > 4) moved = true;
+                    track.scrollLeft = scrollStart - walk;
+                });
+
+                // Prevent accidental link click right after dragging
+                track.addEventListener('click', function(e) {
+                    if (moved) {
+                        e.preventDefault();
+                        moved = false;
+                    }
+                }, true);
+
+                // Shift + Mouse wheel horizontal scroll
+                track.addEventListener('wheel', function(e) {
+                    if (e.shiftKey && Math.abs(e.deltaY) > 0) {
+                        e.preventDefault();
+                        track.scrollBy({ left: e.deltaY, behavior: 'smooth' });
+                    }
+                }, { passive: false });
             }
 
             function tickLiveTimers() {
@@ -2009,6 +2174,18 @@
                     state.liveStage = $(this).data('stage');
                     renderLiveCards();
                 });
+
+                $('#btnLivePrev').on('click', function() {
+                    const track = document.querySelector('#liveMonitorContainer .live-grid');
+                    if (track) track.scrollBy({ left: -360, behavior: 'smooth' });
+                });
+
+                $('#btnLiveNext').on('click', function() {
+                    const track = document.querySelector('#liveMonitorContainer .live-grid');
+                    if (track) track.scrollBy({ left: 360, behavior: 'smooth' });
+                });
+
+                $(window).on('resize', updateLiveNavButtons);
 
                 $('#liveSearchInput').on('input', function() {
                     state.liveSearch = $(this).val();
