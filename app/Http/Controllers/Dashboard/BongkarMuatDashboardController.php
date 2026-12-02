@@ -363,12 +363,12 @@ class BongkarMuatDashboardController extends Controller
     }
 
     // =========================================================================
-    // 1. LIVE MONITOR (Real-Time Active Dock & Pipeline across ALL Sections)
+    // 1. LIVE MONITOR (Khusus Draft yang Sudah Mulai Muat/Bongkar — jam_muat terisi)
     // =========================================================================
     public function getLoadingVisual(Request $request)
     {
         $sections = $this->resolveSections($request);
-        $stageFilter = strtolower((string) $request->input('stage', 'all')); // all | proses | ttd | verifikasi
+        $tipeFilter = strtolower((string) $request->input('tipe', 'all')); // all | muat | bongkar
 
         $allActive = collect();
         $countsBySection = ['WFG' => 0, 'WRM' => 0, 'WPM' => 0];
@@ -388,14 +388,12 @@ class BongkarMuatDashboardController extends Controller
                 $with[] = 'details.material:id,mid_barang,nama_barang';
             }
 
-            $q = $modelClass::with($with)
-                ->whereIn('status', ['draft', 'submitted', 'approved', 'loaded', 'finished']);
-
-            // Filter out empty untouched drafts
-            $this->scopeMeaningfulOrder($q, $sec);
-
-            // Also avoid pulling very old abandoned non-verified records from > 60 days ago unless draft with jam_muat
-            $records = $q->orderByRaw("FIELD(status, 'draft', 'submitted', 'approved', 'loaded', 'finished')")
+            // Validasi ketat: HANYA status draft yang sudah memiliki jam_muat (sudah mulai muat/bongkar)
+            $records = $modelClass::with($with)
+                ->where('status', 'draft')
+                ->whereNotNull('jam_muat')
+                ->where('jam_muat', '!=', '')
+                ->where('jam_muat', '!=', '00:00:00')
                 ->latest('updated_at')
                 ->limit(40)
                 ->get();
@@ -403,57 +401,32 @@ class BongkarMuatDashboardController extends Controller
             foreach ($records as $rec) {
                 $mapped = $this->mapUnifiedOrder($sec, $rec, true);
                 $countsBySection[$meta['label']]++;
-                if ($rec->status === 'draft') {
-                    $liveNowBySection[$meta['label']]++;
-                }
+                $liveNowBySection[$meta['label']]++;
                 $allActive->push($mapped);
             }
         }
 
-        // Priority sort: draft with jam_muat first -> draft -> submitted -> approved -> finished, then newest updated
+        // Urutkan berdasarkan waktu mulai terbaru (atau terakhir diupdate)
         $sorted = $allActive->sort(function ($a, $b) {
-            $prio = function ($item) {
-                if ($item['status'] === 'draft' && $item['has_jam_muat']) {
-                    return 1;
-                }
-                if ($item['status'] === 'draft') {
-                    return 2;
-                }
-                if ($item['status'] === 'submitted') {
-                    return 3;
-                }
-                if (in_array($item['status'], ['approved', 'loaded'], true)) {
-                    return 4;
-                }
-
-                return 5; // finished
-            };
-            $pa = $prio($a);
-            $pb = $prio($b);
-            if ($pa !== $pb) {
-                return $pa <=> $pb;
-            }
-
             return ($b['updated_ts'] ?? 0) <=> ($a['updated_ts'] ?? 0);
         })->values();
 
         $counts = [
             'all_active'        => $sorted->count(),
-            'sedang_proses'     => $sorted->where('status', 'draft')->count(),
-            'tunggu_ttd'        => $sorted->whereIn('status', ['submitted', 'approved', 'loaded'])->count(),
-            'tunggu_verifikasi' => $sorted->where('status', 'finished')->count(),
+            'sedang_proses'     => $sorted->count(),
+            'muat'              => $sorted->where('tipe', 'muat')->count(),
+            'bongkar'           => $sorted->where('tipe', 'bongkar')->count(),
+            'tunggu_ttd'        => 0,
+            'tunggu_verifikasi' => 0,
             'by_section'        => $countsBySection,
             'live_by_section'   => $liveNowBySection,
         ];
 
-        // Optional stage filter
         $filtered = $sorted;
-        if ($stageFilter === 'proses') {
-            $filtered = $sorted->where('status', 'draft')->values();
-        } elseif ($stageFilter === 'ttd') {
-            $filtered = $sorted->whereIn('status', ['submitted', 'approved', 'loaded'])->values();
-        } elseif ($stageFilter === 'verifikasi') {
-            $filtered = $sorted->where('status', 'finished')->values();
+        if ($tipeFilter === 'muat') {
+            $filtered = $sorted->where('tipe', 'muat')->values();
+        } elseif ($tipeFilter === 'bongkar') {
+            $filtered = $sorted->where('tipe', 'bongkar')->values();
         }
 
         return response()->json([
@@ -504,8 +477,12 @@ class BongkarMuatDashboardController extends Controller
             $detailTable = $meta['detail_table'];
             $fk = $meta['fk'];
 
-            // Live current counts (independent of date filter so pulse cards are always LIVE)
-            $liveDraftQuery = $this->scopeMeaningfulOrder($modelClass::query()->where('status', 'draft'), $sec);
+            // Live current counts: khusus draft yang sudah mulai muat/bongkar (jam_muat terisi)
+            $liveDraftQuery = $modelClass::query()
+                ->where('status', 'draft')
+                ->whereNotNull('jam_muat')
+                ->where('jam_muat', '!=', '')
+                ->where('jam_muat', '!=', '00:00:00');
             $secLiveActive = (clone $liveDraftQuery)->count();
             $secOccupiedGates = (clone $liveDraftQuery)
                 ->whereNotNull('gate')

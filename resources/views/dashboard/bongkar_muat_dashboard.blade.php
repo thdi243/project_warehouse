@@ -909,7 +909,7 @@
                             <span class="badge bg-primary-subtle text-primary rounded-pill" id="liveTotalBadge">0 Aktif</span>
                         </div>
                         <p class="bm-text-muted small mb-0">
-                            Menampilkan seluruh truk yang sedang proses bongkar/muat, menunggu tanda tangan, hingga menunggu verifikasi akhir di semua area (tidak terpotong filter tanggal).
+                            Menampilkan khusus truk berstatus <strong>Draft</strong> yang sudah memulai proses muat/bongkar (memiliki jam mulai) di seluruh area secara real-time.
                         </p>
                     </div>
 
@@ -921,23 +921,20 @@
                     </div>
                 </div>
 
-                {{-- Stage Filter Bar --}}
+                {{-- Tipe Filter Bar --}}
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pb-3 mb-3 border-bottom">
                     <div class="d-flex flex-wrap gap-2" id="liveStageFilter">
                         <button type="button" class="stage-chip active" data-stage="all">
-                            Semua Aktif <span class="cnt-pill" id="cntStageAll">0</span>
-                        </button>
-                        <button type="button" class="stage-chip" data-stage="proses">
                             <span class="sec-dot" style="background:#10b981"></span>
-                            Sedang Bongkar / Muat <span class="cnt-pill" id="cntStageProses">0</span>
+                            Semua Sedang Proses <span class="cnt-pill" id="cntStageAll">0</span>
                         </button>
-                        <button type="button" class="stage-chip" data-stage="ttd">
+                        <button type="button" class="stage-chip" data-stage="muat">
                             <span class="sec-dot" style="background:#3b82f6"></span>
-                            Tunggu TTD Pengawas / Sopir <span class="cnt-pill" id="cntStageTtd">0</span>
+                            Sedang Muat <span class="cnt-pill" id="cntStageMuat">0</span>
                         </button>
-                        <button type="button" class="stage-chip" data-stage="verifikasi">
+                        <button type="button" class="stage-chip" data-stage="bongkar">
                             <span class="sec-dot" style="background:#f59e0b"></span>
-                            Menunggu Verifikasi <span class="cnt-pill" id="cntStageVerif">0</span>
+                            Sedang Bongkar <span class="cnt-pill" id="cntStageBongkar">0</span>
                         </button>
                     </div>
 
@@ -1430,10 +1427,9 @@
                     if (!res.status) return;
                     const counts = res.counts || {};
                     $('#cntStageAll').text(fmt(counts.all_active || 0));
-                    $('#cntStageProses').text(fmt(counts.sedang_proses || 0));
-                    $('#cntStageTtd').text(fmt(counts.tunggu_ttd || 0));
-                    $('#cntStageVerif').text(fmt(counts.tunggu_verifikasi || 0));
-                    $('#liveTotalBadge').text(fmt(counts.all_active || 0) + ' Aktif');
+                    $('#cntStageMuat').text(fmt(counts.muat || 0));
+                    $('#cntStageBongkar').text(fmt(counts.bongkar || 0));
+                    $('#liveTotalBadge').text(fmt(counts.all_active || 0) + ' Live');
 
                     state.liveCache = res.data || [];
                     renderLiveCards();
@@ -1443,12 +1439,13 @@
             function renderLiveCards() {
                 let items = state.liveCache.slice();
 
-                if (state.liveStage === 'proses') {
-                    items = items.filter(i => i.status === 'draft');
-                } else if (state.liveStage === 'ttd') {
-                    items = items.filter(i => ['submitted', 'approved', 'loaded'].includes(i.status));
-                } else if (state.liveStage === 'verifikasi') {
-                    items = items.filter(i => i.status === 'finished');
+                // Guard frontend juga: hanya draft yang sudah mulai muat/bongkar
+                items = items.filter(i => i.status === 'draft' && i.has_jam_muat);
+
+                if (state.liveStage === 'muat') {
+                    items = items.filter(i => i.tipe === 'muat');
+                } else if (state.liveStage === 'bongkar') {
+                    items = items.filter(i => i.tipe === 'bongkar');
                 }
 
                 const q = state.liveSearch.trim().toLowerCase();
@@ -1466,8 +1463,8 @@
                     $('#liveMonitorContainer').html(`
                         <div class="empty-live-state">
                             <i class="mdi mdi-truck-check bm-text-muted" style="font-size:38px; opacity:.55"></i>
-                            <div class="fw-semibold bm-text-strong mt-2">Tidak ada aktivitas bongkar muat aktif pada filter ini</div>
-                            <p class="bm-text-muted small mb-0">Semua dock sedang standby atau seluruh dokumen sudah selesai terverifikasi.</p>
+                            <div class="fw-semibold bm-text-strong mt-2">Tidak ada aktivitas bongkar muat yang sedang berlangsung saat ini</div>
+                            <p class="bm-text-muted small mb-0">Semua dock sedang standby atau belum ada draft yang memulai jam muat/bongkar.</p>
                         </div>
                     `);
                     return;
