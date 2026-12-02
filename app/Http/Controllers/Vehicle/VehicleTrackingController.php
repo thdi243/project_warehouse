@@ -1132,68 +1132,120 @@ class VehicleTrackingController extends Controller
     }
 
     /**
-     * Helper: Bangun peta No. ECP aktif dari form Bongkar/Muat berdasarkan No. Polisi
-     * (menghindari N+1 query untuk kolom bayangan No. ECP di Vehicle Monitoring).
+     * Helper: Bangun peta No. ECP aktif dari form Bongkar/Muat dikelompokkan per tanggal & No. Polisi
+     * (menghindari N+1 query sekaligus memastikan No. ECP dicocokkan sesuai tanggal hari kendaraan).
      */
     private function buildActiveEcpMap(string $modelClass): array
     {
         try {
-            $cutoffDate = Carbon::today()->subDays(3)->toDateString();
+            $cutoffDate = Carbon::today()->subDays(7)->toDateString();
 
             $forms = $modelClass::query()
-                ->select('id', 'no_mobil', 'no_ecp', 'status', 'tanggal')
+                ->select('id', 'no_mobil', 'no_ecp', 'no_spkb', 'status', 'tanggal')
+                ->whereNotNull('tanggal')
+                ->whereDate('tanggal', '>=', $cutoffDate)
                 ->whereNotNull('no_mobil')
                 ->where('no_mobil', '!=', '')
                 ->whereNotNull('no_ecp')
                 ->where('no_ecp', '!=', '')
-                ->where(function ($q) use ($cutoffDate) {
-                    $q->whereIn('status', ['draft', 'submitted', 'approved', 'finished'])
-                        ->orWhereDate('tanggal', '>=', $cutoffDate);
-                })
                 ->orderByDesc('id')
                 ->get();
 
+            $spbMap = [];
             $exactMap = [];
             $suffixMap = [];
 
             foreach ($forms as $form) {
+                $formDate = $form->tanggal instanceof \DateTimeInterface
+                    ? $form->tanggal->format('Y-m-d')
+                    : Carbon::parse($form->tanggal)->toDateString();
+
                 $clean = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) $form->no_mobil));
                 $ecp = trim((string) $form->no_ecp);
                 if ($clean === '' || $ecp === '') continue;
 
-                if (!isset($exactMap[$clean])) {
-                    $exactMap[$clean] = $ecp;
+                $cleanSpb = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) ($form->no_spkb ?? '')));
+                if ($cleanSpb !== '' && !isset($spbMap[$formDate][$cleanSpb])) {
+                    $spbMap[$formDate][$cleanSpb] = $ecp;
+                }
+
+                if (!isset($exactMap[$formDate][$clean])) {
+                    $exactMap[$formDate][$clean] = $ecp;
                 }
 
                 $suffix = preg_replace('/^[A-Z]{1,2}/', '', $clean);
-                if (strlen($suffix) >= 3 && !isset($suffixMap[$suffix])) {
-                    $suffixMap[$suffix] = $ecp;
+                if (strlen($suffix) >= 3 && !isset($suffixMap[$formDate][$suffix])) {
+                    $suffixMap[$formDate][$suffix] = $ecp;
                 }
             }
 
-            return ['exact' => $exactMap, 'suffix' => $suffixMap];
+            return ['spb' => $spbMap, 'exact' => $exactMap, 'suffix' => $suffixMap];
         } catch (\Throwable $th) {
             Log::warning("[VehicleTracking] Gagal memuat peta No. ECP dari {$modelClass}: " . $th->getMessage());
-            return ['exact' => [], 'suffix' => []];
+            return ['spb' => [], 'exact' => [], 'suffix' => []];
         }
     }
 
     /**
-     * Helper: Resolusi No. ECP untuk sebuah No. Polisi dari peta ECP aktif.
+     * Helper: Resolusi No. ECP untuk sebuah No. Polisi dengan crosscheck tanggal hari transaksi kendaraan.
+     * Tidak pernah mengambil No. ECP dari tanggal sebelum hari kedatangan kendaraan.
      */
-    private function resolveEcpFromMap(?string $noPol, array $ecpMap): ?string
-    {
+    private function resolveEcpFromMap(
+        ?string $noPol,
+        array $ecpMap,
+        $txDate = null,
+        $loadingDate = null,
+        ?string $noSpb = null
+    ): ?string {
         if (empty($noPol)) return null;
         $clean = strtoupper(preg_replace('/[^A-Z0-9]/i', '', $noPol));
         if ($clean === '') return null;
 
-        if (isset($ecpMap['exact'][$clean])) {
-            return $ecpMap['exact'][$clean];
+        $todayStr = Carbon::today()->toDateString();
+
+        $toDateStr = function ($dt): ?string {
+            if (empty($dt)) return null;
+            if ($dt instanceof \DateTimeInterface) {
+                return $dt->format('Y-m-d');
+            }
+            try {
+                return Carbon::parse($dt)->toDateString();
+            } catch (\Throwable $e) {
+                return null;
+            }
+        };
+
+        $txDateStr = $toDateStr($txDate) ?? $todayStr;
+        $loadingDateStr = $toDateStr($loadingDate);
+
+        // Bangun daftar tanggal yang sah (tidak pernah lebih lama dari tanggal kedatangan mobil)
+        $candidateDates = [];
+        if ($loadingDateStr && $loadingDateStr >= $txDateStr) {
+            $candidateDates[] = $loadingDateStr;
+        }
+        // Jika kendaraan menginap (datang sebelum hari ini), form bongkar bisa dibuat hari ini atau di hari kedatangan
+        if ($txDateStr < $todayStr && !in_array($todayStr, $candidateDates, true)) {
+            $candidateDates[] = $todayStr;
+        }
+        if (!in_array($txDateStr, $candidateDates, true)) {
+            $candidateDates[] = $txDateStr;
         }
 
+        $cleanSpb = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) ($noSpb ?? '')));
         $suffix = preg_replace('/^[A-Z]{1,2}/', '', $clean);
-        if (strlen($suffix) >= 3 && isset($ecpMap['suffix'][$suffix])) {
-            return $ecpMap['suffix'][$suffix];
+
+        foreach ($candidateDates as $dateKey) {
+            if ($cleanSpb !== '' && isset($ecpMap['spb'][$dateKey][$cleanSpb])) {
+                return $ecpMap['spb'][$dateKey][$cleanSpb];
+            }
+
+            if (isset($ecpMap['exact'][$dateKey][$clean])) {
+                return $ecpMap['exact'][$dateKey][$clean];
+            }
+
+            if (strlen($suffix) >= 3 && isset($ecpMap['suffix'][$dateKey][$suffix])) {
+                return $ecpMap['suffix'][$dateKey][$suffix];
+            }
         }
 
         return null;
@@ -1222,12 +1274,13 @@ class VehicleTrackingController extends Controller
                 $actionName = $tx->jenis === 'bongkaran' ? 'Bongkar' : 'Muat';
                 $isOvernight = $tx->check_in_time ? $tx->check_in_time->lt(Carbon::today()) : false;
                 $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
+                $txDate = $arrivalTime ?? $tx->check_in_time ?? $tx->created_at;
 
                 return [
                     'id' => $tx->id,
                     'is_overnight' => $isOvernight,
                     'no_pol' => $noPol,
-                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap, $txDate, $tx->start_loading_time, $tx->no_spb),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,
@@ -1842,12 +1895,13 @@ class VehicleTrackingController extends Controller
                 $actionName = $tx->jenis === 'bongkaran' ? 'Bongkar' : 'Muat';
                 $isOvernight = $tx->check_in_time ? $tx->check_in_time->lt(Carbon::today()) : false;
                 $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
+                $txDate = $arrivalTime ?? $tx->check_in_time ?? $tx->created_at;
 
                 return [
                     'id' => $tx->id,
                     'is_overnight' => $isOvernight,
                     'no_pol' => $noPol,
-                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap, $txDate, $tx->start_loading_time, $tx->no_spb),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,
@@ -2073,13 +2127,14 @@ class VehicleTrackingController extends Controller
                 $arrivalTime = $tracking ? $tracking->arrival_time : $tx->check_in_time;
                 $isOvernight = $tx->queue_taken_time ? $tx->queue_taken_time->lt(Carbon::today()) : ($tx->created_at ? $tx->created_at->lt(Carbon::today()) : false);
                 $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
+                $txDate = $arrivalTime ?? $tx->check_in_time ?? $tx->created_at;
 
                 return [
                     'id' => $tx->id,
                     'no_antrian' => $tx->no_antrian,
                     'is_overnight' => $isOvernight,
                     'no_pol' => $noPol,
-                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap, $txDate, $tx->start_loading_time, $tx->no_spb),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,
@@ -2317,13 +2372,14 @@ class VehicleTrackingController extends Controller
                 $arrivalTime = $tracking ? $tracking->arrival_time : $tx->check_in_time;
                 $isOvernight = $tx->queue_taken_time ? $tx->queue_taken_time->lt(Carbon::today()) : ($tx->created_at ? $tx->created_at->lt(Carbon::today()) : false);
                 $noPol = $tx->vehicle ? $tx->vehicle->no_pol : 'N/A';
+                $txDate = $arrivalTime ?? $tx->check_in_time ?? $tx->created_at;
 
                 return [
                     'id' => $tx->id,
                     'no_antrian' => $tx->no_antrian,
                     'is_overnight' => $isOvernight,
                     'no_pol' => $noPol,
-                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap),
+                    'no_ecp' => $this->resolveEcpFromMap($noPol, $ecpMap, $txDate, $tx->start_loading_time, $tx->no_spb),
                     'vendor' => $tx->vendor,
                     'nama_driver' => $tx->nama_driver,
                     'no_hp_driver' => $tx->no_hp_driver,
