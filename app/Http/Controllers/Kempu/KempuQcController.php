@@ -169,8 +169,12 @@ class KempuQcController extends Controller
                 'location'    => MasterKempuModel::LOC_QC_PROSES,
                 'target_statuses' => [
                     MasterKempuModel::STATUS_PROD_FILLING_KEMPU,
+                    MasterKempuModel::STATUS_PROD_FILLING_DRAFT,
                     MasterKempuModel::STATUS_QC_AFTER_FILLING_PENDING,
                     MasterKempuModel::STATUS_QC_AFTER_FILLING_HOLD,
+                    'PROD_FILLING_DRAFT',
+                    'FILLING_DRAFT',
+                    'Filling Kempu (Draft)',
                     'SCAN1_FILLED',
                     'Scan 1: Filling / Pengisian Kempu',
                     'Scan 1 Filling Kempu',
@@ -1320,6 +1324,7 @@ class KempuQcController extends Controller
             str_contains($currentSt, 'WFG') ||
             in_array($currentSt, [
                 MasterKempuModel::STATUS_PROD_CUCI_KEMPU,
+                MasterKempuModel::STATUS_PROD_FILLING_DRAFT,
                 MasterKempuModel::STATUS_PROD_FILLING_KEMPU,
                 MasterKempuModel::STATUS_QC_AFTER_FILLING_PENDING,
                 MasterKempuModel::STATUS_QC_AFTER_FILLING_RELEASE,
@@ -1532,6 +1537,7 @@ class KempuQcController extends Controller
             str_contains($currentStatus, 'WFG') ||
             in_array($currentStatus, [
                 MasterKempuModel::STATUS_PROD_CUCI_KEMPU,
+                MasterKempuModel::STATUS_PROD_FILLING_DRAFT,
                 MasterKempuModel::STATUS_PROD_FILLING_KEMPU,
                 MasterKempuModel::STATUS_QC_AFTER_FILLING_PENDING,
                 MasterKempuModel::STATUS_QC_AFTER_FILLING_RELEASE,

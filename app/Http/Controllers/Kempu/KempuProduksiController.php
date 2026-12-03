@@ -101,6 +101,9 @@ class KempuProduksiController extends Controller
                     'PROD_FILLING_DRAFT',
                     'FILLING_DRAFT',
                     'Filling Kempu (Draft)',
+                    MasterKempuModel::STATUS_QC_AFTER_FILLING_HOLD,
+                    'QC_AFTER_FILLING_HOLD',
+                    'QC After Filling Hold',
                 ],
                 'description'     => 'Pengisian muatan kempu pasca pencucian (Wajib H+1 s/d H+3 dari waktu Cuci Kempu, dokumentasi Foto Before & After).',
             ],
@@ -685,12 +688,14 @@ class KempuProduksiController extends Controller
 
         // Pengecekan Waktu Khusus untuk Scan Filling Kempu (Wajib H+1 s/d H+3 dari Cuci Kempu)
         if ($cardKey === 'scan-1-filling-kempu') {
-            $isDraft = (
+            $isDraftOrQcHold = (
                 strcasecmp($currentStatus, MasterKempuModel::STATUS_PROD_FILLING_DRAFT) === 0 ||
-                str_contains(strtoupper($currentStatus), 'FILLING_DRAFT')
+                str_contains(strtoupper($currentStatus), 'FILLING_DRAFT') ||
+                strcasecmp($currentStatus, MasterKempuModel::STATUS_QC_AFTER_FILLING_HOLD) === 0 ||
+                str_contains(strtoupper($currentStatus), 'AFTER_FILLING_HOLD')
             );
-            // Jika kempu baru pertama kali masuk filling (bukan kelanjutan draft), wajib validasi jeda waktu cuci (H+1 s/d H+3)
-            if (!$isDraft) {
+            // Jika kempu baru pertama kali masuk filling (bukan kelanjutan draft / melengkapi foto pasca QC Hold), wajib validasi jeda waktu cuci (H+1 s/d H+3)
+            if (!$isDraftOrQcHold) {
                 $timing = self::getCuciKempuTiming($kempu);
                 if (!$timing['is_valid_time']) {
                     return [
