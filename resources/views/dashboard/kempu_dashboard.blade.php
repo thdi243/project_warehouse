@@ -2135,6 +2135,88 @@
                     return `<span class="st-pill ${cfg.cls}"><i class="${cfg.icon}"></i>${esc(cfg.label)}</span>`;
                 }
 
+                function getActionBadgeConfig(actionText, actionResult) {
+                    const act = (actionText || '').toString().toUpperCase().trim();
+                    const res = (actionResult || '').toString().toUpperCase().trim();
+
+                    // 1. Draft / Simpan Sementara
+                    if (act.includes('DRAFT') || act.includes('SIMPAN SEMENTARA') || res === 'DRAFT') {
+                        return { cls: 'st-pill-draft', icon: 'ri-draft-line', dot: '#d97706' };
+                    }
+                    // 2. Scrap / Nonaktif / Repair Gagal
+                    if (
+                        act.includes('SCRAP') ||
+                        act.includes('NONAKTIF') ||
+                        act.includes('PENONAKTIFAN') ||
+                        act.includes('TIDAK BISA REPAIR') ||
+                        act.includes('REPAIR GAGAL') ||
+                        ['SCRAPPED', 'BA_SCRAP', 'TIDAK_BISA_REPAIR', 'DEACTIVATED'].includes(res)
+                    ) {
+                        return { cls: 'st-pill-danger', icon: 'ri-forbid-line', dot: '#dc2626' };
+                    }
+                    // 3. Repro (cek sebelum Reject karena ada "After Filling Repro (Produk Reject)")
+                    if (act.includes('REPRO') || res === 'REPRO' || res === 'REPRO_COMPLETED') {
+                        return { cls: 'st-pill-repro', icon: 'ri-loop-left-line', dot: '#a21caf' };
+                    }
+                    // 4. Reject / Not OK (cek sebelum Repair karena ada "Reject (Kirim Repair)")
+                    if (act.includes('REJECT') || res === 'NOT_OK' || res === 'REJECT') {
+                        return { cls: 'st-pill-danger', icon: 'ri-close-circle-line', dot: '#dc2626' };
+                    }
+                    // 5. Hold / Ditahan
+                    if (act.includes('HOLD') || act.includes('DITAHAN') || act.includes('TAHAN') || res === 'HOLD') {
+                        return { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', dot: '#ea580c' };
+                    }
+                    // 6. Repair Workshop ENG
+                    if (act.includes('REPAIR') || res === 'BISA_REPAIR') {
+                        return { cls: 'st-pill-repair', icon: 'ri-tools-line', dot: '#ca8a04' };
+                    }
+                    // 7. QC Release / Lolos / Pemulihan
+                    if (
+                        act.includes('LOLOS') ||
+                        act.includes('RELEASE') ||
+                        act.includes('PASSED') ||
+                        act.includes('PEMULIHAN') ||
+                        ['RELEASE', 'PASSED', 'RESTORED'].includes(res)
+                    ) {
+                        return { cls: 'st-pill-release', icon: 'ri-shield-check-line', dot: '#059669' };
+                    }
+                    // 8. Cuci Kempu
+                    if (act.includes('CUCI')) {
+                        return { cls: 'st-pill-cuci', icon: 'ri-water-flash-line', dot: '#0d9488' };
+                    }
+                    // 9. Filling Kempu (Selesai)
+                    if (act.includes('FILLING')) {
+                        return { cls: 'st-pill-filled', icon: 'ri-drop-line', dot: '#2563eb' };
+                    }
+                    // 10. Retur
+                    if (act.includes('RETUR')) {
+                        return { cls: 'st-pill-repro', icon: 'ri-arrow-go-back-line', dot: '#a21caf' };
+                    }
+                    // 11. Transfer Out / In Transit
+                    if (act.includes('TRANSFER OUT') || act.includes('TRANSIT') || res === 'TRANSFERRED') {
+                        return { cls: 'st-pill-transit', icon: 'ri-truck-line', dot: '#0284c7' };
+                    }
+                    // 12. Transfer In / Diterima
+                    if (act.includes('TRANSFER IN') || act.includes('DITERIMA') || res === 'RECEIVED') {
+                        return { cls: 'st-pill-received', icon: 'ri-inbox-archive-line', dot: '#4f46e5' };
+                    }
+                    // 13. Pendaftaran GR / Master
+                    if (act.includes('PENDAFTARAN') || act.includes('REGISTER') || act.includes(' GR') || res === 'REGISTERED') {
+                        return { cls: 'st-pill-pending', icon: 'ri-file-add-line', dot: '#64748b' };
+                    }
+                    // Fallback berbasis actionResult
+                    if (['OK', 'SUCCESS'].includes(res)) {
+                        return { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', dot: '#059669' };
+                    }
+                    return { cls: 'st-pill-pending', icon: 'ri-history-line', dot: '#64748b' };
+                }
+
+                function renderActionBadge(actionText, actionResult) {
+                    const text = actionText || '-';
+                    const cfg = getActionBadgeConfig(text, actionResult);
+                    return `<span class="st-pill ${cfg.cls}" title="${esc(text)}"><i class="${cfg.icon}"></i>${esc(text)}</span>`;
+                }
+
                 function getResultBulletClass(actionResult, isForce) {
                     if (isForce) return 'bullet-danger';
                     const code = (actionResult || '').toString().toUpperCase().trim();
@@ -2841,6 +2923,7 @@
                         let html = '';
                         scans.forEach(function(s) {
                             const stageTagHtml = renderLocationTag(s.stage);
+                            const actionBadgeHtml = renderActionBadge(s.action, s.action_result);
                             const resBadgeHtml = renderActionResultBadge(s.action_result, s.action);
 
                             let photoBadge = '';
@@ -2867,8 +2950,8 @@
                                     </div>
                                     <span class="km-text-muted text-nowrap" style="font-size:10.5px">${esc(s.time_ago)}</span>
                                 </div>
-                                <div class="d-flex justify-content-between align-items-center gap-2">
-                                    <span class="km-text-strong fw-medium text-truncate" style="font-size:11.5px" title="${esc(s.action)}">${esc(s.action)}</span>
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mt-1">
+                                    ${actionBadgeHtml}
                                     ${resBadgeHtml}
                                 </div>
                                 <div class="km-text-muted mt-1 d-flex flex-wrap gap-2" style="font-size:10.5px">
@@ -3231,6 +3314,7 @@
                                 let tHtml = '';
                                 histories.forEach(function(h) {
                                     const stageTagHtml = renderLocationTag(h.stage);
+                                    const actionBadgeHtml = renderActionBadge(h.action, h.action_result);
                                     const resBadgeHtml = renderActionResultBadge(h.action_result, h.action);
                                     const bulletCls = getResultBulletClass(h.action_result, h.is_force);
 
@@ -3259,7 +3343,7 @@
                                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
                                                 <div class="d-flex flex-wrap align-items-center gap-1">
                                                     ${stageTagHtml}
-                                                    <strong class="km-text-strong fs-12">${esc(h.action)}</strong>
+                                                    ${actionBadgeHtml}
                                                     ${h.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
                                                     ${resBadgeHtml}
                                                 </div>
@@ -3333,8 +3417,9 @@
                                 `<button type="button" class="km-chip active btn-story-action-pill" data-action="all"><i class="ri-close-line me-1"></i>${esc(state.storyActionName)}</button>`;
                         } else {
                             actions.forEach(function(a) {
+                                const actCfg = getActionBadgeConfig(a.action, '');
                                 pillHtml +=
-                                    `<button type="button" class="km-chip btn-story-action-pill" data-action="${esc(a.action)}">${esc(a.action)}: <strong>${fmt(a.total)}</strong></button>`;
+                                    `<button type="button" class="km-chip d-inline-flex align-items-center gap-1 btn-story-action-pill" data-action="${esc(a.action)}"><span class="loc-dot" style="width:7px;height:7px;border-radius:50%;display:inline-block;background:${actCfg.dot}"></span>${esc(a.action)}: <strong>${fmt(a.total)}</strong></button>`;
                             });
                         }
                         $('#storyActionPills').html(pillHtml);
@@ -3357,6 +3442,7 @@
                         const startNo = data.from || 1;
                         items.forEach(function(h, idx) {
                             const stageTagHtml = renderLocationTag(h.stage);
+                            const actionBadgeHtml = renderActionBadge(h.action, h.action_result);
                             const resBadgeHtml = renderActionResultBadge(h.action_result, h.action);
 
                             let photoNotesHtml = '';
@@ -3394,8 +3480,8 @@
                                         ${stageTagHtml}
                                         ${h.is_force ? '<span class="km-pill km-pill-danger ms-1"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
                                     </td>
-                                    <td>
-                                        <div class="fw-medium km-text-strong fs-12">${esc(h.action)}</div>
+                                    <td class="text-nowrap">
+                                        ${actionBadgeHtml}
                                     </td>
                                     <td class="text-nowrap">
                                         ${resBadgeHtml}
