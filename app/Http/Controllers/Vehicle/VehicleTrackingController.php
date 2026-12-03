@@ -1842,9 +1842,12 @@ class VehicleTrackingController extends Controller
 
             DB::commit();
 
-            // Poin 2 & 3: Notifikasi Supir jika QC Released (tidak berjalan jika Packaging/Import atau sudah mulai bongkar/checkout)
+            // Notifikasi Supir atas hasil sampling QC (Released / Rejected)
+            // Berlaku untuk semua item termasuk Packaging & Import; hanya di-skip jika truk sudah mulai bongkar/checkout
             if ($request->qc_status === 'released') {
                 $this->notifyDriverQcReleased($transaction);
+            } elseif ($request->qc_status === 'rejected') {
+                $this->notifyDriverQcRejected($transaction, $qcNotes);
             }
 
             return response()->json(['success' => true, 'message' => $msg]);
@@ -5609,9 +5612,8 @@ class VehicleTrackingController extends Controller
 
     /**
      * Poin 2 & Poin 3: Notifikasi QC Sampling SELESAI (RELEASED).
-     * Dikirim ketika QC menyatakan status 'released'.
-     * Pengecualian: Tidak berjalan jika truk sudah melakukan bongkar, sudah checkout timbangan,
-     * atau muatan merupakan pengecualian ('Packaging'/'Import') yang sudah langsung ke dock.
+     * Dikirim ketika QC menyatakan status 'released' untuk semua item (termasuk Packaging & Import).
+     * Hanya di-skip jika truk sudah mulai bongkar, selesai bongkar, atau sudah checkout timbangan.
      */
     public function notifyDriverQcReleased(VehicleTransaction $transaction): array
     {
@@ -5625,20 +5627,13 @@ class VehicleTrackingController extends Controller
                 return ['status' => false, 'message' => 'Notifikasi release QC hanya aktif untuk WRM dan WPM.'];
             }
 
-            // Pengecualian: tidak mengirim notif WA otomatis jika hasil sampling QC Rejected
+            // Guard konsistensi status: pastikan memang bukan rejected
             if (strtolower(trim($transaction->qc_status ?? '')) === 'rejected') {
                 Log::info("[VehicleTracking] Skip notif QC released: Truk {$noPol} berstatus QC Rejected.");
                 return ['status' => false, 'message' => 'Dilewati: Hasil sampling QC Rejected.'];
             }
 
-            // Poin 4 & 3: Barang pengecualian ('Packaging', 'Import') tidak perlu notif release karena sudah diarahkan langsung ke dock
-            if ($this->isQcExceptionItem($transaction)) {
-                $itemName = $transaction->item ? $transaction->item->name : 'Packaging/Import';
-                Log::info("[VehicleTracking] Skip notif QC released: Truk {$noPol} bermuatan {$itemName} (Pengecualian tidak perlu tunggu QC).");
-                return ['status' => false, 'message' => 'Muatan Packaging/Import tidak memerlukan notif QC release.'];
-            }
-
-            // Poin 3: Tidak berjalan jika truk sudah melakukan bongkar atau bahkan sudah checkout timbangan
+            // Skip HANYA jika truk sudah mulai bongkar, selesai bongkar, atau sudah checkout timbangan
             $alreadyUnloadedOrOut = (
                 !empty($transaction->start_loading_time) ||
                 !empty($transaction->finish_loading_time) ||
@@ -5651,12 +5646,6 @@ class VehicleTrackingController extends Controller
             if ($alreadyUnloadedOrOut) {
                 Log::info("[VehicleTracking] Skip notif QC released: Truk {$noPol} sudah melakukan proses bongkar atau checkout timbangan.");
                 return ['status' => false, 'message' => 'Truk sudah melakukan proses bongkar atau checkout timbangan.'];
-            }
-
-            // Tidak berjalan jika ada follow-up dari timbangan
-            if (!empty($transaction->follow_up_time)) {
-                Log::info("[VehicleTracking] Skip notif QC released: Truk {$noPol} dalam status follow up dari timbangan.");
-                return ['status' => false, 'message' => 'Truk dalam status follow up dari timbangan.'];
             }
 
             // Anti-spam / Duplicate Lock via Database (kebal deploy / cache:clear)
@@ -5693,6 +5682,79 @@ class VehicleTrackingController extends Controller
             return $res;
         } catch (\Exception $e) {
             Log::error("[VehicleTracking] Gagal kirim WA QC released: " . $e->getMessage());
+            return ['status' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Notifikasi QC Sampling DITOLAK (REJECTED).
+     * Dikirim ketika QC menyatakan status 'rejected' untuk semua item (termasuk Packaging & Import).
+     * Hanya di-skip jika truk sudah mulai bongkar, selesai bongkar, atau sudah checkout timbangan.
+     */
+    public function notifyDriverQcRejected(VehicleTransaction $transaction, ?string $qcNotes = null): array
+    {
+        try {
+            $transaction->loadMissing(['vehicle', 'item', 'targetLocation']);
+            $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : 'N/A';
+            $area = $this->getQcTargetArea($transaction);
+
+            // Hanya aktif untuk WRM dan WPM
+            if (!in_array($area, ['WRM', 'WPM'])) {
+                return ['status' => false, 'message' => 'Notifikasi reject QC hanya aktif untuk WRM dan WPM.'];
+            }
+
+            // Skip HANYA jika truk sudah mulai bongkar, selesai bongkar, atau sudah checkout timbangan
+            $alreadyUnloadedOrOut = (
+                !empty($transaction->start_loading_time) ||
+                !empty($transaction->finish_loading_time) ||
+                !empty($transaction->timbangan_out_time) ||
+                !empty($transaction->check_out_time) ||
+                in_array($transaction->unloading_status, ['process', 'completed']) ||
+                in_array($transaction->status, ['completed', 'checkout', 'timbangan_out'])
+            );
+
+            if ($alreadyUnloadedOrOut) {
+                Log::info("[VehicleTracking] Skip notif QC rejected: Truk {$noPol} sudah melakukan proses bongkar atau checkout timbangan.");
+                return ['status' => false, 'message' => 'Truk sudah melakukan proses bongkar atau checkout timbangan.'];
+            }
+
+            // Anti-spam / Duplicate Lock
+            $cacheKey = "notif_qc_reject_sent_{$transaction->id}";
+            if (Cache::has($cacheKey)) {
+                Log::info("[VehicleTracking] Notif QC rejected untuk truk {$noPol} sudah pernah dikirim sebelumnya. Skip duplicate WA.");
+                return ['status' => false, 'message' => 'Notifikasi QC rejected sudah pernah dikirim.'];
+            }
+
+            $driver = $this->resolveDriverInfo($transaction->nama_driver, $transaction->no_hp_driver);
+            if (empty($driver['phone'])) {
+                Log::warning("[VehicleTracking] Nomor HP supir tidak tersedia untuk truk {$noPol}");
+                return ['status' => false, 'message' => "Nomor HP supir untuk truk {$noPol} belum terdaftar."];
+            }
+
+            $note = trim((string) ($qcNotes ?? $transaction->qc_notes ?? ''));
+            $noteLine = $note !== '' ? "\nCatatan QC: _{$note}_" : '';
+
+            $greeting = $this->casualGreeting($driver['name']);
+            $footer = $this->dynamicMessageFooter('QC-REJECT');
+
+            $rawMessage = "{$greeting},\n"
+                . "{mohon maaf|info penting ya} pak, hasil sampling QC untuk {kendaraan|truk|mobil} *{$noPol}* (area *{$area}*) berstatus *REJECTED* (tidak lolos QC) ❌{$noteLine}\n"
+                . "{Mohon tidak merapat ke dock bongkar dulu|Untuk sementara belum bisa dibongkar ya pak}, {silakan segera koordinasi|mohon hubungi} pihak *QC / Timbangan* terkait tindak lanjut berkas & pengirimannya {ya pak|yaa pak}. Terima kasih 🙏"
+                . $footer;
+            $message = $this->parseSpintax($rawMessage);
+
+            $cleanPhone = preg_replace('/[^0-9]/', '', $driver['phone']);
+            $fonnte = app(FonnteService::class);
+            $res = $fonnte->queueMessage($cleanPhone, $message, 120, [], "QC Rejected Truk {$noPol}");
+
+            if (!empty($res['status'])) {
+                Cache::put($cacheKey, Carbon::now()->toDateTimeString(), now()->addDays(7));
+                Log::info("[VehicleTracking] Notif QC rejected berhasil dijadwalkan ke supir {$noPol} ({$cleanPhone})");
+            }
+
+            return $res;
+        } catch (\Exception $e) {
+            Log::error("[VehicleTracking] Gagal kirim WA QC rejected: " . $e->getMessage());
             return ['status' => false, 'message' => $e->getMessage()];
         }
     }
