@@ -1492,6 +1492,9 @@ class VehicleTrackingController extends Controller
      */
     public function qcData()
     {
+        // Pastikan antrian QC outstanding dari hari kemarin otomatis di-reset berurutan dari 01 ASC setiap pergantian hari
+        $this->syncAndResetDailyQueues();
+
         $queue = VehicleTransaction::with(['vehicle', 'item', 'targetLocation', 'activeTracking'])
             ->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
             ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
@@ -1512,7 +1515,9 @@ class VehicleTrackingController extends Controller
                     default => ucfirst(str_replace('_', ' ', $tx->status ?? '-'))
                 };
 
-                $isOvernight = $tx->queue_taken_time ? $tx->queue_taken_time->lt(Carbon::today()) : ($tx->created_at ? $tx->created_at->lt(Carbon::today()) : false);
+                $isOvernight = $tx->check_in_time
+                    ? $tx->check_in_time->lt(Carbon::today())
+                    : ($tx->created_at ? $tx->created_at->lt(Carbon::today()) : false);
 
                 return [
                     'id' => $tx->id,
@@ -1569,8 +1574,13 @@ class VehicleTrackingController extends Controller
             $transaction = VehicleTransaction::findOrFail($id);
             $status = strtolower(trim($transaction->status ?? ''));
 
+            // Sinkronisasi & reset antrian harian terlebih dahulu agar sisa kemarin urut 01..n dan hari ini lanjut n+1
+            $this->syncAndResetDailyQueues();
+
             $today = Carbon::today();
             $maxAntrian = VehicleTransaction::whereNotNull('no_antrian')
+                ->whereNotNull('qc_status')
+                ->where('qc_status', '!=', 'not_required')
                 ->where(function ($q) use ($today) {
                     $q->whereDate('queue_taken_time', $today)
                         ->orWhere(function ($q2) use ($today) {
@@ -3054,11 +3064,15 @@ class VehicleTrackingController extends Controller
 
         foreach ($categories as $cat) {
             $query = VehicleTransaction::with('vehicle')
-                ->whereNotNull('no_antrian')
-                ->whereNotIn('status', ['completed', 'timbangan_out'])
-                ->whereNull('finish_loading_time')
-                ->whereNull('check_out_time')
-                ->whereNull('timbangan_out_time');
+                ->whereNotNull('no_antrian');
+
+            if ($cat !== 'qc') {
+                // Untuk antrian dock (WFG/SMU), hanya truk yang belum selesai bongkar/muat & belum checkout
+                $query->whereNotIn('status', ['completed', 'timbangan_out'])
+                    ->whereNull('finish_loading_time')
+                    ->whereNull('check_out_time')
+                    ->whereNull('timbangan_out_time');
+            }
 
             if ($cat === 'slipsheet') {
                 $query->where(function ($q) {
@@ -3089,7 +3103,7 @@ class VehicleTrackingController extends Controller
                     });
                 })->whereNotIn('status', ['wrm', 'wpm'])
                     ->whereDoesntHave('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['B006', 'C001']));
-            } else { // QC
+            } else { // QC: tetap mencakup truk yang sudah checkout fisiknya tapi QC-nya masih outstanding (belum release/reject)
                 $query->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
                     ->whereNull('finish_sampling_time');
             }
