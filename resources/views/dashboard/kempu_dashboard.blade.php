@@ -590,6 +590,194 @@
                 color: #c4b5fd;
             }
 
+            /* Location Tag: Neutral Outlined + Colored Station Dot (Zero Clash with Status Badges) */
+            .loc-tag {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 3px 9px;
+                border-radius: 6px;
+                font-size: 10.5px;
+                font-weight: 700;
+                letter-spacing: .15px;
+                white-space: nowrap;
+                background: var(--km-surface-alt);
+                color: var(--km-text-strong);
+                border: 1px solid var(--km-border-strong);
+            }
+
+            .loc-tag .loc-dot {
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                flex-shrink: 0;
+                box-shadow: 0 0 0 2px rgba(148, 163, 184, .18);
+            }
+
+            /* Status Badges: Vivid Semantic Tinted Pills + Status Icons */
+            .st-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 3px 9px;
+                border-radius: 999px;
+                font-size: 10.5px;
+                font-weight: 700;
+                white-space: nowrap;
+                line-height: 1.25;
+                border: 1px solid transparent;
+            }
+
+            .st-pill i {
+                font-size: 11.5px;
+                line-height: 1;
+            }
+
+            /* Release / OK / Passed */
+            .st-pill-release {
+                background: rgba(16, 185, 129, .14);
+                color: #047857;
+                border-color: rgba(16, 185, 129, .34);
+            }
+
+            /* Filling Selesai */
+            .st-pill-filled {
+                background: rgba(37, 99, 235, .13);
+                color: #1d4ed8;
+                border-color: rgba(37, 99, 235, .32);
+            }
+
+            /* Draft / Simpan Sementara (Dashed Border) */
+            .st-pill-draft {
+                background: rgba(245, 158, 11, .14);
+                color: #b45309;
+                border: 1px dashed rgba(217, 119, 6, .65);
+            }
+
+            /* Proses Cuci Kempu */
+            .st-pill-cuci {
+                background: rgba(20, 184, 166, .14);
+                color: #0f766e;
+                border-color: rgba(20, 184, 166, .35);
+            }
+
+            /* In Transit / Transfer Out */
+            .st-pill-transit {
+                background: rgba(14, 165, 233, .14);
+                color: #0369a1;
+                border-color: rgba(14, 165, 233, .34);
+            }
+
+            /* Diterima / Transfer In */
+            .st-pill-received {
+                background: rgba(99, 102, 241, .14);
+                color: #4338ca;
+                border-color: rgba(99, 102, 241, .34);
+            }
+
+            /* Menunggu / Pending / GR / Registered */
+            .st-pill-pending {
+                background: rgba(100, 116, 139, .13);
+                color: #475569;
+                border-color: rgba(100, 116, 139, .32);
+            }
+
+            /* QC Hold */
+            .st-pill-hold {
+                background: rgba(249, 115, 22, .15);
+                color: #c2410c;
+                border-color: rgba(249, 115, 22, .38);
+            }
+
+            /* Repro / Retur */
+            .st-pill-repro {
+                background: rgba(192, 38, 211, .13);
+                color: #a21caf;
+                border-color: rgba(192, 38, 211, .34);
+            }
+
+            /* Repair Workshop ENG */
+            .st-pill-repair {
+                background: rgba(202, 138, 4, .16);
+                color: #854d0e;
+                border-color: rgba(202, 138, 4, .38);
+            }
+
+            /* Reject / Not OK / Scrap */
+            .st-pill-danger {
+                background: rgba(239, 68, 68, .14);
+                color: #dc2626;
+                border-color: rgba(239, 68, 68, .36);
+            }
+
+            /* Dark Mode Status Badge Contrast */
+            [data-layout-mode="dark"] .st-pill-release,
+            [data-bs-theme="dark"] .st-pill-release {
+                color: #6ee7b7;
+                background: rgba(16, 185, 129, .18);
+            }
+
+            [data-layout-mode="dark"] .st-pill-filled,
+            [data-bs-theme="dark"] .st-pill-filled {
+                color: #93c5fd;
+                background: rgba(37, 99, 235, .2);
+            }
+
+            [data-layout-mode="dark"] .st-pill-draft,
+            [data-bs-theme="dark"] .st-pill-draft {
+                color: #fcd34d;
+                background: rgba(245, 158, 11, .18);
+                border-color: rgba(251, 191, 36, .6);
+            }
+
+            [data-layout-mode="dark"] .st-pill-cuci,
+            [data-bs-theme="dark"] .st-pill-cuci {
+                color: #5eead4;
+                background: rgba(20, 184, 166, .18);
+            }
+
+            [data-layout-mode="dark"] .st-pill-transit,
+            [data-bs-theme="dark"] .st-pill-transit {
+                color: #7dd3fc;
+                background: rgba(14, 165, 233, .18);
+            }
+
+            [data-layout-mode="dark"] .st-pill-received,
+            [data-bs-theme="dark"] .st-pill-received {
+                color: #a5b4fc;
+                background: rgba(99, 102, 241, .2);
+            }
+
+            [data-layout-mode="dark"] .st-pill-pending,
+            [data-bs-theme="dark"] .st-pill-pending {
+                color: #cbd5e1;
+                background: rgba(148, 163, 184, .18);
+            }
+
+            [data-layout-mode="dark"] .st-pill-hold,
+            [data-bs-theme="dark"] .st-pill-hold {
+                color: #fdba74;
+                background: rgba(249, 115, 22, .2);
+            }
+
+            [data-layout-mode="dark"] .st-pill-repro,
+            [data-bs-theme="dark"] .st-pill-repro {
+                color: #f0abfc;
+                background: rgba(192, 38, 211, .2);
+            }
+
+            [data-layout-mode="dark"] .st-pill-repair,
+            [data-bs-theme="dark"] .st-pill-repair {
+                color: #fde047;
+                background: rgba(202, 138, 4, .2);
+            }
+
+            [data-layout-mode="dark"] .st-pill-danger,
+            [data-bs-theme="dark"] .st-pill-danger {
+                color: #fca5a5;
+                background: rgba(239, 68, 68, .2);
+            }
+
             /* Modal & Timeline */
             .km-modal .modal-content {
                 background: var(--km-surface);
@@ -653,6 +841,26 @@
             .timeline-bullet.bullet-ok {
                 background: #10b981;
                 box-shadow: 0 0 0 2px rgba(16, 185, 129, .35);
+            }
+
+            .timeline-bullet.bullet-info {
+                background: #0ea5e9;
+                box-shadow: 0 0 0 2px rgba(14, 165, 233, .35);
+            }
+
+            .timeline-bullet.bullet-hold {
+                background: #f97316;
+                box-shadow: 0 0 0 2px rgba(249, 115, 22, .35);
+            }
+
+            .timeline-bullet.bullet-repro {
+                background: #c026d3;
+                box-shadow: 0 0 0 2px rgba(192, 38, 211, .35);
+            }
+
+            .timeline-bullet.bullet-neutral {
+                background: #64748b;
+                box-shadow: 0 0 0 2px rgba(100, 116, 139, .35);
             }
 
             .cycle-photo-card {
@@ -1352,7 +1560,8 @@
                                             <th class="ps-3" style="width:45px">No</th>
                                             <th>ID Kempu</th>
                                             <th>RFID / SPB / No. PO</th>
-                                            <th>Lokasi &amp; Status</th>
+                                            <th>Lokasi</th>
+                                            <th>Status</th>
                                             <th style="min-width:130px">Siklus Reused</th>
                                             <th>Dokumentasi Foto (Before/After)</th>
                                             <th>Fisik &amp; Tag</th>
@@ -1362,7 +1571,7 @@
                                     </thead>
                                     <tbody id="tableKempuBody">
                                         <tr>
-                                            <td colspan="9" class="text-center py-5 km-text-muted">
+                                            <td colspan="10" class="text-center py-5 km-text-muted">
                                                 <i class="ri-loader-4-line ri-spin fs-24 d-block mb-1"></i>
                                                 Memuat data traceability kempu...
                                             </td>
@@ -1504,6 +1713,7 @@
                                             <th>ID Kempu</th>
                                             <th>Area / Stage</th>
                                             <th>Aktivitas / Aksi</th>
+                                            <th>Status</th>
                                             <th>Rute Perpindahan</th>
                                             <th class="text-center">Siklus &amp; PO</th>
                                             <th>Operator</th>
@@ -1513,7 +1723,7 @@
                                     </thead>
                                     <tbody id="tableStoryBody">
                                         <tr>
-                                            <td colspan="10" class="text-center py-5 km-text-muted">
+                                            <td colspan="11" class="text-center py-5 km-text-muted">
                                                 <i class="ri-loader-4-line ri-spin fs-24 d-block mb-1"></i>
                                                 Memuat riwayat scan...
                                             </td>
@@ -1794,6 +2004,148 @@
                     'PRODUKSI_FORCE': 'km-pill-danger',
                     'QC_FORCE': 'km-pill-danger',
                 };
+
+                const LOCATION_DOT_COLORS = {
+                    'WPM': '#4f46e5',
+                    'QC_PM': '#f59e0b',
+                    'PRODUKSI': '#0ea5e9',
+                    'QC_PROSES': '#f97316',
+                    'WFG': '#10b981',
+                    'WAREHOUSE_PAS': '#8b5cf6',
+                    'PAS': '#8b5cf6',
+                    'ENGINEERING_WORKSHOP': '#64748b',
+                    'ENG': '#64748b',
+                    'IN_TRANSIT': '#06b6d4',
+                    'SCRAP': '#ef4444',
+                    'PRODUKSI_FORCE': '#ef4444',
+                    'QC_FORCE': '#ef4444',
+                };
+
+                function renderLocationTag(locKey, customLabel) {
+                    const key = (locKey || '').toString().toUpperCase().trim();
+                    const label = customLabel || LOCATION_LABELS[key] || (locKey || '-');
+                    const dotColor = LOCATION_DOT_COLORS[key] || '#94a3b8';
+                    return `<span class="loc-tag" title="Lokasi / Area: ${esc(label)}"><span class="loc-dot" style="background:${dotColor}"></span>${esc(label)}</span>`;
+                }
+
+                const STATUS_BADGE_MAP = {
+                    // Pending / GR / Registered
+                    'REGISTERED': { cls: 'st-pill-pending', icon: 'ri-file-add-line' },
+                    'GR_COMPLETED': { cls: 'st-pill-pending', icon: 'ri-checkbox-indeterminate-line' },
+                    'QC_PM_PENDING': { cls: 'st-pill-pending', icon: 'ri-time-line' },
+                    'QC_PRE_CUCI_PENDING': { cls: 'st-pill-pending', icon: 'ri-time-line' },
+                    'QC_AFTER_FILLING_PENDING': { cls: 'st-pill-pending', icon: 'ri-time-line' },
+                    // In Transit / Transfer Out
+                    'WPM_TRANSFER_OUT_TO_PROD': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
+                    'PROD_TRANSFER_OUT_TO_WFG': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
+                    'WFG_TRANSFER_OUT_TO_PAS': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
+                    'PAS_TRANSFER_OUT_TO_BAS': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
+                    // Diterima / Transfer In
+                    'WPM_TRANSFER_IN_FROM_PAS': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
+                    'PROD_TRANSFER_IN_FROM_WPM': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
+                    'WFG_TRANSFER_IN_FROM_PROD': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
+                    'PAS_TRANSFER_IN_FROM_BAS': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
+                    // Produksi Proses
+                    'PROD_CUCI_KEMPU': { cls: 'st-pill-cuci', icon: 'ri-water-flash-line' },
+                    'PROD_FILLING_DRAFT': { cls: 'st-pill-draft', icon: 'ri-draft-line' },
+                    'PROD_FILLING_KEMPU': { cls: 'st-pill-filled', icon: 'ri-drop-line' },
+                    // QC Release
+                    'QC_PM_RELEASE': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line' },
+                    'QC_PRE_CUCI_RELEASE': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line' },
+                    'QC_AFTER_FILLING_RELEASE': { cls: 'st-pill-release', icon: 'ri-shield-check-line' },
+                    // QC Hold
+                    'QC_PM_HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' },
+                    'QC_PRE_CUCI_HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' },
+                    'QC_AFTER_FILLING_HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' },
+                    // Repro / Retur
+                    'QC_AFTER_FILLING_REPRO': { cls: 'st-pill-repro', icon: 'ri-loop-left-line' },
+                    'PROD_REPRO_KEMPU': { cls: 'st-pill-repro', icon: 'ri-loop-left-line' },
+                    'WFG_RETUR_FROM_PAS': { cls: 'st-pill-repro', icon: 'ri-arrow-go-back-line' },
+                    'PROD_TRANSFER_IN_FROM_WFG': { cls: 'st-pill-repro', icon: 'ri-arrow-go-back-line' },
+                    // Repair ENG
+                    'ENG_REPAIR': { cls: 'st-pill-repair', icon: 'ri-tools-line' },
+                    // Reject / Scrap
+                    'QC_AFTER_FILLING_REJECT': { cls: 'st-pill-danger', icon: 'ri-close-circle-line' },
+                    'WFG_REJECT_FROM_PROD': { cls: 'st-pill-danger', icon: 'ri-close-circle-line' },
+                    'ENG_SCRAP_PRODUKSI': { cls: 'st-pill-danger', icon: 'ri-delete-bin-line' },
+                    'SCRAPPED': { cls: 'st-pill-danger', icon: 'ri-forbid-line' },
+                };
+
+                function renderStatusBadge(statusCode, statusLabel) {
+                    const code = (statusCode || '').toString().toUpperCase().trim();
+                    const text = statusLabel || statusCode || '-';
+                    let cfg = STATUS_BADGE_MAP[code];
+                    if (!cfg) {
+                        if (code.includes('DRAFT')) cfg = { cls: 'st-pill-draft', icon: 'ri-draft-line' };
+                        else if (code.includes('RELEASE') || code.includes('PASSED')) cfg = { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line' };
+                        else if (code.includes('HOLD')) cfg = { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' };
+                        else if (code.includes('REPRO') || code.includes('RETUR')) cfg = { cls: 'st-pill-repro', icon: 'ri-loop-left-line' };
+                        else if (code.includes('REPAIR')) cfg = { cls: 'st-pill-repair', icon: 'ri-tools-line' };
+                        else if (code.includes('REJECT') || code.includes('SCRAP')) cfg = { cls: 'st-pill-danger', icon: 'ri-close-circle-line' };
+                        else if (code.includes('TRANSFER_OUT') || code.includes('TRANSIT')) cfg = { cls: 'st-pill-transit', icon: 'ri-truck-line' };
+                        else if (code.includes('TRANSFER_IN') || code.includes('RECEIVED')) cfg = { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' };
+                        else if (code.includes('CUCI')) cfg = { cls: 'st-pill-cuci', icon: 'ri-water-flash-line' };
+                        else if (code.includes('FILLING')) cfg = { cls: 'st-pill-filled', icon: 'ri-drop-line' };
+                        else cfg = { cls: 'st-pill-pending', icon: 'ri-information-line' };
+                    }
+                    return `<span class="st-pill ${cfg.cls}" title="${esc(text)}"><i class="${cfg.icon}"></i>${esc(text)}</span>`;
+                }
+
+                const ACTION_RESULT_MAP = {
+                    'OK': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', label: 'OK' },
+                    'RELEASE': { cls: 'st-pill-release', icon: 'ri-shield-check-line', label: 'RELEASE' },
+                    'PASSED': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', label: 'PASSED' },
+                    'SUCCESS': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', label: 'SUCCESS' },
+                    'RESTORED': { cls: 'st-pill-release', icon: 'ri-refresh-line', label: 'RESTORED' },
+                    'DRAFT': { cls: 'st-pill-draft', icon: 'ri-draft-line', label: 'DRAFT' },
+                    'RECEIVED': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line', label: 'RECEIVED' },
+                    'TRANSFERRED': { cls: 'st-pill-transit', icon: 'ri-truck-line', label: 'TRANSFERRED' },
+                    'REGISTERED': { cls: 'st-pill-pending', icon: 'ri-file-add-line', label: 'REGISTERED' },
+                    'HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', label: 'HOLD' },
+                    'REPRO': { cls: 'st-pill-repro', icon: 'ri-loop-left-line', label: 'REPRO' },
+                    'REPRO_COMPLETED': { cls: 'st-pill-cuci', icon: 'ri-checkbox-multiple-line', label: 'REPRO SELESAI' },
+                    'BISA_REPAIR': { cls: 'st-pill-repair', icon: 'ri-tools-line', label: 'BISA REPAIR' },
+                    'NOT_OK': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'NOT OK' },
+                    'REJECT': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'REJECT' },
+                    'TIDAK_BISA_REPAIR': { cls: 'st-pill-danger', icon: 'ri-error-warning-line', label: 'TDK BISA REPAIR' },
+                    'SCRAPPED': { cls: 'st-pill-danger', icon: 'ri-forbid-line', label: 'SCRAPPED' },
+                    'BA_SCRAP': { cls: 'st-pill-danger', icon: 'ri-delete-bin-line', label: 'BA SCRAP' },
+                    'DEACTIVATED': { cls: 'st-pill-danger', icon: 'ri-shut-down-line', label: 'NONAKTIF' },
+                };
+
+                function renderActionResultBadge(actionResult, actionText) {
+                    const code = (actionResult || '').toString().toUpperCase().trim();
+                    let cfg = ACTION_RESULT_MAP[code];
+                    if (!cfg) {
+                        const actUp = (actionText || '').toString().toUpperCase();
+                        if (code.includes('DRAFT') || actUp.includes('SIMPAN SEMENTARA')) {
+                            cfg = { cls: 'st-pill-draft', icon: 'ri-draft-line', label: actionResult || 'DRAFT' };
+                        } else if (code.includes('HOLD')) {
+                            cfg = { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', label: actionResult || 'HOLD' };
+                        } else if (code.includes('REPRO')) {
+                            cfg = { cls: 'st-pill-repro', icon: 'ri-loop-left-line', label: actionResult || 'REPRO' };
+                        } else if (code.includes('REPAIR')) {
+                            cfg = { cls: 'st-pill-repair', icon: 'ri-tools-line', label: actionResult || 'REPAIR' };
+                        } else if (code.includes('REJECT') || code.includes('SCRAP') || code.includes('NOT_OK')) {
+                            cfg = { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: actionResult || 'REJECT' };
+                        } else {
+                            cfg = { cls: 'st-pill-pending', icon: 'ri-information-line', label: actionResult || '-' };
+                        }
+                    }
+                    return `<span class="st-pill ${cfg.cls}"><i class="${cfg.icon}"></i>${esc(cfg.label)}</span>`;
+                }
+
+                function getResultBulletClass(actionResult, isForce) {
+                    if (isForce) return 'bullet-danger';
+                    const code = (actionResult || '').toString().toUpperCase().trim();
+                    if (['OK', 'RELEASE', 'PASSED', 'SUCCESS', 'RESTORED', 'REPRO_COMPLETED'].includes(code)) return 'bullet-ok';
+                    if (['DRAFT', 'BISA_REPAIR'].includes(code)) return 'bullet-warn';
+                    if (code === 'HOLD') return 'bullet-hold';
+                    if (code === 'REPRO') return 'bullet-repro';
+                    if (['TRANSFERRED', 'RECEIVED'].includes(code)) return 'bullet-info';
+                    if (['REGISTERED'].includes(code)) return 'bullet-neutral';
+                    return 'bullet-danger';
+                }
 
                 const state = {
                     currentPage: 1,
@@ -2488,11 +2840,8 @@
 
                         let html = '';
                         scans.forEach(function(s) {
-                            const stageClass = LOCATION_PILLS[s.stage] || 'km-pill-neutral';
-                            const resClass = (s.action_result === 'OK' || s.action_result === 'RELEASE' || s
-                                    .action_result === 'PASSED') ?
-                                'km-pill-ok' :
-                                (s.action_result === 'HOLD' ? 'km-pill-warn' : 'km-pill-danger');
+                            const stageTagHtml = renderLocationTag(s.stage);
+                            const resBadgeHtml = renderActionResultBadge(s.action_result, s.action);
 
                             let photoBadge = '';
                             if (s.photo_count > 0) {
@@ -2512,7 +2861,7 @@
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                     <div class="d-flex flex-wrap align-items-center gap-1">
                                         <a href="javascript:void(0);" class="fw-bold km-text-strong font-monospace fs-12 text-decoration-none btn-show-history" data-id="${esc(s.id_kempu)}">${esc(s.id_kempu)}</a>
-                                        <span class="km-pill ${stageClass}">${esc(s.stage)}</span>
+                                        ${stageTagHtml}
                                         ${s.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
                                         ${photoBadge}
                                     </div>
@@ -2520,7 +2869,7 @@
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center gap-2">
                                     <span class="km-text-strong fw-medium text-truncate" style="font-size:11.5px" title="${esc(s.action)}">${esc(s.action)}</span>
-                                    <span class="km-pill ${resClass}">${esc(s.action_result)}</span>
+                                    ${resBadgeHtml}
                                 </div>
                                 <div class="km-text-muted mt-1 d-flex flex-wrap gap-2" style="font-size:10.5px">
                                     <span>${esc(s.from_location)} → <strong class="km-text-strong">${esc(s.to_location)}</strong></span>
@@ -2570,7 +2919,7 @@
 
                         if (!items.length) {
                             $('#tableKempuBody').html(
-                                '<tr><td colspan="9" class="text-center py-5 km-text-muted">Tidak ada unit kempu sesuai filter yang dipilih.</td></tr>'
+                                '<tr><td colspan="10" class="text-center py-5 km-text-muted">Tidak ada unit kempu sesuai filter yang dipilih.</td></tr>'
                             );
                             return;
                         }
@@ -2578,8 +2927,9 @@
                         let html = '';
                         const startNo = data.from || 1;
                         items.forEach(function(row, idx) {
-                            const locPill = LOCATION_PILLS[row.current_location] || 'km-pill-neutral';
                             const locLabel = LOCATION_LABELS[row.current_location] || row.current_location;
+                            const locTagHtml = renderLocationTag(row.current_location, locLabel);
+                            const statusBadgeHtml = renderStatusBadge(row.current_status, row.status_label);
 
                             let barColor = 'bg-success';
                             if (row.reused_count >= 21) barColor = 'bg-danger';
@@ -2650,10 +3000,8 @@
                                     <div class="fs-11"><span class="km-text-muted">PO:</span> <strong class="km-text-strong">${esc(row.no_po)}</strong></div>
                                     <div class="km-text-muted" style="font-size:10.5px">SPB: ${esc(row.no_spb)} &bull; RF: ${esc(row.rfid)}</div>
                                 </td>
-                                <td>
-                                    <span class="km-pill ${locPill}">${esc(locLabel)}</span>
-                                    <div class="km-text-muted mt-1" style="font-size:11px">${esc(row.status_label)}</div>
-                                </td>
+                                <td class="text-nowrap">${locTagHtml}</td>
+                                <td class="text-nowrap">${statusBadgeHtml}</td>
                                 <td>
                                     <div class="d-flex justify-content-between fs-11 mb-1">
                                         <strong class="km-text-strong">${row.reused_count} / ${row.max_reused}x</strong>
@@ -2751,11 +3099,9 @@
                             $('#modalKempuPo').text(k.no_po);
                             $('#modalKempuGrDate').text(k.gr_date);
 
-                            const locPill = LOCATION_PILLS[k.current_location] || 'km-pill-neutral';
                             const locLabel = LOCATION_LABELS[k.current_location] || k.current_location;
-                            $('#modalKempuLocBadge').html(
-                                `<span class="km-pill ${locPill}">${esc(locLabel)}</span>`);
-                            $('#modalKempuStatus').text(k.status_label);
+                            $('#modalKempuLocBadge').html(renderLocationTag(k.current_location, locLabel));
+                            $('#modalKempuStatus').html(renderStatusBadge(k.current_status, k.status_label));
 
                             const pct = Math.min(100, Math.round((k.reused_count / Math.max(1, k.max_reused)) *
                                 100));
@@ -2884,13 +3230,9 @@
                             } else {
                                 let tHtml = '';
                                 histories.forEach(function(h) {
-                                    const stagePill = LOCATION_PILLS[h.stage] || 'km-pill-neutral';
-                                    const isOk = ['OK', 'RELEASE', 'PASSED'].includes(h.action_result);
-                                    const isHold = h.action_result === 'HOLD';
-                                    const resPill = isOk ? 'km-pill-ok' : (isHold ? 'km-pill-warn' :
-                                        'km-pill-danger');
-                                    const bulletCls = h.is_force ? 'bullet-danger' : (isOk ?
-                                        'bullet-ok' : (isHold ? 'bullet-warn' : 'bullet-danger'));
+                                    const stageTagHtml = renderLocationTag(h.stage);
+                                    const resBadgeHtml = renderActionResultBadge(h.action_result, h.action);
+                                    const bulletCls = getResultBulletClass(h.action_result, h.is_force);
 
                                     let hPhotosHtml = '';
                                     if (h.photos && h.photos.length) {
@@ -2916,10 +3258,10 @@
                                         <div class="p-2 px-3 rounded-3 km-surface-soft border">
                                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
                                                 <div class="d-flex flex-wrap align-items-center gap-1">
-                                                    <span class="km-pill ${stagePill}">${esc(h.stage)}</span>
+                                                    ${stageTagHtml}
                                                     <strong class="km-text-strong fs-12">${esc(h.action)}</strong>
                                                     ${h.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
-                                                    <span class="km-pill ${resPill}">${esc(h.action_result)}</span>
+                                                    ${resBadgeHtml}
                                                 </div>
                                                 <span class="km-text-muted fs-11">${esc(h.created_at)}</span>
                                             </div>
@@ -3006,7 +3348,7 @@
 
                         if (!items.length) {
                             $('#tableStoryBody').html(
-                                '<tr><td colspan="10" class="text-center py-5 km-text-muted">Tidak ada aktivitas scan pada periode &amp; area yang dipilih.</td></tr>'
+                                '<tr><td colspan="11" class="text-center py-5 km-text-muted">Tidak ada aktivitas scan pada periode &amp; area yang dipilih.</td></tr>'
                             );
                             return;
                         }
@@ -3014,11 +3356,8 @@
                         let html = '';
                         const startNo = data.from || 1;
                         items.forEach(function(h, idx) {
-                            const stagePill = LOCATION_PILLS[h.stage] || 'km-pill-neutral';
-                            const isOk = ['OK', 'RELEASE', 'PASSED'].includes(h.action_result);
-                            const isHold = h.action_result === 'HOLD';
-                            const resPill = isOk ? 'km-pill-ok' : (isHold ? 'km-pill-warn' :
-                                'km-pill-danger');
+                            const stageTagHtml = renderLocationTag(h.stage);
+                            const resBadgeHtml = renderActionResultBadge(h.action_result, h.action);
 
                             let photoNotesHtml = '';
                             if (h.photo_count > 0) {
@@ -3052,12 +3391,14 @@
                                         <div class="km-text-muted" style="font-size:10.5px">RF: ${esc(h.rfid)}</div>
                                     </td>
                                     <td class="text-nowrap">
-                                        <span class="km-pill ${stagePill}">${esc(h.stage)}</span>
+                                        ${stageTagHtml}
                                         ${h.is_force ? '<span class="km-pill km-pill-danger ms-1"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
                                     </td>
                                     <td>
                                         <div class="fw-medium km-text-strong fs-12">${esc(h.action)}</div>
-                                        <span class="km-pill ${resPill} mt-1">${esc(h.action_result)}</span>
+                                    </td>
+                                    <td class="text-nowrap">
+                                        ${resBadgeHtml}
                                     </td>
                                     <td class="text-nowrap fs-11">
                                         <span class="km-text-muted">${esc(h.from_location)}</span>
