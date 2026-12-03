@@ -1,1753 +1,3428 @@
-@extends('layouts.app')
+<!DOCTYPE html>
+<html lang="id" data-layout-mode="dark">
 
-@section('title', ' | Dashboard Monitoring Kempu')
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta http-equiv="X-UA-Compatible" content="ie=edge">
+        <title>Monitoring &amp; Traceability Kempu — PT BAS</title>
 
-@section('sidebar-size', 'sm')
+        <link rel="shortcut icon" href="{{ asset('assets/images/logo/kecap.png') }}">
 
-@section('styles')
-    <style>
-        :root {
-            --kempu-primary: #4361ee;
-            --kempu-success: #06d6a0;
-            --kempu-warning: #f59e0b;
-            --kempu-danger: #ef4444;
-            --kempu-info: #0ea5e9;
-            --kempu-purple: #8b5cf6;
-        }
+        {{-- Restore theme early (default: dark untuk layar TV / monitoring) --}}
+        <script>
+            (function() {
+                const saved = localStorage.getItem('kempu_dashboard_theme') || localStorage.getItem('theme') || 'dark';
+                const mode = saved === 'light' ? 'light' : 'dark';
+                document.documentElement.setAttribute('data-layout-mode', mode);
+                document.documentElement.setAttribute('data-bs-theme', mode);
+            })();
+        </script>
 
-        .dashboard-card {
-            border-radius: 12px;
-            border: 1px solid rgba(226, 232, 240, 0.8);
-            box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.05);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
-        }
+        {{-- 100% Local Assets (stabil di jaringan LAN pabrik tanpa ketergantungan internet) --}}
+        <link href="{{ asset('material/assets/css/bootstrap.min.css') }}" rel="stylesheet" type="text/css" />
+        <link href="{{ asset('material/assets/css/icons.min.css') }}" rel="stylesheet" type="text/css" />
+        <link href="{{ asset('material/assets/css/app.min.css') }}" rel="stylesheet" type="text/css" />
 
-        [data-layout-mode="dark"] .dashboard-card {
-            border-color: rgba(255, 255, 255, 0.08);
-            background: #212529;
-        }
-
-        .kpi-card {
-            border-radius: 12px;
-            border: 1px solid rgba(226, 232, 240, 0.8);
-            position: relative;
-            overflow: hidden;
-            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-
-        [data-layout-mode="dark"] .kpi-card {
-            border-color: rgba(255, 255, 255, 0.07);
-            background: #212529;
-        }
-
-        .kpi-card:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.08);
-        }
-
-        .kpi-icon-box {
-            width: 48px;
-            height: 48px;
-            border-radius: 12px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 24px;
-        }
-
-        /* Flow / Pipeline Stepper */
-        .pipeline-card {
-            background: linear-gradient(135deg, rgba(248, 250, 252, 0.85) 0%, rgba(241, 245, 249, 0.95) 100%);
-            border-radius: 14px;
-            border: 1px solid #e2e8f0;
-            padding: 16px;
-        }
-
-        [data-layout-mode="dark"] .pipeline-card {
-            background: linear-gradient(135deg, rgba(30, 34, 40, 0.9) 0%, rgba(22, 25, 30, 0.95) 100%);
-            border-color: rgba(255, 255, 255, 0.08);
-        }
-
-        .flow-node {
-            border-radius: 10px;
-            padding: 12px 14px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            position: relative;
-            text-align: center;
-            min-height: 90px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        [data-layout-mode="dark"] .flow-node {
-            background: #282d33;
-            border-color: rgba(255, 255, 255, 0.1);
-        }
-
-        .flow-node:hover,
-        .flow-node.active-filter {
-            transform: translateY(-2px);
-            border-color: #4361ee !important;
-            box-shadow: 0 6px 16px -2px rgba(67, 97, 238, 0.25);
-        }
-
-        .flow-node.active-filter::after {
-            content: '✓';
-            position: absolute;
-            top: 4px;
-            right: 6px;
-            font-size: 11px;
-            font-weight: 700;
-            color: #4361ee;
-        }
-
-        .flow-node-pill {
-            transition: all 0.2s ease;
-        }
-
-        .flow-node-pill:hover,
-        .flow-node-pill.active-filter {
-            background-color: #4361ee !important;
-            color: #ffffff !important;
-            border-color: #4361ee !important;
-            box-shadow: 0 4px 10px rgba(67, 97, 238, 0.3);
-        }
-
-        .flow-arrow {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            color: #94a3b8;
-            font-size: 18px;
-        }
-
-        /* Live status badge with pulse */
-        .live-dot {
-            width: 9px;
-            height: 9px;
-            background-color: #10b981;
-            border-radius: 50%;
-            display: inline-block;
-            box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
-            animation: pulse-green 1.8s infinite;
-        }
-
-        @keyframes pulse-green {
-            0% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+        <style>
+            :root {
+                --km-bg: transparent;
+                --km-surface: var(--vz-card-bg-custom, #ffffff);
+                --km-surface-soft: var(--vz-light, #f8fafc);
+                --km-surface-alt: #f1f5f9;
+                --km-border: var(--vz-border-color, #e2e8f0);
+                --km-border-strong: #cbd5e1;
+                --km-text: var(--vz-body-color, #334155);
+                --km-text-strong: #0f172a;
+                --km-muted: #64748b;
+                --km-header-grad: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+                --km-shadow: 0 2px 10px rgba(15, 23, 42, .04);
+                --km-shadow-hover: 0 12px 26px -8px rgba(15, 23, 42, .12);
+                --km-active-bg: #4f46e5;
+                --km-active-fg: #ffffff;
             }
 
-            70% {
-                transform: scale(1);
-                box-shadow: 0 0 0 8px rgba(16, 185, 129, 0);
+            [data-layout-mode="dark"],
+            [data-bs-theme="dark"] {
+                --km-bg: transparent;
+                --km-surface: var(--vz-card-bg-custom, #212529);
+                --km-surface-soft: #262a2f;
+                --km-surface-alt: #2b3036;
+                --km-border: rgba(255, 255, 255, 0.09);
+                --km-border-strong: rgba(255, 255, 255, 0.16);
+                --km-text: #ced4da;
+                --km-text-strong: #f3f6f9;
+                --km-muted: #878a99;
+                --km-header-grad: linear-gradient(135deg, #212529 0%, #262a2f 100%);
+                --km-shadow: 0 2px 12px rgba(0, 0, 0, .28);
+                --km-shadow-hover: 0 12px 26px -8px rgba(0, 0, 0, .5);
+                --km-active-bg: #6366f1;
+                --km-active-fg: #ffffff;
             }
 
-            100% {
-                transform: scale(0.95);
-                box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+            .km-page {
+                background: var(--km-bg);
+                color: var(--km-text);
+                min-height: calc(100vh - 70px);
             }
-        }
 
-        /* Feed list */
-        .feed-container {
-            max-height: 380px;
-            overflow-y: auto;
-        }
+            .km-text-strong {
+                color: var(--km-text-strong) !important;
+            }
 
-        .feed-item {
-            padding: 10px 14px;
-            border-radius: 8px;
-            border-bottom: 1px dashed rgba(226, 232, 240, 0.8);
-            transition: background 0.15s ease;
-        }
+            .km-text-muted {
+                color: var(--km-muted) !important;
+            }
 
-        [data-layout-mode="dark"] .feed-item {
-            border-bottom-color: rgba(255, 255, 255, 0.08);
-        }
+            .km-surface {
+                background: var(--km-surface) !important;
+            }
 
-        .feed-item:hover {
-            background: rgba(67, 97, 238, 0.04);
-        }
+            .km-surface-soft {
+                background: var(--km-surface-soft) !important;
+            }
 
-        /* Progress Reused */
-        .reused-progress-track {
-            height: 6px;
-            background-color: #e2e8f0;
-            border-radius: 4px;
-            overflow: hidden;
-            margin-top: 4px;
-        }
+            .km-input-addon {
+                background: var(--km-surface-soft) !important;
+                border-color: var(--km-border) !important;
+                color: var(--km-muted) !important;
+            }
 
-        [data-layout-mode="dark"] .reused-progress-track {
-            background-color: #334155;
-        }
+            .km-page .form-control,
+            .km-page .form-select {
+                background-color: var(--km-surface-soft);
+                border-color: var(--km-border);
+                color: var(--km-text-strong);
+            }
 
-        .reused-progress-bar {
-            height: 100%;
-            border-radius: 4px;
-            transition: width 0.3s ease;
-        }
+            .km-page .form-control::placeholder {
+                color: var(--km-muted);
+            }
 
-        /* Timeline in modal */
-        .timeline-box {
-            position: relative;
-            padding-left: 24px;
-        }
+            .km-page .border,
+            .km-page .border-top,
+            .km-page .border-bottom,
+            .km-page .border-end {
+                border-color: var(--km-border) !important;
+            }
 
-        .timeline-box::before {
-            content: '';
-            position: absolute;
-            left: 8px;
-            top: 4px;
-            bottom: 4px;
-            width: 2px;
-            background: #cbd5e1;
-        }
+            /* Command Header */
+            .km-header-card {
+                background: var(--km-header-grad);
+                border: 1px solid var(--km-border);
+                border-radius: 16px;
+                box-shadow: var(--km-shadow);
+            }
 
-        [data-layout-mode="dark"] .timeline-box::before {
-            background: #475569;
-        }
+            .km-card {
+                background: var(--km-surface);
+                border: 1px solid var(--km-border);
+                border-radius: 14px;
+                box-shadow: var(--km-shadow);
+            }
 
-        .timeline-step {
-            position: relative;
-            margin-bottom: 18px;
-        }
+            /* Live Pulse Badge */
+            .km-live-badge {
+                display: inline-flex;
+                align-items: center;
+                gap: 6px;
+                padding: 4px 11px;
+                border-radius: 999px;
+                background: rgba(16, 185, 129, .13);
+                border: 1px solid rgba(16, 185, 129, .35);
+                color: #10b981;
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: .04em;
+            }
 
-        .timeline-dot {
-            position: absolute;
-            left: -20px;
-            top: 3px;
-            width: 12px;
-            height: 12px;
-            border-radius: 50%;
-            border: 2px solid #fff;
-            background: #4361ee;
-            box-shadow: 0 0 0 2px rgba(67, 97, 238, 0.3);
-        }
+            .km-live-dot {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+                background: #10b981;
+                position: relative;
+            }
 
-        /* Filter Tab Styles */
-        .nav-pills-custom .nav-link {
-            border-radius: 8px;
-            font-size: 13px;
-            font-weight: 500;
-            color: #64748b;
-            padding: 6px 14px;
-            transition: all 0.2s ease;
-        }
+            .km-live-dot::after {
+                content: '';
+                position: absolute;
+                inset: -4px;
+                border-radius: 50%;
+                background: rgba(16, 185, 129, .45);
+                animation: km-ping 1.6s cubic-bezier(0, 0, 0.2, 1) infinite;
+            }
 
-        .nav-pills-custom .nav-link.active {
-            background: #4361ee;
-            color: #ffffff;
-            box-shadow: 0 4px 10px rgba(67, 97, 238, 0.3);
-        }
-    </style>
-@endsection
+            @keyframes km-ping {
+                0% {
+                    transform: scale(.8);
+                    opacity: .9;
+                }
 
-@section('content')
-    <div class="page-content">
-        <div class="container-fluid">
+                75%,
+                100% {
+                    transform: scale(2);
+                    opacity: 0;
+                }
+            }
 
-            <!-- Header Section -->
-            <div class="row align-items-center mb-3 g-2">
-                <div class="col-md-6 col-12">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="avatar-sm flex-shrink-0">
-                            <span class="avatar-title rounded-3 fs-20">
-                                <i class="mdi mdi-cube-scan"></i>
-                            </span>
-                        </div>
+            /* Supply Chain Pipeline Strip */
+            .pipeline-grid {
+                display: grid;
+                grid-template-columns: repeat(8, minmax(110px, 1fr));
+                gap: 10px;
+            }
+
+            @media (max-width: 1199.98px) {
+                .pipeline-grid {
+                    grid-template-columns: repeat(4, 1fr);
+                }
+            }
+
+            @media (max-width: 575.98px) {
+                .pipeline-grid {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+            }
+
+            .station-node {
+                background: var(--km-surface-soft);
+                border: 1px solid var(--km-border);
+                border-radius: 12px;
+                padding: 11px 12px;
+                cursor: pointer;
+                transition: all .18s ease;
+                position: relative;
+                overflow: hidden;
+            }
+
+            .station-node::before {
+                content: '';
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 3px;
+                background: var(--node-color, #4f46e5);
+                opacity: .85;
+            }
+
+            .station-node:hover {
+                transform: translateY(-2px);
+                border-color: var(--node-color, #4f46e5);
+                box-shadow: var(--km-shadow-hover);
+            }
+
+            .station-node.active-filter {
+                border-color: var(--node-color, #4f46e5);
+                box-shadow: 0 0 0 3px rgba(79, 70, 229, .2);
+                background: var(--km-surface);
+            }
+
+            .station-today-pill {
+                font-size: 10px;
+                font-weight: 600;
+                padding: 1px 6px;
+                border-radius: 99px;
+                background: var(--km-surface-alt);
+                color: var(--km-muted);
+                border: 1px solid var(--km-border);
+            }
+
+            /* KPI Tiles */
+            .kpi-tile {
+                background: var(--km-surface);
+                border: 1px solid var(--km-border);
+                border-radius: 13px;
+                padding: 14px 16px;
+                height: 100%;
+                box-shadow: var(--km-shadow);
+                transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
+            }
+
+            .kpi-tile.clickable {
+                cursor: pointer;
+            }
+
+            .kpi-tile:hover {
+                transform: translateY(-2px);
+                box-shadow: var(--km-shadow-hover);
+                border-color: var(--km-border-strong);
+            }
+
+            .kpi-icon {
+                width: 38px;
+                height: 38px;
+                border-radius: 10px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                font-size: 19px;
+                flex-shrink: 0;
+            }
+
+            .reused-track {
+                height: 6px;
+                border-radius: 99px;
+                background: var(--km-surface-alt);
+                overflow: hidden;
+            }
+
+            /* Horizontal Photo Gallery Rail */
+            .photo-rail {
+                display: flex;
+                flex-wrap: nowrap;
+                gap: 14px;
+                overflow-x: auto;
+                overflow-y: hidden;
+                scroll-behavior: smooth;
+                scroll-snap-type: x proximity;
+                padding: 4px 2px 10px 2px;
+                cursor: grab;
+                -webkit-overflow-scrolling: touch;
+                scrollbar-width: thin;
+                scrollbar-color: var(--km-border-strong) transparent;
+            }
+
+            .photo-rail.is-dragging {
+                cursor: grabbing;
+                scroll-behavior: auto;
+                scroll-snap-type: none;
+                user-select: none;
+            }
+
+            .photo-rail::-webkit-scrollbar {
+                height: 7px;
+            }
+
+            .photo-rail::-webkit-scrollbar-track {
+                background: var(--km-surface-alt);
+                border-radius: 99px;
+            }
+
+            .photo-rail::-webkit-scrollbar-thumb {
+                background: var(--km-border-strong);
+                border-radius: 99px;
+            }
+
+            .photo-doc-card {
+                flex: 0 0 330px;
+                min-width: 330px;
+                max-width: 330px;
+                scroll-snap-align: start;
+                background: var(--km-surface);
+                border: 1px solid var(--km-border);
+                border-radius: 13px;
+                overflow: hidden;
+                display: flex;
+                flex-direction: column;
+                transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+            }
+
+            .photo-doc-card:hover {
+                transform: translateY(-2px);
+                box-shadow: var(--km-shadow-hover);
+                border-color: var(--km-border-strong);
+            }
+
+            @media (max-width: 575.98px) {
+                .photo-doc-card {
+                    flex: 0 0 88%;
+                    min-width: 280px;
+                    max-width: 88%;
+                }
+            }
+
+            .thumb-grid-4 {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 6px;
+            }
+
+            .thumb-slot {
+                aspect-ratio: 1 / 1;
+                border-radius: 8px;
+                overflow: hidden;
+                border: 1px solid var(--km-border);
+                background: var(--km-surface-soft);
+                position: relative;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .thumb-slot.has-img {
+                cursor: zoom-in;
+            }
+
+            .thumb-slot.has-img img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                transition: transform .22s ease;
+            }
+
+            .thumb-slot.has-img:hover img {
+                transform: scale(1.08);
+            }
+
+            .thumb-slot.empty-slot {
+                border-style: dashed;
+                color: var(--km-muted);
+                opacity: .55;
+                font-size: 14px;
+            }
+
+            .thumb-tag {
+                position: absolute;
+                bottom: 2px;
+                right: 2px;
+                background: rgba(15, 23, 42, .72);
+                color: #fff;
+                font-size: 9px;
+                font-weight: 700;
+                padding: 0 4px;
+                border-radius: 4px;
+                line-height: 14px;
+            }
+
+            /* Mini Inline Table Thumbnails */
+            .mini-thumb-stack {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            }
+
+            .mini-thumb {
+                width: 28px;
+                height: 28px;
+                border-radius: 6px;
+                object-fit: cover;
+                border: 1px solid var(--km-border-strong);
+                cursor: zoom-in;
+                transition: transform .15s ease;
+            }
+
+            .mini-thumb:hover {
+                transform: scale(1.16);
+                z-index: 2;
+            }
+
+            /* Nav Buttons & Chips */
+            .km-nav-btn {
+                width: 30px;
+                height: 30px;
+                border-radius: 8px;
+                border: 1px solid var(--km-border);
+                background: var(--km-surface-soft);
+                color: var(--km-text-strong);
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                cursor: pointer;
+                transition: all .15s ease;
+            }
+
+            .km-nav-btn:hover:not(:disabled) {
+                background: var(--km-active-bg);
+                border-color: var(--km-active-bg);
+                color: var(--km-active-fg);
+            }
+
+            .km-nav-btn:disabled {
+                opacity: .35;
+                cursor: not-allowed;
+            }
+
+            .km-chip {
+                border: 1px solid var(--km-border);
+                background: var(--km-surface-soft);
+                color: var(--km-text);
+                font-size: 11.5px;
+                font-weight: 600;
+                padding: 4px 11px;
+                border-radius: 999px;
+                cursor: pointer;
+                transition: all .15s ease;
+            }
+
+            .km-chip:hover {
+                color: var(--km-text-strong);
+                border-color: var(--km-border-strong);
+            }
+
+            .km-chip.active {
+                background: var(--km-active-bg);
+                border-color: var(--km-active-bg);
+                color: var(--km-active-fg);
+            }
+
+            /* Live Feed */
+            .feed-list {
+                max-height: 330px;
+                overflow-y: auto;
+                scrollbar-width: thin;
+            }
+
+            .feed-row {
+                padding: 10px 14px;
+                border-bottom: 1px solid var(--km-border);
+                transition: background .15s ease;
+            }
+
+            .feed-row:last-child {
+                border-bottom: none;
+            }
+
+            .feed-row:hover {
+                background: var(--km-surface-soft);
+            }
+
+            /* Table Polish */
+            .km-table {
+                color: var(--km-text);
+            }
+
+            .km-table thead th {
+                background: var(--km-surface-soft) !important;
+                color: var(--km-muted);
+                font-size: 11px;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: .04em;
+                border-bottom: 1px solid var(--km-border);
+                white-space: nowrap;
+            }
+
+            .km-table tbody td {
+                font-size: 12.5px;
+                vertical-align: middle;
+                border-color: var(--km-border);
+                background: transparent;
+                color: var(--km-text);
+            }
+
+            .km-table tbody tr:hover td {
+                background: var(--km-surface-soft);
+            }
+
+            /* Badges */
+            .km-pill {
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+                padding: 2px 8px;
+                border-radius: 6px;
+                font-size: 10.5px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+
+            .km-pill-ok {
+                background: rgba(16, 185, 129, .14);
+                color: #059669;
+                border: 1px solid rgba(16, 185, 129, .3);
+            }
+
+            .km-pill-warn {
+                background: rgba(245, 158, 11, .16);
+                color: #b45309;
+                border: 1px solid rgba(245, 158, 11, .35);
+            }
+
+            .km-pill-danger {
+                background: rgba(239, 68, 68, .15);
+                color: #dc2626;
+                border: 1px solid rgba(239, 68, 68, .35);
+            }
+
+            .km-pill-info {
+                background: rgba(14, 165, 233, .14);
+                color: #0284c7;
+                border: 1px solid rgba(14, 165, 233, .3);
+            }
+
+            .km-pill-primary {
+                background: rgba(79, 70, 229, .14);
+                color: #4338ca;
+                border: 1px solid rgba(79, 70, 229, .3);
+            }
+
+            .km-pill-purple {
+                background: rgba(139, 92, 246, .15);
+                color: #6d28d9;
+                border: 1px solid rgba(139, 92, 246, .3);
+            }
+
+            .km-pill-neutral {
+                background: var(--km-surface-alt);
+                color: var(--km-text);
+                border: 1px solid var(--km-border);
+            }
+
+            [data-layout-mode="dark"] .km-pill-ok,
+            [data-bs-theme="dark"] .km-pill-ok {
+                color: #6ee7b7;
+            }
+
+            [data-layout-mode="dark"] .km-pill-warn,
+            [data-bs-theme="dark"] .km-pill-warn {
+                color: #fcd34d;
+            }
+
+            [data-layout-mode="dark"] .km-pill-danger,
+            [data-bs-theme="dark"] .km-pill-danger {
+                color: #fca5a5;
+            }
+
+            [data-layout-mode="dark"] .km-pill-info,
+            [data-bs-theme="dark"] .km-pill-info {
+                color: #7dd3fc;
+            }
+
+            [data-layout-mode="dark"] .km-pill-primary,
+            [data-bs-theme="dark"] .km-pill-primary {
+                color: #a5b4fc;
+            }
+
+            [data-layout-mode="dark"] .km-pill-purple,
+            [data-bs-theme="dark"] .km-pill-purple {
+                color: #c4b5fd;
+            }
+
+            /* Modal & Timeline */
+            .km-modal .modal-content {
+                background: var(--km-surface);
+                color: var(--km-text);
+                border: 1px solid var(--km-border);
+                border-radius: 16px;
+                overflow: hidden;
+            }
+
+            .km-modal .modal-footer {
+                background: var(--km-surface-soft);
+                border-top: 1px solid var(--km-border);
+            }
+
+            .timeline-wrap {
+                position: relative;
+                padding-left: 26px;
+            }
+
+            .timeline-wrap::before {
+                content: '';
+                position: absolute;
+                left: 8px;
+                top: 6px;
+                bottom: 6px;
+                width: 2px;
+                background: var(--km-border-strong);
+            }
+
+            .timeline-item {
+                position: relative;
+                padding-bottom: 16px;
+            }
+
+            .timeline-item:last-child {
+                padding-bottom: 0;
+            }
+
+            .timeline-bullet {
+                position: absolute;
+                left: -23px;
+                top: 4px;
+                width: 12px;
+                height: 12px;
+                border-radius: 50%;
+                background: #4f46e5;
+                border: 2px solid var(--km-surface);
+                box-shadow: 0 0 0 2px rgba(79, 70, 229, .35);
+            }
+
+            .timeline-bullet.bullet-danger {
+                background: #ef4444;
+                box-shadow: 0 0 0 2px rgba(239, 68, 68, .35);
+            }
+
+            .timeline-bullet.bullet-warn {
+                background: #f59e0b;
+                box-shadow: 0 0 0 2px rgba(245, 158, 11, .35);
+            }
+
+            .timeline-bullet.bullet-ok {
+                background: #10b981;
+                box-shadow: 0 0 0 2px rgba(16, 185, 129, .35);
+            }
+
+            .cycle-photo-card {
+                background: var(--km-surface-soft);
+                border: 1px solid var(--km-border);
+                border-radius: 12px;
+                padding: 14px;
+            }
+
+            .modal-photo-grid {
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                gap: 8px;
+            }
+
+            @media (max-width: 575.98px) {
+                .modal-photo-grid {
+                    grid-template-columns: repeat(2, 1fr);
+                }
+            }
+
+            .modal-photo-box {
+                aspect-ratio: 4 / 3;
+                border-radius: 9px;
+                overflow: hidden;
+                border: 1px solid var(--km-border);
+                background: var(--km-surface);
+                position: relative;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                justify-content: center;
+            }
+
+            .modal-photo-box.has-img {
+                cursor: zoom-in;
+            }
+
+            .modal-photo-box.has-img img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                transition: transform .2s ease;
+            }
+
+            .modal-photo-box.has-img:hover img {
+                transform: scale(1.06);
+            }
+
+            .modal-photo-caption {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                background: linear-gradient(transparent, rgba(0, 0, 0, .72));
+                color: #fff;
+                font-size: 10px;
+                font-weight: 600;
+                padding: 10px 6px 4px;
+            }
+
+            /* Lightbox */
+            #modalPhotoLightbox .modal-content {
+                background: #0f172a;
+                color: #f8fafc;
+                border: 1px solid rgba(255, 255, 255, .12);
+            }
+
+            #lightboxImage {
+                max-height: 72vh;
+                max-width: 100%;
+                object-fit: contain;
+                border-radius: 8px;
+            }
+        </style>
+        <style>
+            body {
+                background-color: var(--vz-body-bg, #1a1d21);
+                margin: 0;
+                padding: 0;
+                overflow-x: hidden;
+            }
+
+            [data-layout-mode="light"] body {
+                background-color: #f3f6f9;
+            }
+
+            .tv-topbar {
+                background: var(--km-surface);
+                border-bottom: 1px solid var(--km-border);
+                padding: 25px 35px;
+                position: sticky;
+                top: 0;
+                z-index: 1030;
+                box-shadow: var(--km-shadow);
+            }
+
+            .tv-clock-box {
+                font-family: 'Consolas', 'Courier New', monospace;
+                font-size: 14px;
+                font-weight: 800;
+                color: var(--km-text-strong);
+                background: var(--km-surface-soft);
+                border: 1px solid var(--km-border);
+                padding: 4px 12px;
+                border-radius: 8px;
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+            }
+        </style>
+    </head>
+
+    <body>
+        {{-- Standalone Stateless Top Bar --}}
+        <header class="tv-topbar d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex align-items-center gap-2">
+                <img src="{{ asset('assets/images/logo/kecap.png') }}" alt="PT BAS"
+                    style="height: 30px; width: auto;">
+                <div>
+                    <div class="fw-bold km-text-strong fs-14 lh-1">PT BUMI ALAM SEGAR — KEMPU MONITORING</div>
+                    <div class="km-text-muted" style="font-size: 11px">Monitoring &amp; Traceability Kempu</div>
+                </div>
+            </div>
+
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="tv-clock-box">
+                    <i class="ri-time-line text-primary"></i>
+                    <span id="tvLiveDate">-</span>
+                    <span class="text-primary" id="tvLiveClock">--:--:--</span>
+                    <span class="km-text-muted" style="font-size:10.5px">WIB</span>
+                </div>
+
+                <button type="button" id="btnTvThemeToggle"
+                    class="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                    title="Ubah Tema Dark / Light">
+                    <i class="ri-moon-line" id="tvThemeIcon"></i>
+                    <span id="tvThemeLabel" class="d-none d-sm-inline">Dark</span>
+                </button>
+
+                <button type="button" id="btnTvFullscreen"
+                    class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                    title="Mode Layar Penuh (Fullscreen)">
+                    <i class="ri-fullscreen-line" id="tvFsIcon"></i>
+                    <span class="d-none d-sm-inline">Fullscreen</span>
+                </button>
+            </div>
+        </header>
+
+        <div class="py-3 px-2 px-lg-3 km-page">
+            <div class="container-fluid">
+
+                {{-- ===================== 1. COMMAND HEADER BAR ===================== --}}
+                <div class="km-header-card p-3 p-lg-4 mb-3">
+                    <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3">
                         <div>
-                            <h4 class="mb-0 fw-bold">Monitoring & Traceability Kempu</h4>
-                            <div class="d-flex align-items-center gap-2 text-muted fs-12 mt-1">
-                                <span class="d-inline-flex align-items-center gap-1">
-                                    <span class="live-dot"></span> Live Supply Chain Tracking & Audit Trail
+                            <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                <h4 class="mb-0 fw-bold km-text-strong" style="letter-spacing:-.02em">
+                                    <i class="mdi mdi-cube-scan text-primary me-1"></i>
+                                    Monitoring &amp; Traceability Kempu
+                                </h4>
+                            </div>
+                            <p class="km-text-muted mb-0 small">
+                                Pelacakan siklus IBC Tank real-time lintas area, dokumentasi foto Before &amp; After
+                                Filling.
+                            </p>
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            {{-- Quick Trace Box --}}
+                            <div class="input-group input-group-sm" style="width: 270px;">
+                                <span class="input-group-text km-input-addon border-end-0">
+                                    <i class="ri-qr-scan-2-line text-primary"></i>
                                 </span>
-                                <span>•</span>
-                                <span id="lastUpdatedText">Memperbarui...</span>
+                                <input type="text" id="quickTraceInput"
+                                    class="form-control border-start-0 border-end-0"
+                                    placeholder="Scan ID Kempu / RFID / No. PO..." autocomplete="off">
+                                <button type="button" id="btnQuickTrace" class="btn btn-primary fw-semibold">
+                                    <i class="ri-route-line me-1"></i>Lacak
+                                </button>
+                            </div>
+
+                            {{-- Auto Refresh --}}
+                            <select id="autoRefreshInterval" class="form-select form-select-sm" style="width: 118px;">
+                                <option value="0">Auto: Off</option>
+                                <option value="15000">Auto: 15s</option>
+                                <option value="30000" selected>Auto: 30s</option>
+                                <option value="60000">Auto: 60s</option>
+                            </select>
+
+                            {{-- Refresh --}}
+                            <button type="button" id="btnRefreshAll"
+                                class="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1">
+                                <i class="ri-refresh-line" id="refreshIcon"></i>
+                                <span>Refresh</span>
+                            </button>
+
+                            {{-- Export Excel --}}
+                            <button type="button" id="btnExportHeader"
+                                class="btn btn-sm btn-success d-inline-flex align-items-center gap-1">
+                                <i class="ri-file-excel-2-line"></i>
+                                <span>Export</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ===================== 2. SUPPLY CHAIN LIVE PIPELINE ===================== --}}
+                <div class="km-card p-3 mb-3">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="fw-bold km-text-strong fs-13">
+                                <i class="ri-flow-chart text-primary me-1"></i>
+                                Live Posisi &amp; Alur Rantai Pasok Kempu
+                            </span>
+                            <span class="km-text-muted small d-none d-md-inline">(Klik stasiun untuk memfilter
+                                tabel)</span>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="km-pill km-pill-info flow-node-pill" data-location="IN_TRANSIT"
+                                style="cursor:pointer" title="Filter kempu dalam perjalanan">
+                                <i class="ri-truck-line"></i> In Transit: <strong id="flowCountInTransit">0</strong>
+                            </span>
+                            <button type="button" id="btnResetStationFilter"
+                                class="btn btn-xs btn-outline-secondary py-0 px-2 fs-11 d-none">
+                                <i class="ri-close-line"></i> Reset Stasiun
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pipeline-grid">
+                        <div class="station-node" data-location="WPM" style="--node-color:#4f46e5">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11 text-primary">1. WPM</span>
+                                <span class="station-today-pill" title="Scan hari ini">+<span
+                                        id="stageTodayWpm">0</span></span>
+                            </div>
+                            <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountWpm">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Gudang Packaging</div>
+                        </div>
+
+                        <div class="station-node" data-location="QC_PM" style="--node-color:#f59e0b">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11 text-warning">2. QC PM</span>
+                                <span class="station-today-pill" title="Scan hari ini">+<span
+                                        id="stageTodayQcPm">0</span></span>
+                            </div>
+                            <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountQcPm">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Inspeksi Kemasan</div>
+                        </div>
+
+                        <div class="station-node" data-location="PRODUKSI" style="--node-color:#0ea5e9">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11 text-info">3. Produksi</span>
+                                <span class="station-today-pill" title="Scan hari ini">+<span
+                                        id="stageTodayProduksi">0</span></span>
+                            </div>
+                            <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountProduksi">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Cuci / Filling</div>
+                        </div>
+
+                        <div class="station-node" data-location="QC_PROSES" style="--node-color:#d97706">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11 text-warning">4. QC Proses</span>
+                                <span class="station-today-pill" title="Scan hari ini">+<span
+                                        id="stageTodayQcProses">0</span></span>
+                            </div>
+                            <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountQcProses">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Pre-Cuci / After Fill</div>
+                        </div>
+
+                        <div class="station-node" data-location="WFG" style="--node-color:#10b981">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11 text-success">5. WFG</span>
+                                <span class="station-today-pill" title="Scan hari ini">+<span
+                                        id="stageTodayWfg">0</span></span>
+                            </div>
+                            <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountWfg">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Finish Goods</div>
+                        </div>
+
+                        <div class="station-node" data-location="WAREHOUSE_PAS" style="--node-color:#8b5cf6">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11" style="color:#8b5cf6">6. Whs PAS</span>
+                                <span class="station-today-pill" title="Scan hari ini">+<span
+                                        id="stageTodayPas">0</span></span>
+                            </div>
+                            <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountPas">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Distribusi PT PAS</div>
+                        </div>
+
+                        <div class="station-node" data-location="ENGINEERING_WORKSHOP" style="--node-color:#64748b">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11 text-secondary">ENG Repair</span>
+                                <span class="station-today-pill" title="Scan hari ini">+<span
+                                        id="stageTodayEng">0</span></span>
+                            </div>
+                            <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountEng">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Workshop Perbaikan</div>
+                        </div>
+
+                        <div class="station-node" data-location="SCRAP" style="--node-color:#ef4444">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <span class="fw-bold fs-11 text-danger">Scrap / Afkir</span>
+                                <i class="ri-delete-bin-line text-danger fs-12"></i>
+                            </div>
+                            <div class="fs-20 fw-bold text-danger lh-1" id="flowCountScrap">0</div>
+                            <div class="km-text-muted mt-1" style="font-size:10.5px">Nonaktif / Rusak</div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ===================== 3. EXECUTIVE KPI STRIP (6 TILES) ===================== --}}
+                <div class="row g-3 mb-3">
+                    {{-- 1. Kempu Aktif --}}
+                    <div class="col-6 col-md-4 col-xxl-2">
+                        <div class="kpi-tile">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="km-text-muted fs-11 fw-bold text-uppercase">Kempu Aktif</span>
+                                <div class="kpi-icon" style="background:rgba(79,70,229,.14); color:#6366f1">
+                                    <i class="mdi mdi-cube-outline"></i>
+                                </div>
+                            </div>
+                            <div class="fs-22 fw-bold km-text-strong lh-1 mb-2" id="kpiTotalActive">0</div>
+                            <div class="km-text-muted" style="font-size:11px">
+                                Total: <strong class="km-text-strong" id="kpiTotalAll">0</strong> &bull;
+                                Lama: <strong class="km-text-strong" id="kpiOldFormat">0</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 2. Scan Hari Ini + Force --}}
+                    <div class="col-6 col-md-4 col-xxl-2">
+                        <div class="kpi-tile">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="km-text-muted fs-11 fw-bold text-uppercase">Scan Hari Ini</span>
+                                <div class="kpi-icon" style="background:rgba(16,185,129,.14); color:#10b981">
+                                    <i class="mdi mdi-barcode-scan"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-2">
+                                <span class="fs-22 fw-bold text-success lh-1" id="kpiTodayScans">0</span>
+                                <span class="km-pill km-pill-danger" title="Force Scan / Bypass Hari Ini">
+                                    <i class="ri-shield-flash-line"></i><span id="kpiTodayForceCount">0</span>
+                                </span>
+                            </div>
+                            <div class="km-text-muted" style="font-size:11px">
+                                In: <strong class="text-info" id="kpiInflowToday">0</strong> &bull;
+                                Out: <strong class="text-primary" id="kpiOutflowToday">0</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 3. Dokumentasi Filling & Foto --}}
+                    <div class="col-6 col-md-4 col-xxl-2">
+                        <div class="kpi-tile clickable" id="tileDraftFilling"
+                            title="Klik untuk filter kempu dengan Draft Filling / Foto belum lengkap">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="km-text-muted fs-11 fw-bold text-uppercase">Foto Filling</span>
+                                <div class="kpi-icon" style="background:rgba(14,165,233,.14); color:#0ea5e9">
+                                    <i class="ri-camera-lens-line"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-2">
+                                <span class="fs-22 fw-bold text-info lh-1" id="kpiFillingComplete">0</span>
+                                <span class="km-pill km-pill-warn" title="Draft Filling (foto belum 8/8)">
+                                    Draft: <span id="kpiDraftFilling">0</span>
+                                </span>
+                            </div>
+                            <div class="km-text-muted" style="font-size:11px">
+                                Total Siklus: <strong class="km-text-strong" id="kpiFillingTotal">0</strong> (Hari
+                                ini: <span id="kpiFillingToday">0</span>)
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 4. Quality Gate & Anomali --}}
+                    <div class="col-6 col-md-4 col-xxl-2">
+                        <div class="kpi-tile clickable" id="tileQcHold"
+                            title="Klik untuk filter kempu yang sedang QC Hold">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="km-text-muted fs-11 fw-bold text-uppercase">Hold &amp; Repro</span>
+                                <div class="kpi-icon" style="background:rgba(245,158,11,.15); color:#f59e0b">
+                                    <i class="ri-shield-check-line"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-2">
+                                <span class="fs-22 fw-bold text-warning lh-1" id="kpiQcHold">0</span>
+                                <span class="km-text-muted" style="font-size:11px">QC Hold</span>
+                            </div>
+                            <div class="km-text-muted" style="font-size:11px">
+                                Repro / Reject / Retur: <strong class="text-danger" id="kpiQcIssue">0</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    {{-- 5. Siklus Reused (Maks 21x) --}}
+                    <div class="col-6 col-md-4 col-xxl-2">
+                        <div class="kpi-tile clickable" id="tileReusedWarn"
+                            title="Klik untuk filter kempu Warning Reused (18-20x)">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="km-text-muted fs-11 fw-bold text-uppercase">Siklus Reused</span>
+                                <div class="kpi-icon" style="background:rgba(139,92,246,.15); color:#8b5cf6">
+                                    <i class="mdi mdi-refresh-circle"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-1">
+                                <span class="fs-22 fw-bold text-warning lh-1" id="kpiReusedWarning">0</span>
+                                <span class="km-pill km-pill-danger">Max: <span id="kpiReusedMax">0</span></span>
+                            </div>
+                            <div class="reused-track mb-1">
+                                <div class="h-100 bg-warning" id="kpiReusedProgressBar" style="width:0%"></div>
+                            </div>
+                            <div class="km-text-muted" style="font-size:10.5px">Rata-rata: <strong
+                                    class="km-text-strong" id="kpiAvgReused">0</strong>x / 21x</div>
+                        </div>
+                    </div>
+
+                    {{-- 6. Fisik & Tag --}}
+                    <div class="col-6 col-md-4 col-xxl-2">
+                        <div class="kpi-tile clickable" id="tileTagIssue"
+                            title="Klik untuk filter kempu dengan isu tag / barcode / RFID / NTI">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
+                                <span class="km-text-muted fs-11 fw-bold text-uppercase">Fisik &amp; Tag</span>
+                                <div class="kpi-icon" style="background:rgba(239,68,68,.14); color:#ef4444">
+                                    <i class="ri-price-tag-3-line"></i>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-baseline gap-2 mb-2">
+                                <span class="fs-22 fw-bold text-danger lh-1" id="kpiNotOk">0</span>
+                                <span class="km-text-muted" style="font-size:11px">Not OK</span>
+                            </div>
+                            <div class="km-text-muted" style="font-size:10.5px">
+                                BC:<strong id="kpiMissBc">0</strong> &bull;
+                                RF:<strong id="kpiMissRf">0</strong> &bull;
+                                NTI:<strong id="kpiMissNti">0</strong>
                             </div>
                         </div>
                     </div>
                 </div>
 
-                <div class="col-md-6 col-12">
-                    <div class="d-flex align-items-center justify-content-md-end gap-2 flex-wrap">
-                        <!-- Quick Traceability Search Box -->
-                        <div class="input-group input-group-sm w-auto">
-                            <span class="input-group-text bg-white border-end-0">
-                                <i class="ri-qr-scan-2-line text-primary"></i>
-                            </span>
-                            <input type="text" id="quickTraceInput"
-                                class="form-control form-control-sm border-start-0 border-end-0"
-                                placeholder="Scan / ID Kempu..." style="width: 155px;" autocomplete="off">
-                            <button class="btn btn-primary btn-sm" type="button" id="btnQuickTrace">
-                                <i class="ri-route-line align-middle me-1"></i> Cek Trace
-                            </button>
+                {{-- ===================== 4. HERO: GALERI DOKUMENTASI FOTO FILLING (BEFORE & AFTER) ===================== --}}
+                <div class="km-card p-3 p-lg-4 mb-3">
+                    <div
+                        class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+                        <div>
+                            <div class="d-flex align-items-center gap-2">
+                                <h6 class="mb-0 fw-bold km-text-strong fs-15">
+                                    <i class="ri-image-2-line text-info me-1"></i>
+                                    Dokumentasi Foto Filling Terbaru (Before 4 &amp; After 4)
+                                </h6>
+                                <span class="km-pill km-pill-info" id="photoFeedCountBadge">0 Siklus</span>
+                            </div>
+                            <p class="km-text-muted small mb-0">
+                                Klik foto mana saja untuk memperbesar (Lightbox), atau klik tombol detail untuk melihat
+                                seluruh riwayat siklus &amp; audit trail.
+                            </p>
                         </div>
 
-                        <!-- Auto Refresh Control -->
-                        <div class="input-group input-group-sm w-auto">
-                            <span class="input-group-text bg-light border-end-0">
-                                <i class="ri-timer-line text-muted"></i>
-                            </span>
-                            <select id="autoRefreshInterval" class="form-select form-select-sm border-start-0"
-                                style="min-width: 105px;">
-                                <option value="0">Auto-refresh: Off</option>
-                                <option value="15000">15 Detik</option>
-                                <option value="30000" selected>30 Detik</option>
-                                <option value="60000">60 Detik</option>
-                            </select>
+                        <div class="d-flex flex-wrap align-items-center gap-2">
+                            <div class="d-flex gap-1" id="photoFeedFilter">
+                                <button type="button" class="km-chip active" data-filter="all">Semua</button>
+                                <button type="button" class="km-chip" data-filter="complete">Lengkap (8/8)</button>
+                                <button type="button" class="km-chip" data-filter="draft">Draft / Belum
+                                    Lengkap</button>
+                            </div>
+                            <div class="d-inline-flex align-items-center gap-1" id="photoNavControls"
+                                style="display:none !important;">
+                                <button type="button" class="km-nav-btn" id="btnPhotoPrev" title="Geser ke kiri"
+                                    disabled>
+                                    <i class="bx bx-chevron-left"></i>
+                                </button>
+                                <button type="button" class="km-nav-btn" id="btnPhotoNext" title="Geser ke kanan"
+                                    disabled>
+                                    <i class="bx bx-chevron-right"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="photoGalleryContainer">
+                        <div class="text-center py-4 km-text-muted">
+                            <i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>
+                            Memuat galeri dokumentasi foto filling...
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ===================== 5. ANALYTICS CHARTS & LIVE FEED ===================== --}}
+                <div class="row g-3 mb-3">
+                    {{-- Chart 1: Daily Scan Trend --}}
+                    <div class="col-xl-8">
+                        <div class="km-card p-3 p-lg-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center gap-2 mb-2 flex-wrap">
+                                <div>
+                                    <h6 class="fw-bold km-text-strong mb-0">
+                                        <i class="ri-line-chart-line text-primary me-1"></i>
+                                        Tren Aktivitas Scan Kempu per Departemen
+                                    </h6>
+                                    <small class="km-text-muted">Akumulasi scan harian lintas stasiun (Force Scan
+                                        tergabung di masing-masing area)</small>
+                                </div>
+                                <div class="d-flex gap-1">
+                                    <button type="button" class="km-chip btn-trend-range active" data-days="7">7
+                                        Hari</button>
+                                    <button type="button" class="km-chip btn-trend-range" data-days="14">14
+                                        Hari</button>
+                                    <button type="button" class="km-chip btn-trend-range" data-days="30">30
+                                        Hari</button>
+                                </div>
+                            </div>
+                            <div id="chartScanTrend" style="min-height: 295px;"></div>
+                        </div>
+                    </div>
+
+                    {{-- Chart 2: Location Donut --}}
+                    <div class="col-xl-4">
+                        <div class="km-card p-3 p-lg-4 h-100">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <div>
+                                    <h6 class="fw-bold km-text-strong mb-0">
+                                        <i class="ri-pie-chart-2-line text-success me-1"></i>
+                                        Proporsi Lokasi Kempu Live
+                                    </h6>
+                                    <small class="km-text-muted">Distribusi seluruh unit aktif &amp; scrap</small>
+                                </div>
+                            </div>
+                            <div id="chartLocationDistribution" style="min-height: 295px;"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row g-3 mb-3">
+                    {{-- Chart 3: Reused Age Distribution --}}
+                    <div class="col-xl-4 col-lg-6">
+                        <div class="km-card p-3 h-100">
+                            <div class="mb-2">
+                                <h6 class="fw-bold km-text-strong mb-0">
+                                    <i class="ri-bar-chart-grouped-line text-info me-1"></i>
+                                    Distribusi Umur Siklus Reused
+                                </h6>
+                                <small class="km-text-muted">Batas maksimal pemakaian 21x siklus</small>
+                            </div>
+                            <div id="chartReusedDistribution" style="min-height: 270px;"></div>
+                        </div>
+                    </div>
+
+                    {{-- Chart 4: QC Decision Breakdown --}}
+                    <div class="col-xl-4 col-lg-6">
+                        <div class="km-card p-3 h-100">
+                            <div class="mb-2">
+                                <h6 class="fw-bold km-text-strong mb-0">
+                                    <i class="ri-shield-star-line text-warning me-1"></i>
+                                    Distribusi Keputusan Quality Gate (QC)
+                                </h6>
+                                <small class="km-text-muted">Hasil inspeksi QC PM &amp; QC Proses</small>
+                            </div>
+                            <div id="chartQcDistribution" style="min-height: 270px;"></div>
+                        </div>
+                    </div>
+
+                    {{-- Live Activity Feed --}}
+                    <div class="col-xl-4">
+                        <div class="km-card overflow-hidden h-100 d-flex flex-column">
+                            <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+                                <div>
+                                    <h6 class="fw-bold km-text-strong mb-0">
+                                        <i class="ri-broadcast-line text-danger me-1"></i>
+                                        Live Activity Feed (20 Terakhir)
+                                    </h6>
+                                </div>
+                                <span class="km-live-badge" style="padding:2px 8px; font-size:10px">
+                                    <span class="km-live-dot" style="width:6px; height:6px"></span> STREAM
+                                </span>
+                            </div>
+                            <div class="feed-list flex-grow-1" id="recentScansFeed">
+                                <div class="text-center py-4 km-text-muted">
+                                    <i class="ri-loader-4-line ri-spin fs-20"></i>
+                                    <p class="fs-12 mb-0 mt-1">Memuat aktivitas...</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {{-- ===================== 6. MASTER TRACEABILITY & STORY SCAN TABS ===================== --}}
+                <div class="km-card overflow-hidden mb-4">
+                    {{-- Top Mode Tabs --}}
+                    <div
+                        class="px-3 px-lg-4 pt-3 border-bottom d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <ul class="nav nav-pills gap-2 pb-3 mb-0" id="mainTableTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="km-chip active px-3 py-2" id="tabMasterAssetsBtn"
+                                    data-bs-toggle="pill" data-bs-target="#paneMasterAssets" type="button"
+                                    role="tab">
+                                    <i class="ri-table-line me-1"></i>Daftar Aset Kempu
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="km-chip px-3 py-2" id="tabStoryScanBtn" data-bs-toggle="pill"
+                                    data-bs-target="#paneStoryScan" type="button" role="tab">
+                                    <i class="ri-history-line me-1"></i>Story / Riwayat Scan (Periode &amp; Area)
+                                    <span class="badge bg-info bg-opacity-25 text-info ms-1"
+                                        id="storyTabCountBadge">0</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="tab-content">
+                        {{-- TAB 1: DAFTAR ASET KEMPU --}}
+                        <div class="tab-pane fade show active" id="paneMasterAssets" role="tabpanel">
+                            <div class="p-3 p-lg-4 border-bottom">
+                                <div
+                                    class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+                                    <div>
+                                        <h6 class="fw-bold km-text-strong mb-0">
+                                            <i class="ri-table-line text-primary me-1"></i>
+                                            Daftar Monitoring &amp; Traceability Aset Kempu
+                                        </h6>
+                                        <small class="km-text-muted">Cari berdasarkan ID Kempu, RFID, SPB, atau No. PO
+                                            Filling — lengkap dengan pratinjau foto Before/After</small>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" id="btnResetFilters"
+                                            class="btn btn-sm btn-outline-secondary">
+                                            <i class="ri-filter-off-line me-1"></i>Reset Filter
+                                        </button>
+                                        <button type="button" id="btnExportData" class="btn btn-sm btn-success">
+                                            <i class="ri-file-excel-2-line me-1"></i>Export Excel
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {{-- Filter Row --}}
+                                <div class="row g-2">
+                                    <div class="col-md-3">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text km-input-addon border-end-0"><i
+                                                    class="ri-search-line"></i></span>
+                                            <input type="text" id="filterSearch"
+                                                class="form-control border-start-0"
+                                                placeholder="ID Kempu, RFID, SPB, No. PO...">
+                                        </div>
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <select id="filterLocation" class="form-select form-select-sm">
+                                            <option value="all">Semua Lokasi</option>
+                                            @foreach ($locations as $locKey => $locLabel)
+                                                <option value="{{ $locKey }}">{{ $locLabel }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <select id="filterSpecial" class="form-select form-select-sm">
+                                            <option value="all">Semua Status / Foto</option>
+                                            <option value="draft_filling">Draft Filling (Belum Lengkap)</option>
+                                            <option value="qc_hold">Sedang QC Hold</option>
+                                            <option value="qc_issue">Repro / Reject / Retur</option>
+                                            <option value="has_photos">Sudah Ada Foto Filling</option>
+                                            <option value="incomplete_photos">Foto Siklus Belum 8/8</option>
+                                            <option value="new_kempu">Format ID Standar (10 Digit)</option>
+                                            <option value="old_kempu">Format ID Lama</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <select id="filterReusedStatus" class="form-select form-select-sm">
+                                            <option value="all">Semua Siklus</option>
+                                            <option value="normal">Normal (&lt;18x)</option>
+                                            <option value="warning">Warning (18–20x)</option>
+                                            <option value="max">Maksimal (&ge;21x)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-4 col-md-1">
+                                        <select id="filterCondition" class="form-select form-select-sm">
+                                            <option value="all">Fisik</option>
+                                            <option value="OK">OK</option>
+                                            <option value="NOT_OK">NOT OK</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <select id="filterTagIssue" class="form-select form-select-sm">
+                                            <option value="all">Semua Tag</option>
+                                            <option value="any_missing">Ada Tag Rusak/Hilang</option>
+                                            <option value="missing_barcode">Barcode Rusak</option>
+                                            <option value="missing_rfid">RFID Rusak</option>
+                                            <option value="missing_nti">NTI Rusak</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table km-table align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th class="ps-3" style="width:45px">No</th>
+                                            <th>ID Kempu</th>
+                                            <th>RFID / SPB / No. PO</th>
+                                            <th>Lokasi &amp; Status</th>
+                                            <th style="min-width:130px">Siklus Reused</th>
+                                            <th>Dokumentasi Foto (Before/After)</th>
+                                            <th>Fisik &amp; Tag</th>
+                                            <th>Aktivitas Terakhir</th>
+                                            <th class="text-center pe-3" style="width:110px">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tableKempuBody">
+                                        <tr>
+                                            <td colspan="9" class="text-center py-5 km-text-muted">
+                                                <i class="ri-loader-4-line ri-spin fs-24 d-block mb-1"></i>
+                                                Memuat data traceability kempu...
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div
+                                class="p-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div class="km-text-muted fs-12">
+                                    Menampilkan <strong class="km-text-strong" id="paginationFrom">0</strong> –
+                                    <strong class="km-text-strong" id="paginationTo">0</strong>
+                                    dari <strong class="km-text-strong" id="paginationTotal">0</strong> unit kempu
+                                </div>
+                                <nav aria-label="Page navigation">
+                                    <ul class="pagination pagination-sm mb-0" id="paginationContainer"></ul>
+                                </nav>
+                            </div>
                         </div>
 
-                        <!-- Manual Refresh -->
-                        <button type="button" id="btnRefreshAll" class="btn btn-sm btn-outline-primary waves-effect"
-                            title="Refresh Data">
-                            <i class="ri-refresh-line align-middle"></i>
+                        {{-- TAB 2: STORY / RIWAYAT SCAN PER PERIODE & AREA --}}
+                        <div class="tab-pane fade" id="paneStoryScan" role="tabpanel">
+                            <div class="p-3 p-lg-4 border-bottom">
+                                <div
+                                    class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+                                    <div>
+                                        <h6 class="fw-bold km-text-strong mb-0">
+                                            <i class="ri-history-line text-info me-1"></i>
+                                            Story / Riwayat Aktivitas Scan Kempu per Periode &amp; Area
+                                        </h6>
+                                        <small class="km-text-muted">Cek kempu apa saja yang discan pada tanggal dan
+                                            area tertentu (mis. WFG, Produksi, QC, WPM, PAS, ENG)</small>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <button type="button" id="btnStoryReset"
+                                            class="btn btn-sm btn-outline-secondary">
+                                            <i class="ri-filter-off-line me-1"></i>Reset
+                                        </button>
+                                        <button type="button" id="btnStoryExport" class="btn btn-sm btn-success">
+                                            <i class="ri-file-excel-2-line me-1"></i>Export Story Excel
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {{-- Quick Date Presets --}}
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                                    <span class="km-text-muted fs-11 fw-bold text-uppercase">Periode Cepat:</span>
+                                    <button type="button" class="km-chip btn-story-preset active"
+                                        data-preset="today">Hari Ini</button>
+                                    <button type="button" class="km-chip btn-story-preset"
+                                        data-preset="yesterday">Kemarin</button>
+                                    <button type="button" class="km-chip btn-story-preset" data-preset="7">7
+                                        Hari</button>
+                                    <button type="button" class="km-chip btn-story-preset" data-preset="30">30
+                                        Hari</button>
+                                    <button type="button" class="km-chip btn-story-preset" data-preset="all">Semua
+                                        Tanggal</button>
+                                </div>
+
+                                {{-- Filter Controls --}}
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Dari
+                                            Tanggal</label>
+                                        <input type="date" id="storyStartDate"
+                                            class="form-control form-control-sm" value="{{ now()->format('Y-m-d') }}">
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Sampai
+                                            Tanggal</label>
+                                        <input type="date" id="storyEndDate" class="form-control form-control-sm"
+                                            value="{{ now()->format('Y-m-d') }}">
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Area /
+                                            Stage Scan</label>
+                                        <select id="storyStage" class="form-select form-select-sm">
+                                            <option value="all">Semua Area</option>
+                                            <option value="WPM">WPM (Packaging)</option>
+                                            <option value="QC_PM">QC PM</option>
+                                            <option value="PRODUKSI">Produksi</option>
+                                            <option value="QC_PROSES">QC Proses</option>
+                                            <option value="WFG">WFG (Finish Goods)</option>
+                                            <option value="PAS">Warehouse PT PAS</option>
+                                            <option value="ENG">Workshop ENG</option>
+                                            <option value="FORCE_ONLY">Khusus Force Scan</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Hasil
+                                            Scan</label>
+                                        <select id="storyResult" class="form-select form-select-sm">
+                                            <option value="all">Semua Hasil</option>
+                                            <option value="OK">OK / Release</option>
+                                            <option value="HOLD">Hold</option>
+                                            <option value="REJECT_REPRO">Reject / Repro</option>
+                                            <option value="SCRAPPED">Scrap</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Cari ID
+                                            Kempu / Aksi / PO / Operator</label>
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text km-input-addon border-end-0"><i
+                                                    class="ri-search-line"></i></span>
+                                            <input type="text" id="storySearch"
+                                                class="form-control border-start-0"
+                                                placeholder="Ketik ID Kempu, nama operator, No. PO...">
+                                            <button type="button" id="btnStoryApply"
+                                                class="btn btn-primary fw-semibold">Terapkan</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {{-- Live Summary Strip --}}
+                                <div
+                                    class="p-2 px-3 rounded-3 km-surface-soft border d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <div class="d-flex flex-wrap align-items-center gap-3 fs-12">
+                                        <span>Total Scan: <strong class="km-text-strong fs-14"
+                                                id="storySummaryTotal">0</strong></span>
+                                        <span>Kempu Unik: <strong class="text-primary fs-14"
+                                                id="storySummaryUnique">0</strong></span>
+                                        <span>Force Scan: <strong class="text-danger fs-14"
+                                                id="storySummaryForce">0</strong></span>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-1" id="storyActionPills">
+                                        {{-- Populated dynamically by JS --}}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table km-table align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th class="ps-3" style="width:45px">No</th>
+                                            <th>Waktu Scan</th>
+                                            <th>ID Kempu</th>
+                                            <th>Area / Stage</th>
+                                            <th>Aktivitas / Aksi</th>
+                                            <th>Rute Perpindahan</th>
+                                            <th class="text-center">Siklus &amp; PO</th>
+                                            <th>Operator</th>
+                                            <th>Foto / Catatan</th>
+                                            <th class="text-center pe-3" style="width:90px">Detail</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tableStoryBody">
+                                        <tr>
+                                            <td colspan="10" class="text-center py-5 km-text-muted">
+                                                <i class="ri-loader-4-line ri-spin fs-24 d-block mb-1"></i>
+                                                Memuat riwayat scan...
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+
+                            <div
+                                class="p-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                <div class="km-text-muted fs-12">
+                                    Menampilkan <strong class="km-text-strong" id="storyFrom">0</strong> – <strong
+                                        class="km-text-strong" id="storyTo">0</strong>
+                                    dari <strong class="km-text-strong" id="storyTotal">0</strong> transaksi scan
+                                </div>
+                                <nav aria-label="Story pagination">
+                                    <ul class="pagination pagination-sm mb-0" id="storyPagination"></ul>
+                                </nav>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        {{-- ===================== MODAL: TRACEABILITY, MULTI-CYCLE PHOTOS & TIMELINE ===================== --}}
+        <div class="modal fade km-modal" id="modalTraceabilityHistory" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+                <div class="modal-content shadow-lg">
+                    <div class="modal-header bg-primary text-white py-3">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="rounded-3 d-inline-flex align-items-center justify-content-center"
+                                style="width:36px; height:36px; background:rgba(255,255,255,.18)">
+                                <i class="ri-route-line fs-18"></i>
+                            </span>
+                            <div>
+                                <h5 class="modal-title fw-bold text-white mb-0">Detail Traceability &amp; Dokumentasi
+                                    Kempu</h5>
+                                <span class="fs-12 text-white-50" id="modalHistorySubtitle">ID Kempu: -</span>
+                            </div>
+                        </div>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
+                    </div>
+
+                    <div class="modal-body p-3 p-lg-4">
+                        {{-- Quick Profile Card --}}
+                        <div class="p-3 rounded-3 km-surface-soft border mb-3">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-sm-6 col-lg-3">
+                                    <div class="fs-11 km-text-muted text-uppercase fw-semibold">ID Kempu &amp; RFID
+                                    </div>
+                                    <div class="d-flex align-items-center gap-1 mt-1">
+                                        <span class="fw-bold fs-15 km-text-strong font-monospace"
+                                            id="modalKempuId">-</span>
+                                        <span id="modalKempuFormatBadge"></span>
+                                    </div>
+                                    <div class="fs-11 km-text-muted mt-1" id="modalKempuRfid">RFID: -</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <div class="fs-11 km-text-muted text-uppercase fw-semibold">Lokasi &amp; Status
+                                    </div>
+                                    <div class="mt-1" id="modalKempuLocBadge">-</div>
+                                    <div class="fs-11 km-text-muted mt-1" id="modalKempuStatus">-</div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <div class="fs-11 km-text-muted text-uppercase fw-semibold">Siklus Reused</div>
+                                    <div class="fw-bold fs-14 km-text-strong mt-1" id="modalKempuReused">0 / 21x</div>
+                                    <div class="reused-track mt-1">
+                                        <div class="h-100 bg-success" id="modalReusedProgress" style="width:0%">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-sm-6 col-lg-3">
+                                    <div class="fs-11 km-text-muted text-uppercase fw-semibold">Fisik &amp; Tag</div>
+                                    <div class="mt-1 d-flex flex-wrap gap-1 align-items-center">
+                                        <span id="modalKempuCond"></span>
+                                        <span id="modalKempuTags" class="d-inline-flex gap-1"></span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="d-flex flex-wrap gap-3 pt-2 mt-2 border-top fs-12 km-text-muted">
+                                <span><i class="ri-file-list-3-line text-primary me-1"></i>No. SPB: <strong
+                                        class="km-text-strong" id="modalKempuSpb">-</strong></span>
+                                <span><i class="ri-shopping-bag-3-line text-info me-1"></i>No. PO Terakhir: <strong
+                                        class="km-text-strong" id="modalKempuPo">-</strong></span>
+                                <span><i class="ri-calendar-line text-success me-1"></i>Tgl GR: <strong
+                                        class="km-text-strong" id="modalKempuGrDate">-</strong></span>
+                            </div>
+                        </div>
+
+                        {{-- Tabs inside Modal --}}
+                        <ul class="nav nav-pills gap-2 mb-3" id="modalTraceTabs" role="tablist">
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link active py-1 px-3 fs-12 fw-semibold" id="tabPhotosBtn"
+                                    data-bs-toggle="pill" data-bs-target="#tabPhotosPane" type="button"
+                                    role="tab">
+                                    <i class="ri-image-2-line me-1"></i>Dokumentasi Foto per Siklus <span
+                                        class="badge bg-dark bg-opacity-25 text-reset ms-1"
+                                        id="modalCycleCountBadge">0</span>
+                                </button>
+                            </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="nav-link py-1 px-3 fs-12 fw-semibold" id="tabTimelineBtn"
+                                    data-bs-toggle="pill" data-bs-target="#tabTimelinePane" type="button"
+                                    role="tab">
+                                    <i class="ri-history-line me-1"></i>Timeline Audit Trail <span
+                                        class="badge bg-dark bg-opacity-25 text-reset ms-1"
+                                        id="modalHistoryCountBadge">0</span>
+                                </button>
+                            </li>
+                        </ul>
+
+                        <div class="tab-content">
+                            {{-- Tab 1: Multi-Cycle Before/After Photos --}}
+                            <div class="tab-pane fade show active" id="tabPhotosPane" role="tabpanel">
+                                <div id="modalCyclesContainer">
+                                    <div class="text-center py-4 km-text-muted">Memuat dokumentasi foto...</div>
+                                </div>
+                            </div>
+
+                            {{-- Tab 2: Audit Trail Timeline --}}
+                            <div class="tab-pane fade" id="tabTimelinePane" role="tabpanel">
+                                <div class="timeline-wrap" id="modalTimelineContainer">
+                                    <div class="text-center py-4 km-text-muted">Memuat riwayat pergerakan...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="modal-footer py-2">
+                        <button type="button" class="btn btn-sm btn-secondary"
+                            data-bs-dismiss="modal">Tutup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        {{-- ===================== MODAL: FULL-SCREEN PHOTO LIGHTBOX ===================== --}}
+        <div class="modal fade" id="modalPhotoLightbox" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-xl modal-dialog-centered">
+                <div class="modal-content shadow-lg">
+                    <div class="modal-header border-bottom border-secondary border-opacity-25 py-2 px-3">
+                        <div>
+                            <h6 class="modal-title text-white fw-bold mb-0" id="lightboxTitle">Dokumentasi Foto</h6>
+                            <small class="text-white-50" id="lightboxSubtitle">-</small>
+                        </div>
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="badge bg-secondary" id="lightboxCounter">1 / 1</span>
+                            <a href="#" target="_blank" id="lightboxOpenOriginal"
+                                class="btn btn-xs btn-outline-light py-1 px-2 fs-11">
+                                <i class="ri-external-link-line me-1"></i>Buka Asli
+                            </a>
+                            <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                                aria-label="Close"></button>
+                        </div>
+                    </div>
+                    <div class="modal-body text-center p-3 position-relative" style="min-height: 360px;">
+                        <button type="button" id="btnLightboxPrev"
+                            class="btn btn-dark bg-opacity-75 position-absolute top-50 start-0 translate-middle-y ms-2 rounded-circle"
+                            style="width:40px; height:40px; z-index:5;">
+                            <i class="ri-arrow-left-s-line fs-20"></i>
+                        </button>
+                        <img id="lightboxImage" src="" alt="Foto Dokumentasi Kempu">
+                        <button type="button" id="btnLightboxNext"
+                            class="btn btn-dark bg-opacity-75 position-absolute top-50 end-0 translate-middle-y me-2 rounded-circle"
+                            style="width:40px; height:40px; z-index:5;">
+                            <i class="ri-arrow-right-s-line fs-20"></i>
                         </button>
                     </div>
                 </div>
             </div>
-
-            <!-- Top KPI Cards -->
-            <div class="row g-3 mb-3">
-                <!-- KPI 1: Total Aset & Aktif -->
-                <div class="col-xxl-3 col-md-6">
-                    <div class="card kpi-card shadow-sm h-100 mb-0 border-start border-primary border-3">
-                        <div class="card-body">
-                            <div class="d-flex align-items-center justify-content-between">
-                                <div>
-                                    <p class="text-uppercase fw-semibold text-muted fs-11 mb-1">Total Kempu Aktif</p>
-                                    <h3 class="fw-bold mb-1" id="kpiTotalActive">0</h3>
-                                    <p class="text-muted fs-12 mb-0">
-                                        Dari total <span class="fw-semibold text-dark" id="kpiTotalAll">0</span> aset
-                                        (Scrap: <span class="text-danger fw-semibold" id="kpiTotalScrap">0</span>)
-                                    </p>
-                                </div>
-                                <div class="kpi-icon-box bg-primary-subtle text-primary">
-                                    <i class="mdi mdi-cube-outline"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KPI 2: Scan Transaksi Hari Ini -->
-                <div class="col-xxl-3 col-md-6">
-                    <div class="card kpi-card shadow-sm h-100 mb-0 border-start border-success border-3">
-                        <div class="card-body">
-                            <div class="d-flex align-items-center justify-content-between">
-                                <div>
-                                    <p class="text-uppercase fw-semibold text-muted fs-11 mb-1">Scan Operasional Hari Ini</p>
-                                    <div class="d-flex align-items-baseline gap-2 mb-1">
-                                        <h3 class="fw-bold mb-0 text-success" id="kpiTodayScans">0</h3>
-                                        <span class="badge bg-danger-subtle text-danger fs-11" id="kpiTodayForceBadge" title="Total Force Scan Hari Ini (Override / Bypass)">
-                                            <i class="ri-shield-flash-line me-1"></i>Force: <span id="kpiTodayForceCount">0</span>
-                                        </span>
-                                    </div>
-                                    <p class="text-muted fs-12 mb-0">
-                                        <i class="ri-check-double-line text-success me-1"></i>Aktivitas scan lintas area stasiun
-                                    </p>
-                                </div>
-                                <div class="kpi-icon-box bg-success-subtle text-success">
-                                    <i class="mdi mdi-barcode-scan"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KPI 3: Reused Health (0-21x) -->
-                <div class="col-xxl-3 col-md-6">
-                    <div class="card kpi-card shadow-sm h-100 mb-0 border-start border-warning border-3">
-                        <div class="card-body">
-                            <div class="d-flex align-items-center justify-content-between">
-                                <div>
-                                    <p class="text-uppercase fw-semibold text-muted fs-11 mb-1">Status Siklus Reused (Maks.
-                                        21x)</p>
-                                    <div class="d-flex align-items-baseline gap-2 mb-1">
-                                        <h3 class="fw-bold mb-0 text-warning" id="kpiReusedWarning">0</h3>
-                                        <span class="fs-12 text-muted">Warning (≥18x)</span>
-                                        <span class="badge bg-danger-subtle text-danger ms-auto fs-11"
-                                            id="kpiReusedMaxBadge">Max (≥21x): 0</span>
-                                    </div>
-                                    <div class="reused-progress-track">
-                                        <div class="reused-progress-bar bg-warning" id="kpiReusedProgressBar"
-                                            style="width: 0%;"></div>
-                                    </div>
-                                    <span class="text-muted fs-11 d-block mt-1">Rata-rata siklus aset: <span
-                                            class="fw-semibold text-dark" id="kpiAvgReused">0</span>x</span>
-                                </div>
-                                <div class="kpi-icon-box bg-warning-subtle text-warning">
-                                    <i class="mdi mdi-refresh-circle"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- KPI 4: Perputaran Inflow & Outflow Hari Ini -->
-                <div class="col-xxl-3 col-md-6">
-                    <div class="card kpi-card shadow-sm h-100 mb-0 border-start border-info border-3">
-                        <div class="card-body">
-                            <div class="d-flex align-items-center justify-content-between">
-                                <div>
-                                    <p class="text-uppercase fw-semibold text-muted fs-11 mb-1">Perputaran Hari Ini</p>
-                                    <div class="d-flex align-items-center gap-3 mb-1">
-                                        <div>
-                                            <span class="fs-11 text-muted d-block">Masuk (Inflow)</span>
-                                            <span class="fw-bold fs-16 text-info" id="kpiInflowToday">0</span>
-                                        </div>
-                                        <div class="vr"></div>
-                                        <div>
-                                            <span class="fs-11 text-muted d-block">Keluar (Outflow)</span>
-                                            <span class="fw-bold fs-16 text-primary" id="kpiOutflowToday">0</span>
-                                        </div>
-                                    </div>
-                                    <p class="text-muted fs-11 mb-0">WPM Receiving vs Kirim ke PAS</p>
-                                </div>
-                                <div class="kpi-icon-box bg-info-subtle text-info">
-                                    <i class="mdi mdi-swap-horizontal-bold"></i>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Supply Chain Visual Pipeline Flow -->
-            <div class="row mb-3">
-                <div class="col-12">
-                    <div class="pipeline-card shadow-sm">
-                        <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
-                            <span class="fs-13 fw-bold text-uppercase text-muted">
-                                <i class="ri-flow-chart text-primary me-1"></i> Live Stasiun & Rantai Pasok Kempu (Klik
-                                stasiun untuk filter tabel)
-                            </span>
-                            <div class="d-flex align-items-center gap-2">
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle fs-11 flow-node-pill"
-                                    data-location="IN_TRANSIT" style="cursor: pointer;"
-                                    title="Klik untuk filter kempu Dalam Perjalanan (In Transit)">
-                                    <i class="ri-truck-line me-1"></i>In Transit: <strong id="flowCountInTransit">0</strong>
-                                </span>
-                                <button type="button" id="btnResetStationFilter"
-                                    class="btn btn-xs btn-outline-secondary py-0 px-2 fs-11 d-none">
-                                    <i class="ri-close-line"></i> Reset Filter Stasiun
-                                </button>
-                            </div>
-                        </div>
-
-                        <div class="row g-2 align-items-center text-center">
-                            <!-- 1. WPM -->
-                            <div class="col-lg-2 col-md-4 col-6">
-                                <div class="flow-node" data-location="WPM">
-                                    <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                        <span class="badge bg-primary-subtle text-primary fs-10">Step 1</span>
-                                        <i class="ri-home-line text-muted"></i>
-                                    </div>
-                                    <h6 class="fs-13 fw-bold mb-1">Gudang WPM</h6>
-                                    <div>
-                                        <span class="fs-16 fw-bold text-primary" id="flowCountWpm">0</span>
-                                        <span class="fs-11 text-muted"> kempu</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 2. QC PM -->
-                            <div class="col-lg-1 col-md-2 col-6">
-                                <div class="flow-node" data-location="QC_PM">
-                                    <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                        <span class="badge bg-warning-subtle text-warning fs-10">QC</span>
-                                        <i class="ri-microscope-line text-muted"></i>
-                                    </div>
-                                    <h6 class="fs-12 fw-bold mb-1">QC PM</h6>
-                                    <div>
-                                        <span class="fs-16 fw-bold text-warning" id="flowCountQcPm">0</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 3. Produksi -->
-                            <div class="col-lg-2 col-md-4 col-6">
-                                <div class="flow-node" data-location="PRODUKSI">
-                                    <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                        <span class="badge bg-info-subtle text-info fs-10">Step 2</span>
-                                        <i class="ri-settings-4-line text-muted"></i>
-                                    </div>
-                                    <h6 class="fs-13 fw-bold mb-1">Produksi</h6>
-                                    <div>
-                                        <span class="fs-16 fw-bold text-info" id="flowCountProduksi">0</span>
-                                        <span class="fs-11 text-muted"> (Cuci/Fill)</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 4. QC Proses -->
-                            <div class="col-lg-1 col-md-2 col-6">
-                                <div class="flow-node" data-location="QC_PROSES">
-                                    <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                        <span class="badge bg-warning-subtle text-warning fs-10">QC</span>
-                                        <i class="ri-microscope-line text-muted"></i>
-                                    </div>
-                                    <h6 class="fs-12 fw-bold mb-1">QC Proses</h6>
-                                    <div>
-                                        <span class="fs-16 fw-bold text-warning" id="flowCountQcProses">0</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 5. WFG -->
-                            <div class="col-lg-2 col-md-4 col-6">
-                                <div class="flow-node" data-location="WFG">
-                                    <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                        <span class="badge bg-success-subtle text-success fs-10">Step 3</span>
-                                        <i class="ri-archive-line text-muted"></i>
-                                    </div>
-                                    <h6 class="fs-13 fw-bold mb-1">Gudang WFG</h6>
-                                    <div>
-                                        <span class="fs-16 fw-bold text-success" id="flowCountWfg">0</span>
-                                        <span class="fs-11 text-muted"> kempu</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 6. PT PAS -->
-                            <div class="col-lg-2 col-md-4 col-6">
-                                <div class="flow-node" data-location="WAREHOUSE_PAS">
-                                    <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                        <span class="badge bg-purple-subtle text-purple fs-10"
-                                            style="color:#7c3aed;background:#ede9fe;">Distribusi</span>
-                                        <i class="ri-store-2-line text-muted"></i>
-                                    </div>
-                                    <h6 class="fs-13 fw-bold mb-1">Whs PT PAS</h6>
-                                    <div>
-                                        <span class="fs-16 fw-bold" style="color:#7c3aed;" id="flowCountPas">0</span>
-                                        <span class="fs-11 text-muted"> kempu</span>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- 7. Auxiliary: Workshop ENG & Scrap -->
-                            <div class="col-lg-2 col-md-4 col-12">
-                                <div class="d-flex gap-2">
-                                    <div class="flow-node flex-grow-1" data-location="ENGINEERING_WORKSHOP">
-                                        <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                            <span class="badge bg-secondary-subtle text-secondary fs-9">Repair</span>
-                                            <i class="ri-tools-line text-muted"></i>
-                                        </div>
-                                        <h6 class="fs-11 fw-bold mb-1 text-truncate">Workshop ENG</h6>
-                                        <div>
-                                            <span class="fs-14 fw-bold text-secondary" id="flowCountEng">0</span>
-                                        </div>
-                                    </div>
-                                    <div class="flow-node flex-grow-1" data-location="SCRAP">
-                                        <div class="d-flex justify-content-between align-items-center w-100 mb-1">
-                                            <span class="badge bg-danger-subtle text-danger fs-9">Rusak</span>
-                                            <i class="ri-delete-bin-line text-danger"></i>
-                                        </div>
-                                        <h6 class="fs-11 fw-bold mb-1 text-truncate text-danger">Scrap</h6>
-                                        <div>
-                                            <span class="fs-14 fw-bold text-danger" id="flowCountScrap">0</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Charts Section -->
-            <div class="row g-3 mb-3">
-                <!-- Chart 1: Tren Scan Harian -->
-                <div class="col-xxl-8 col-xl-7">
-                    <div class="card dashboard-card shadow-sm h-100 mb-0">
-                        <div
-                            class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-2">
-                            <h6 class="card-title mb-0 fs-13 fw-bold">
-                                <i class="ri-line-chart-line text-primary me-1"></i> Tren Aktivitas Scan Operasional Kempu
-                            </h6>
-                            <div class="d-flex align-items-center gap-1">
-                                <button type="button" class="btn btn-xs btn-outline-secondary btn-trend-range active"
-                                    data-days="7">7 Hari</button>
-                                <button type="button" class="btn btn-xs btn-outline-secondary btn-trend-range"
-                                    data-days="14">14 Hari</button>
-                                <button type="button" class="btn btn-xs btn-outline-secondary btn-trend-range"
-                                    data-days="30">30 Hari</button>
-                            </div>
-                        </div>
-                        <div class="card-body">
-                            <div id="chartScanTrend" style="min-height: 290px;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Chart 2: Distribusi Lokasi Real-Time -->
-                <div class="col-xxl-4 col-xl-5">
-                    <div class="card dashboard-card shadow-sm h-100 mb-0">
-                        <div
-                            class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-2">
-                            <h6 class="card-title mb-0 fs-13 fw-bold">
-                                <i class="ri-pie-chart-2-line text-success me-1"></i> Proporsi Lokasi Kempu
-                            </h6>
-                            <span class="badge bg-light text-muted border fs-11">Live Aset</span>
-                        </div>
-                        <div class="card-body">
-                            <div id="chartLocationDistribution" style="min-height: 290px;"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Charts Row 2: Reused Breakdown & Quality Results -->
-            <div class="row g-3 mb-3">
-                <!-- Chart 3: Reused Distribution -->
-                <div class="col-xxl-6 col-lg-6">
-                    <div class="card dashboard-card shadow-sm h-100 mb-0">
-                        <div
-                            class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-2">
-                            <h6 class="card-title mb-0 fs-13 fw-bold">
-                                <i class="ri-bar-chart-grouped-line text-info me-1"></i> Distribusi Umur Siklus Reused
-                                (Maks. 21x)
-                            </h6>
-                            <span class="badge bg-light text-muted border fs-11">Kempu Aktif</span>
-                        </div>
-                        <div class="card-body">
-                            <div id="chartReusedDistribution" style="min-height: 240px;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Live Feed Scans Stream -->
-                <div class="col-xxl-6 col-lg-6">
-                    <div class="card dashboard-card shadow-sm h-100 mb-0">
-                        <div
-                            class="card-header bg-transparent border-bottom d-flex align-items-center justify-content-between py-2">
-                            <h6 class="card-title mb-0 fs-13 fw-bold">
-                                <i class="ri-broadcast-line text-danger me-1"></i> Live Activity Feed (15 Transaksi Scan
-                                Terakhir)
-                            </h6>
-                            <span class="badge bg-success-subtle text-success fs-11"><span class="live-dot me-1"></span>
-                                Live Feed</span>
-                        </div>
-                        <div class="card-body p-0">
-                            <div class="feed-container" id="recentScansFeed">
-                                <div class="text-center py-4 text-muted">
-                                    <i class="ri-loader-4-line ri-spin fs-24"></i>
-                                    <p class="fs-12 mb-0 mt-1">Memuat aktivitas terbaru...</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Filter & Datatable Section -->
-            <div class="card dashboard-card shadow-sm mb-3">
-                <div class="card-header bg-transparent border-bottom py-3">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <h5 class="card-title mb-0 fs-14 fw-bold">
-                            <i class="ri-table-line text-primary me-1"></i> Monitoring Detail Inventaris & Riwayat Kempu
-                        </h5>
-
-                        <div class="d-flex align-items-center gap-2 flex-wrap">
-                            <!-- Export Button -->
-                            <button type="button" id="btnExportData" class="btn btn-sm btn-outline-success">
-                                <i class="ri-file-excel-2-line align-middle me-1"></i> Ekspor Excel (.xlsx)
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Filter Controls -->
-                <div class="card-body border-bottom bg-light bg-opacity-40 py-2">
-                    <div class="row g-2 align-items-center">
-                        <!-- Search Box -->
-                        <div class="col-lg-3 col-md-4 col-12">
-                            <div class="position-relative">
-                                <input type="text" id="filterSearch" class="form-control form-control-sm ps-4"
-                                    placeholder="Cari ID Kempu, RFID, No SPB...">
-                                <i
-                                    class="ri-search-line position-absolute top-50 start-0 translate-middle-y ms-2 text-muted fs-13"></i>
-                            </div>
-                        </div>
-
-                        <!-- Filter Lokasi -->
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <select id="filterLocation" class="form-select form-select-sm">
-                                <option value="all">Semua Lokasi</option>
-                                <option value="WPM">Gudang WPM</option>
-                                <option value="QC_PM">QC PM</option>
-                                <option value="PRODUKSI">Area Produksi</option>
-                                <option value="QC_PROSES">QC Proses</option>
-                                <option value="WFG">Gudang WFG</option>
-                                <option value="WAREHOUSE_PAS">Whs PT PAS</option>
-                                <option value="ENGINEERING_WORKSHOP">Workshop ENG</option>
-                                <option value="IN_TRANSIT">Dalam Perjalanan (In Transit)</option>
-                                <option value="SCRAP">Scrap / Afkir</option>
-                            </select>
-                        </div>
-
-                        <!-- Filter Reused -->
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <select id="filterReusedStatus" class="form-select form-select-sm">
-                                <option value="all">Semua Siklus</option>
-                                <option value="normal">Normal (&lt; 18x)</option>
-                                <option value="warning">Warning (18 - 20x)</option>
-                                <option value="max">Maksimal (≥ 21x)</option>
-                            </select>
-                        </div>
-
-                        <!-- Filter Kondisi Fisik -->
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <select id="filterCondition" class="form-select form-select-sm">
-                                <option value="all">Kondisi Fisik: Semua</option>
-                                <option value="OK">Kondisi OK</option>
-                                <option value="NOT_OK">Kondisi NOT OK</option>
-                            </select>
-                        </div>
-
-                        <!-- Filter Kelengkapan Fisik -->
-                        <div class="col-lg-2 col-md-4 col-6">
-                            <select id="filterTagIssue" class="form-select form-select-sm">
-                                <option value="all">Kelengkapan Tag: Semua</option>
-                                <option value="any_missing">Ada Tag Hilang/Rusak</option>
-                                <option value="missing_barcode">Barcode Rusak</option>
-                                <option value="missing_rfid">RFID Rusak</option>
-                                <option value="missing_nti">NTI Rusak</option>
-                            </select>
-                        </div>
-
-                        <!-- Reset Filter -->
-                        <div class="col-lg-1 col-md-4 col-12 text-end">
-                            <button type="button" id="btnResetFilters"
-                                class="btn btn-sm btn-light w-100 border text-muted">
-                                <i class="ri-refresh-line"></i> Reset
-                            </button>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Table Content -->
-                <div class="card-body p-0">
-                    <div class="table-responsive">
-                        <table class="table table-hover table-nowrap align-middle mb-0 fs-13" id="tableKempuMonitoring">
-                            <thead class="table-light">
-                                <tr>
-                                    <th class="ps-3" style="width: 50px;">No</th>
-                                    <th>ID Kempu</th>
-                                    <th>RFID / SPB</th>
-                                    <th>Lokasi Saat Ini</th>
-                                    <th>Status Operasional</th>
-                                    <th style="min-width: 140px;">Siklus Reused</th>
-                                    <th>Kondisi Fisik</th>
-                                    <th>Kelengkapan Tag</th>
-                                    <th>Aktivitas Terakhir</th>
-                                    <th class="text-center" style="width: 100px;">Aksi</th>
-                                </tr>
-                            </thead>
-                            <tbody id="tableKempuBody">
-                                <tr>
-                                    <td colspan="10" class="text-center py-5 text-muted">
-                                        <i class="ri-loader-4-line ri-spin fs-24 d-block mb-2"></i>
-                                        Memuat data monitoring kempu...
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-
-                <!-- Pagination Footer -->
-                <div class="card-footer bg-transparent border-top py-2">
-                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
-                        <div class="text-muted fs-12">
-                            Menampilkan <span class="fw-semibold" id="paginationFrom">0</span> sampai <span
-                                class="fw-semibold" id="paginationTo">0</span> dari <span class="fw-semibold"
-                                id="paginationTotal">0</span> kempu
-                        </div>
-                        <nav aria-label="Page navigation">
-                            <ul class="pagination pagination-sm mb-0" id="paginationContainer">
-                                <!-- Dynamic pagination -->
-                            </ul>
-                        </nav>
-                    </div>
-                </div>
-            </div>
-
         </div>
-    </div>
 
-    <!-- Modal Traceability Timeline -->
-    <div class="modal fade" id="modalTraceabilityHistory" tabindex="-1" aria-labelledby="modalHistoryTitle"
-        aria-hidden="true">
-        <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-            <div class="modal-content shadow border-0">
-                <div class="modal-header bg-primary text-white py-3">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="avatar-xs flex-shrink-0">
-                            <span class="avatar-title rounded bg-white text-primary fs-16">
-                                <i class="ri-route-line"></i>
-                            </span>
-                        </div>
-                        <div>
-                            <h5 class="modal-title fw-bold text-white mb-0" id="modalHistoryTitle">History Kempu</h5>
-                            <span class="fs-12 text-white-50" id="modalHistorySubtitle">ID Kempu: -</span>
-                        </div>
-                    </div>
-                    <div class="d-flex align-items-center gap-2">
-                        {{-- <a href="javascript:void(0);" id="modalBtnPrintQr" class="btn btn-sm btn-light btn-icon"
-                            target="_blank" title="Cetak Label QR Code">
-                            <i class="ri-qr-code-line text-dark"></i>
-                        </a> --}}
-                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                            aria-label="Close"></button>
-                    </div>
-                </div>
-                <div class="modal-body p-4">
-                    <!-- Kempu Profile Quick Info Card -->
-                    <div class="card border mb-3 bg-light bg-opacity-40">
-                        <div class="card-body p-3">
-                            <div class="row g-3">
-                                <div class="col-sm-3 col-6">
-                                    <span class="fs-11 text-muted text-uppercase fw-semibold d-block">ID Kempu</span>
-                                    <span class="fw-bold fs-14 text-dark font-monospace" id="modalKempuId">-</span>
-                                    <span class="fs-11 text-muted d-block mt-1" id="modalKempuRfid">RFID: -</span>
-                                </div>
-                                <div class="col-sm-3 col-6">
-                                    <span class="fs-11 text-muted text-uppercase fw-semibold d-block">Lokasi Terkini</span>
-                                    <span class="badge bg-primary-subtle text-primary fs-12 mt-1"
-                                        id="modalKempuLoc">-</span>
-                                    <span class="fs-11 text-muted d-block mt-1" id="modalKempuStatus">Status: -</span>
-                                </div>
-                                <div class="col-sm-3 col-6">
-                                    <span class="fs-11 text-muted text-uppercase fw-semibold d-block">Siklus Reused</span>
-                                    <span class="fw-bold fs-14 text-dark" id="modalKempuReused">-</span>
-                                    <div class="reused-progress-track mt-1">
-                                        <div class="reused-progress-bar bg-success" id="modalReusedProgress"
-                                            style="width: 0%;"></div>
-                                    </div>
-                                </div>
-                                <div class="col-sm-3 col-6">
-                                    <span class="fs-11 text-muted text-uppercase fw-semibold d-block">Kondisi & Tag
-                                        Fisik</span>
-                                    <span class="badge bg-success-subtle text-success me-1" id="modalKempuCond">OK</span>
-                                    <div class="d-flex gap-1 mt-1" id="modalKempuTags">
-                                        <!-- Badges Barcode, RFID, NTI -->
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+        {{-- 100% Local JS Dependencies --}}
+        <script src="{{ asset('material/assets/js/jquery.min.js') }}"></script>
+        <script src="{{ asset('material/assets/libs/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+        <script src="{{ asset('material/assets/libs/apexcharts/apexcharts.min.js') }}"></script>
 
-                    <!-- Meta Detail Row -->
-                    <div
-                        class="d-flex align-items-center justify-content-between mb-3 text-muted fs-12 pb-2 border-bottom">
-                        <div>
-                            <i class="ri-file-list-3-line text-primary me-1"></i> SPB: <span class="fw-semibold text-dark"
-                                id="modalKempuSpb">-</span>
-                            <span class="mx-2">•</span>
-                            <i class="ri-calendar-line text-info me-1"></i> GR: <span class="fw-semibold text-dark"
-                                id="modalKempuGrDate">-</span>
-                        </div>
-                        <div id="modalHistoryCountBadge" class="badge bg-light text-muted border">
-                            0 Riwayat Tercatat
-                        </div>
-                    </div>
+        {{-- Top Bar Clock, Theme & Fullscreen Controller --}}
+        <script>
+            (function() {
+                function tickClock() {
+                    const now = new Date();
+                    const days = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+                    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+                    const dateStr = days[now.getDay()] + ', ' + String(now.getDate()).padStart(2, '0') + ' ' + months[now
+                        .getMonth()] + ' ' + now.getFullYear();
+                    const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2,
+                        '0') + ':' + String(now.getSeconds()).padStart(2, '0');
+                    const dEl = document.getElementById('tvLiveDate');
+                    const cEl = document.getElementById('tvLiveClock');
+                    if (dEl) dEl.textContent = dateStr;
+                    if (cEl) cEl.textContent = timeStr;
+                }
+                tickClock();
+                setInterval(tickClock, 1000);
 
-                    <!-- Timeline Content -->
-                    <h6 class="fs-12 fw-bold text-uppercase text-muted mb-3">
-                        <i class="ri-history-line me-1 text-primary"></i> Timeline History Kempu (Urut Terkini)
-                    </h6>
-                    <div class="timeline-box" id="modalTimelineContainer">
-                        <!-- Populated by JS -->
-                    </div>
-                </div>
-                <div class="modal-footer bg-light py-2">
-                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
-                </div>
-            </div>
-        </div>
-    </div>
-@endsection
+                function syncThemeBtn() {
+                    const dark = document.documentElement.getAttribute('data-layout-mode') === 'dark';
+                    const icon = document.getElementById('tvThemeIcon');
+                    const label = document.getElementById('tvThemeLabel');
+                    if (icon) icon.className = dark ? 'ri-sun-line text-warning' : 'ri-moon-line';
+                    if (label) label.textContent = dark ? 'Light' : 'Dark';
+                }
+                syncThemeBtn();
 
-@section('scripts')
-    <script>
-        $(document).ready(function() {
-            // State
-            let currentPage = 1;
-            let currentTrendDays = 7;
-            let autoRefreshTimer = null;
-            let chartScanTrend = null;
-            let chartLocation = null;
-            let chartReused = null;
+                document.getElementById('btnTvThemeToggle')?.addEventListener('click', function() {
+                    const isDark = document.documentElement.getAttribute('data-layout-mode') === 'dark';
+                    const next = isDark ? 'light' : 'dark';
+                    document.documentElement.setAttribute('data-layout-mode', next);
+                    document.documentElement.setAttribute('data-bs-theme', next);
+                    localStorage.setItem('kempu_dashboard_theme', next);
+                    syncThemeBtn();
+                });
 
-            // Lokasi Label Map
-            const LOCATION_LABELS = {
-                'WPM': 'Gudang WPM',
-                'QC_PM': 'QC PM',
-                'PRODUKSI': 'Area Produksi',
-                'QC_PROSES': 'QC Proses',
-                'WFG': 'Gudang WFG',
-                'WAREHOUSE_PAS': 'Whs PT PAS',
-                'PAS': 'Whs PT PAS',
-                'ENGINEERING_WORKSHOP': 'Workshop ENG',
-                'ENG': 'Workshop ENG',
-                'IN_TRANSIT': 'In Transit (Perjalanan)',
-                'SCRAP': 'Scrap / Afkir',
-                'FORCE_SCAN': 'Force Scan (Override)',
-                'PRODUKSI_FORCE': 'Produksi (Force)',
-                'QC_FORCE': 'QC (Force)',
-            };
-
-            const LOCATION_BADGES = {
-                'WPM': 'bg-primary-subtle text-primary',
-                'QC_PM': 'bg-warning-subtle text-warning',
-                'PRODUKSI': 'bg-info-subtle text-info',
-                'QC_PROSES': 'bg-warning-subtle text-warning',
-                'WFG': 'bg-success-subtle text-success',
-                'WAREHOUSE_PAS': 'bg-purple-subtle text-purple',
-                'PAS': 'bg-purple-subtle text-purple',
-                'ENGINEERING_WORKSHOP': 'bg-secondary-subtle text-secondary',
-                'ENG': 'bg-secondary-subtle text-secondary',
-                'IN_TRANSIT': 'bg-info-subtle text-primary border border-primary',
-                'SCRAP': 'bg-danger-subtle text-danger',
-                'FORCE_SCAN': 'bg-danger text-white',
-                'PRODUKSI_FORCE': 'bg-danger text-white',
-                'QC_FORCE': 'bg-danger text-white',
-            };
-
-            // ---- 1. Load KPI Metrics ----
-            function loadKpi() {
-                $.ajax({
-                    url: "{{ route('dashboard.kempu.kpi') }}",
-                    type: 'GET',
-                    dataType: 'json',
-                    success: function(res) {
-                        if (res.status && res.data) {
-                            const d = res.data;
-
-                            // KPI Cards
-                            $('#kpiTotalActive').text(Number(d.total_active || 0).toLocaleString());
-                            $('#kpiTotalAll').text(Number(d.total_kempu || 0).toLocaleString());
-                            $('#kpiTotalScrap').text(Number(d.total_scrap || 0).toLocaleString());
-
-                            $('#kpiTodayScans').text(Number(d.today?.scans || 0).toLocaleString());
-                            const forceScans = Number(d.today?.force_scans || 0);
-                            $('#kpiTodayForceCount').text(forceScans.toLocaleString());
-                            if (forceScans > 0) {
-                                $('#kpiTodayForceBadge').removeClass('bg-danger-subtle text-danger').addClass('bg-danger text-white');
-                            } else {
-                                $('#kpiTodayForceBadge').removeClass('bg-danger text-white').addClass('bg-danger-subtle text-danger');
-                            }
-
-                            $('#kpiReusedWarning').text(Number(d.reused?.warning || 0)
-                                .toLocaleString());
-                            $('#kpiReusedMaxBadge').text('Max (≥21x): ' + Number(d.reused?.max || 0)
-                                .toLocaleString());
-                            $('#kpiAvgReused').text(d.reused?.average || 0);
-
-                            // Warning Progress
-                            const totalWarnOrMax = (d.reused?.warning || 0) + (d.reused?.max || 0);
-                            const warnPct = d.total_active > 0 ? Math.min(100, Math.round((
-                                totalWarnOrMax / d.total_active) * 100)) : 0;
-                            $('#kpiReusedProgressBar').css('width', warnPct + '%');
-
-                            $('#kpiInflowToday').text(Number(d.today?.inflow || 0).toLocaleString());
-                            $('#kpiOutflowToday').text(Number(d.today?.outflow || 0).toLocaleString());
-
-                            // Pipeline Flow Node Counts
-                            const loc = d.locations || {};
-                            $('#flowCountWpm').text(Number(loc.wpm || 0).toLocaleString());
-                            $('#flowCountQcPm').text(Number(loc.qc_pm || 0).toLocaleString());
-                            $('#flowCountProduksi').text(Number(loc.produksi || 0).toLocaleString());
-                            $('#flowCountQcProses').text(Number(loc.qc_proses || 0).toLocaleString());
-                            $('#flowCountWfg').text(Number(loc.wfg || 0).toLocaleString());
-                            $('#flowCountPas').text(Number(loc.pas || 0).toLocaleString());
-                            $('#flowCountEng').text(Number(loc.eng || 0).toLocaleString());
-                            $('#flowCountInTransit').text(Number(loc.in_transit || 0).toLocaleString());
-                            $('#flowCountScrap').text(Number(d.total_scrap || 0).toLocaleString());
-
-                            $('#lastUpdatedText').text('Update: ' + moment().format('HH:mm:ss'));
-                        }
-                    },
-                    error: function(xhr) {
-                        console.error('Gagal memuat KPI:', xhr);
+                document.getElementById('btnTvFullscreen')?.addEventListener('click', function() {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen?.().catch(() => {});
+                    } else {
+                        document.exitFullscreen?.().catch(() => {});
                     }
                 });
-            }
 
-            // ---- 2. Load Charts ----
-            function loadCharts() {
-                $.ajax({
-                    url: "{{ route('dashboard.kempu.charts') }}",
-                    type: 'GET',
-                    data: {
-                        days: currentTrendDays
-                    },
-                    dataType: 'json',
-                    success: function(res) {
-                        if (res.status && res.data) {
-                            renderScanTrendChart(res.data.trend);
-                            renderLocationChart(res.data.location);
-                            renderReusedChart(res.data.reused);
-                        }
-                    },
-                    error: function(xhr) {
-                        console.error('Gagal memuat charts:', xhr);
+                document.addEventListener('fullscreenchange', function() {
+                    const icon = document.getElementById('tvFsIcon');
+                    if (icon) {
+                        icon.className = document.fullscreenElement ? 'ri-fullscreen-exit-line' :
+                            'ri-fullscreen-line';
                     }
                 });
-            }
+            })();
+        </script>
 
-            function renderScanTrendChart(trendData) {
-                if (!trendData) return;
-
-                const options = {
-                    series: trendData.series || [],
-                    chart: {
-                        type: 'area',
-                        height: 290,
-                        toolbar: {
-                            show: false
-                        },
-                        zoom: {
-                            enabled: false
-                        },
-                        animations: {
-                            enabled: true
-                        }
-                    },
-                    colors: ['#4361ee', '#f59e0b', '#06b6d4', '#10b981', '#14b8a6', '#8b5cf6', '#64748b'],
-                    dataLabels: {
-                        enabled: false
-                    },
-                    stroke: {
-                        curve: 'smooth',
-                        width: 2
-                    },
-                    fill: {
-                        type: 'gradient',
-                        gradient: {
-                            shadeIntensity: 1,
-                            opacityFrom: 0.35,
-                            opacityTo: 0.05,
-                            stops: [0, 95, 100]
-                        }
-                    },
-                    xaxis: {
-                        categories: trendData.categories || [],
-                        labels: {
-                            style: {
-                                fontSize: '11px',
-                                colors: '#64748b'
-                            }
-                        }
-                    },
-                    yaxis: {
-                        min: 0,
-                        labels: {
-                            style: {
-                                fontSize: '11px',
-                                colors: '#64748b'
-                            }
-                        }
-                    },
-                    tooltip: {
-                        shared: true,
-                        intersect: false,
-                        y: {
-                            formatter: (val) => val + ' scan'
-                        }
-                    },
-                    legend: {
-                        position: 'top',
-                        horizontalAlign: 'right',
-                        fontSize: '11px'
-                    },
-                    grid: {
-                        borderColor: '#f1f5f9'
-                    }
+        <script>
+            (function() {
+                const URLS = {
+                    kpi: "{{ route('api.kempu.dashboard.kpi') }}",
+                    charts: "{{ route('api.kempu.dashboard.charts') }}",
+                    data: "{{ route('api.kempu.dashboard.data') }}",
+                    recent: "{{ route('api.kempu.dashboard.recent_scans') }}",
+                    scanHistory: "{{ route('api.kempu.dashboard.scan_history') }}",
+                    scanHistoryExport: "{{ route('api.kempu.dashboard.scan_history_export') }}",
+                    photoFeed: "{{ route('api.kempu.dashboard.photo_feed') }}",
+                    historyBase: "{{ url('/api/kempu/dashboard/history') }}",
+                    exportBase: "{{ route('api.kempu.dashboard.export') }}",
                 };
 
-                if (chartScanTrend) {
-                    chartScanTrend.updateOptions(options);
-                } else {
-                    chartScanTrend = new ApexCharts(document.querySelector("#chartScanTrend"), options);
-                    chartScanTrend.render();
+                const LOCATION_LABELS = {
+                    'WPM': 'Gudang WPM',
+                    'QC_PM': 'QC PM',
+                    'PRODUKSI': 'Produksi',
+                    'QC_PROSES': 'QC Proses',
+                    'WFG': 'Gudang WFG',
+                    'WAREHOUSE_PAS': 'Whs PT PAS',
+                    'PAS': 'Whs PT PAS',
+                    'ENGINEERING_WORKSHOP': 'Workshop ENG',
+                    'ENG': 'Workshop ENG',
+                    'IN_TRANSIT': 'In Transit',
+                    'SCRAP': 'Scrap / Afkir',
+                    'PRODUKSI_FORCE': 'Produksi (Force)',
+                    'QC_FORCE': 'QC (Force)',
+                };
+
+                const LOCATION_PILLS = {
+                    'WPM': 'km-pill-primary',
+                    'QC_PM': 'km-pill-warn',
+                    'PRODUKSI': 'km-pill-info',
+                    'QC_PROSES': 'km-pill-warn',
+                    'WFG': 'km-pill-ok',
+                    'WAREHOUSE_PAS': 'km-pill-purple',
+                    'PAS': 'km-pill-purple',
+                    'ENGINEERING_WORKSHOP': 'km-pill-neutral',
+                    'ENG': 'km-pill-neutral',
+                    'IN_TRANSIT': 'km-pill-info',
+                    'SCRAP': 'km-pill-danger',
+                    'PRODUKSI_FORCE': 'km-pill-danger',
+                    'QC_FORCE': 'km-pill-danger',
+                };
+
+                const state = {
+                    currentPage: 1,
+                    storyPage: 1,
+                    storyActionName: 'all',
+                    trendDays: 7,
+                    photoFilter: 'all',
+                    autoTimer: null,
+                    chartsCache: null,
+                    chartsThemeMode: null,
+                    photoGalleryRegistry: {}, // key -> array of {label, url, subtitle}
+                    lightboxList: [],
+                    lightboxIndex: 0,
+                };
+
+                let chartScanTrend = null;
+                let chartLocation = null;
+                let chartReused = null;
+                let chartQc = null;
+
+                function isDark() {
+                    const h = document.documentElement;
+                    return h.getAttribute('data-layout-mode') === 'dark' || h.getAttribute('data-bs-theme') === 'dark';
                 }
-            }
 
-            function renderLocationChart(locData) {
-                if (!locData) return;
+                function fmt(n) {
+                    if (n === null || n === undefined || isNaN(n)) return '0';
+                    return Number(n).toLocaleString('id-ID');
+                }
 
-                const options = {
-                    series: locData.series || [],
-                    labels: locData.labels || [],
-                    chart: {
-                        type: 'donut',
-                        height: 290
-                    },
-                    colors: ['#4361ee', '#f59e0b', '#06b6d4', '#eab308', '#10b981', '#8b5cf6', '#64748b', '#6366f1',
-                        '#ef4444'
-                    ],
-                    legend: {
-                        position: 'bottom',
-                        fontSize: '11px'
-                    },
-                    plotOptions: {
-                        pie: {
-                            donut: {
-                                size: '70%',
+                function esc(str) {
+                    if (str === null || str === undefined) return '-';
+                    return String(str)
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;');
+                }
+
+                function setLastUpdated() {
+                    const d = new Date();
+                    const hh = String(d.getHours()).padStart(2, '0');
+                    const mm = String(d.getMinutes()).padStart(2, '0');
+                    const ss = String(d.getSeconds()).padStart(2, '0');
+                    $('#lastUpdatedText').text('Update: ' + hh + ':' + mm + ':' + ss + ' WIB');
+                }
+
+                // =========================================================
+                // LIGHTBOX CONTROLLER
+                // =========================================================
+                function openLightbox(galleryKey, startIdx) {
+                    const list = state.photoGalleryRegistry[galleryKey] || [];
+                    if (!list.length) return;
+                    state.lightboxList = list;
+                    state.lightboxIndex = Math.max(0, Math.min(startIdx || 0, list.length - 1));
+                    renderLightboxFrame();
+                    const modalEl = document.getElementById('modalPhotoLightbox');
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
+                }
+
+                function renderLightboxFrame() {
+                    const item = state.lightboxList[state.lightboxIndex];
+                    if (!item) return;
+                    $('#lightboxImage').attr('src', item.url);
+                    $('#lightboxTitle').text(item.title || item.label || 'Dokumentasi Foto');
+                    $('#lightboxSubtitle').text(item.subtitle || '');
+                    $('#lightboxCounter').text((state.lightboxIndex + 1) + ' / ' + state.lightboxList.length);
+                    $('#lightboxOpenOriginal').attr('href', item.url);
+
+                    const multi = state.lightboxList.length > 1;
+                    $('#btnLightboxPrev, #btnLightboxNext').toggle(multi);
+                }
+
+                function stepLightbox(dir) {
+                    if (state.lightboxList.length <= 1) return;
+                    state.lightboxIndex = (state.lightboxIndex + dir + state.lightboxList.length) % state.lightboxList
+                        .length;
+                    renderLightboxFrame();
+                }
+
+                // =========================================================
+                // 1. LOAD KPI & PIPELINE
+                // =========================================================
+                function loadKpi() {
+                    $.get(URLS.kpi, function(res) {
+                        if (!res.status || !res.data) return;
+                        const d = res.data;
+
+                        $('#kpiTotalActive').text(fmt(d.total_active));
+                        $('#kpiTotalAll').text(fmt(d.total_kempu));
+                        $('#kpiOldFormat').text(fmt(d.format_types?.old_format || 0));
+
+                        $('#kpiTodayScans').text(fmt(d.today?.scans || 0));
+                        $('#kpiTodayForceCount').text(fmt(d.today?.force_scans || 0));
+                        $('#kpiInflowToday').text(fmt(d.today?.inflow || 0));
+                        $('#kpiOutflowToday').text(fmt(d.today?.outflow || 0));
+
+                        $('#kpiFillingComplete').text(fmt(d.filling?.complete_cycles || 0));
+                        $('#kpiDraftFilling').text(fmt(d.alerts?.draft_filling || 0));
+                        $('#kpiFillingTotal').text(fmt(d.filling?.total_cycles || 0));
+                        $('#kpiFillingToday').text(fmt(d.filling?.today || 0));
+
+                        $('#kpiQcHold').text(fmt(d.alerts?.qc_hold || 0));
+                        $('#kpiQcIssue').text(fmt(d.alerts?.qc_issue || 0));
+
+                        $('#kpiReusedWarning').text(fmt(d.reused?.warning || 0));
+                        $('#kpiReusedMax').text(fmt(d.reused?.max || 0));
+                        $('#kpiAvgReused').text(d.reused?.average ?? 0);
+                        const avgPct = Math.min(100, Math.round(((d.reused?.average || 0) / 21) * 100));
+                        $('#kpiReusedProgressBar').css('width', avgPct + '%');
+
+                        $('#kpiNotOk').text(fmt(d.health?.not_ok || 0));
+                        $('#kpiMissBc').text(fmt(d.health?.missing_barcode || 0));
+                        $('#kpiMissRf').text(fmt(d.health?.missing_rfid || 0));
+                        $('#kpiMissNti').text(fmt(d.health?.missing_nti || 0));
+
+                        // Pipeline Live Counts
+                        const locs = d.locations || {};
+                        $('#flowCountWpm').text(fmt(locs.wpm));
+                        $('#flowCountQcPm').text(fmt(locs.qc_pm));
+                        $('#flowCountProduksi').text(fmt(locs.produksi));
+                        $('#flowCountQcProses').text(fmt(locs.qc_proses));
+                        $('#flowCountWfg').text(fmt(locs.wfg));
+                        $('#flowCountPas').text(fmt(locs.pas));
+                        $('#flowCountEng').text(fmt(locs.eng));
+                        $('#flowCountScrap').text(fmt(locs.scrap));
+                        $('#flowCountInTransit').text(fmt(locs.in_transit));
+
+                        // Today scans per stage
+                        const st = d.today?.stages || {};
+                        $('#stageTodayWpm').text(fmt(st.WPM));
+                        $('#stageTodayQcPm').text(fmt(st.QC_PM));
+                        $('#stageTodayProduksi').text(fmt(st.PRODUKSI));
+                        $('#stageTodayQcProses').text(fmt(st.QC_PROSES));
+                        $('#stageTodayWfg').text(fmt(st.WFG));
+                        $('#stageTodayPas').text(fmt(st.PAS));
+                        $('#stageTodayEng').text(fmt(st.ENG));
+
+                        setLastUpdated();
+                    });
+                }
+
+                // =========================================================
+                // 2. LOAD PHOTO GALLERY RAIL (BEFORE & AFTER 8 SLOT)
+                // =========================================================
+                function loadPhotoFeed() {
+                    $.get(URLS.photoFeed, {
+                        filter: state.photoFilter
+                    }, function(res) {
+                        if (!res.status) return;
+                        const rows = res.data || [];
+                        $('#photoFeedCountBadge').text(rows.length + ' Siklus');
+
+                        if (!rows.length) {
+                            $('#photoGalleryContainer').html(`
+                            <div class="text-center py-4 rounded-3 km-surface-soft border border-dashed km-text-muted">
+                                <i class="ri-image-line fs-28 d-block mb-1 opacity-50"></i>
+                                <div class="fw-semibold km-text-strong fs-13">Belum ada dokumentasi foto filling pada filter ini</div>
+                                <small>Foto Before &amp; After dari scan Filling Produksi akan muncul otomatis di sini.</small>
+                            </div>
+                        `);
+                            updatePhotoNavButtons();
+                            return;
+                        }
+
+                        let html = '<div class="photo-rail">';
+                        rows.forEach(function(item) {
+                            const photos = item.photos || {};
+                            const galleryKey = 'feed_' + item.id;
+                            const flatList = (photos.photos_list || []).map(p => ({
+                                url: p.url,
+                                title: item.id_kempu + ' — ' + p.label,
+                                subtitle: 'Siklus #' + item.reused_count + 'x • PO: ' + item
+                                    .no_po + ' • Operator: ' + item.operator + ' (' + item
+                                    .filled_at + ')',
+                            }));
+                            state.photoGalleryRegistry[galleryKey] = flatList;
+
+                            const statusBadge = item.is_draft ?
+                                '<span class="km-pill km-pill-warn"><i class="ri-draft-line"></i>DRAFT ' + (
+                                    photos.total_count || 0) + '/8</span>' :
+                                '<span class="km-pill km-pill-ok"><i class="ri-checkbox-circle-line"></i>LENGKAP 8/8</span>';
+
+                            // Build 4 Before & 4 After slots
+                            const buildSlots = function(groupObj, prefix, tagPrefix) {
+                                let sHtml = '';
+                                for (let i = 1; i <= 4; i++) {
+                                    const slotKey = prefix + i;
+                                    const url = groupObj ? groupObj[slotKey] : null;
+                                    if (url) {
+                                        const idx = flatList.findIndex(x => x.url === url);
+                                        sHtml += `
+                                        <div class="thumb-slot has-img btn-open-lightbox" data-gallery="${galleryKey}" data-index="${idx >= 0 ? idx : 0}" title="Klik untuk perbesar ${tagPrefix}${i}">
+                                            <img src="${esc(url)}" loading="lazy" alt="${tagPrefix}${i}">
+                                            <span class="thumb-tag">${tagPrefix}${i}</span>
+                                        </div>
+                                    `;
+                                    } else {
+                                        sHtml +=
+                                            `<div class="thumb-slot empty-slot" title="${tagPrefix}${i} belum diunggah"><i class="ri-camera-off-line"></i></div>`;
+                                    }
+                                }
+                                return sHtml;
+                            };
+
+                            html += `
+                            <div class="photo-doc-card">
+                                <div class="p-3 d-flex flex-column gap-2 flex-grow-1">
+                                    <div class="d-flex justify-content-between align-items-start gap-2">
+                                        <div>
+                                            <div class="d-flex align-items-center gap-1">
+                                                <a href="javascript:void(0);" class="fw-bold km-text-strong font-monospace fs-13 text-decoration-none btn-show-history" data-id="${esc(item.id_kempu)}">${esc(item.id_kempu)}</a>
+                                                <span class="km-pill km-pill-primary">#${item.reused_count}x</span>
+                                            </div>
+                                            <div class="km-text-muted mt-1" style="font-size:11px">
+                                                PO: <strong class="km-text-strong">${esc(item.no_po)}</strong>
+                                            </div>
+                                        </div>
+                                        ${statusBadge}
+                                    </div>
+
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:10.5px">
+                                            <span class="fw-bold text-info">BEFORE FILLING</span>
+                                            <span class="km-text-muted">${photos.before_count || 0}/4 foto</span>
+                                        </div>
+                                        <div class="thumb-grid-4">${buildSlots(photos.before, 'foto_before_', 'B')}</div>
+                                    </div>
+
+                                    <div>
+                                        <div class="d-flex justify-content-between align-items-center mb-1" style="font-size:10.5px">
+                                            <span class="fw-bold text-success">AFTER FILLING</span>
+                                            <span class="km-text-muted">${photos.after_count || 0}/4 foto</span>
+                                        </div>
+                                        <div class="thumb-grid-4">${buildSlots(photos.after, 'foto_after_', 'A')}</div>
+                                    </div>
+                                </div>
+
+                                <div class="px-3 py-2 km-surface-soft border-top d-flex justify-content-between align-items-center gap-2">
+                                    <div class="text-truncate" style="font-size:11px">
+                                        <span class="km-text-strong fw-medium">${esc(item.operator)}</span>
+                                        <span class="km-text-muted d-block" style="font-size:10px">${esc(item.filled_at)}</span>
+                                    </div>
+                                    <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2 fs-11 fw-semibold flex-shrink-0 btn-show-history" data-id="${esc(item.id_kempu)}">
+                                        <i class="ri-route-line me-1"></i>Trace
+                                    </button>
+                                </div>
+                            </div>
+                        `;
+                        });
+                        html += '</div>';
+
+                        $('#photoGalleryContainer').html(html);
+                        initPhotoRailScroll();
+                    });
+                }
+
+                function updatePhotoNavButtons() {
+                    const rail = document.querySelector('#photoGalleryContainer .photo-rail');
+                    const wrap = document.getElementById('photoNavControls');
+                    const prev = document.getElementById('btnPhotoPrev');
+                    const next = document.getElementById('btnPhotoNext');
+                    if (!rail || !wrap || !prev || !next) {
+                        if (wrap) wrap.style.setProperty('display', 'none', 'important');
+                        return;
+                    }
+                    if (rail.scrollWidth <= rail.clientWidth + 4) {
+                        wrap.style.setProperty('display', 'none', 'important');
+                        return;
+                    }
+                    wrap.style.removeProperty('display');
+                    wrap.style.display = 'inline-flex';
+                    prev.disabled = rail.scrollLeft <= 2;
+                    next.disabled = rail.scrollLeft + rail.clientWidth >= rail.scrollWidth - 2;
+                }
+
+                function initPhotoRailScroll() {
+                    const rail = document.querySelector('#photoGalleryContainer .photo-rail');
+                    updatePhotoNavButtons();
+                    if (!rail) return;
+
+                    rail.addEventListener('scroll', updatePhotoNavButtons, {
+                        passive: true
+                    });
+
+                    let isDown = false,
+                        startX = 0,
+                        scrollStart = 0,
+                        moved = false;
+                    rail.addEventListener('mousedown', function(e) {
+                        if (e.target.closest('a, button, .btn-open-lightbox')) return;
+                        isDown = true;
+                        moved = false;
+                        startX = e.pageX - rail.offsetLeft;
+                        scrollStart = rail.scrollLeft;
+                        rail.classList.add('is-dragging');
+                    });
+                    const stop = () => {
+                        isDown = false;
+                        rail.classList.remove('is-dragging');
+                    };
+                    rail.addEventListener('mouseleave', stop);
+                    rail.addEventListener('mouseup', stop);
+                    rail.addEventListener('mousemove', function(e) {
+                        if (!isDown) return;
+                        e.preventDefault();
+                        const walk = ((e.pageX - rail.offsetLeft) - startX) * 1.25;
+                        if (Math.abs(walk) > 4) moved = true;
+                        rail.scrollLeft = scrollStart - walk;
+                    });
+                    rail.addEventListener('wheel', function(e) {
+                        if (e.shiftKey && Math.abs(e.deltaY) > 0) {
+                            e.preventDefault();
+                            rail.scrollBy({
+                                left: e.deltaY,
+                                behavior: 'smooth'
+                            });
+                        }
+                    }, {
+                        passive: false
+                    });
+                }
+
+                // =========================================================
+                // 3. CHARTS (APEXCHARTS WITH VELZON DARK/LIGHT SYNC)
+                // =========================================================
+                function loadCharts() {
+                    $.get(URLS.charts, {
+                        days: state.trendDays
+                    }, function(res) {
+                        if (!res.status || !res.data) return;
+                        state.chartsCache = res.data;
+                        renderAllCharts(res.data);
+                    });
+                }
+
+                function renderAllCharts(d, themeChangedOnly) {
+                    if (!d) return;
+                    const dark = isDark();
+                    const foreColor = dark ? '#94a3b8' : '#64748b';
+                    const gridColor = dark ? 'rgba(255,255,255,0.08)' : '#e2e8f0';
+                    const strokeBg = dark ? '#212529' : '#ffffff';
+                    const themeMode = dark ? 'dark' : 'light';
+                    const smoothAnim = {
+                        enabled: true,
+                        easing: 'easeinout',
+                        speed: 420,
+                        animateGradually: {
+                            enabled: false
+                        },
+                        dynamicAnimation: {
+                            enabled: true,
+                            speed: 320
+                        }
+                    };
+
+                    // 1. Trend Stacked Bar (Smooth In-Place Update)
+                    const trendSeries = d.trend?.series || [];
+                    const trendCats = d.trend?.categories || [];
+                    if (!chartScanTrend) {
+                        chartScanTrend = new ApexCharts(document.querySelector('#chartScanTrend'), {
+                            series: trendSeries,
+                            chart: {
+                                type: 'bar',
+                                height: 295,
+                                stacked: true,
+                                toolbar: {
+                                    show: false
+                                },
+                                background: 'transparent',
+                                foreColor: foreColor,
+                                animations: smoothAnim,
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            colors: ['#4f46e5', '#f59e0b', '#0ea5e9', '#d97706', '#10b981', '#8b5cf6', '#64748b'],
+                            plotOptions: {
+                                bar: {
+                                    borderRadius: 4,
+                                    columnWidth: '52%'
+                                }
+                            },
+                            dataLabels: {
+                                enabled: false
+                            },
+                            xaxis: {
+                                categories: trendCats,
+                                axisBorder: {
+                                    show: false
+                                },
+                                axisTicks: {
+                                    show: false
+                                }
+                            },
+                            yaxis: {
                                 labels: {
-                                    show: true,
-                                    total: {
-                                        show: true,
-                                        label: 'Total Kempu',
-                                        fontSize: '12px',
-                                        fontWeight: 600,
-                                        formatter: (w) => {
-                                            return w.globals.seriesTotals.reduce((a, b) => a + b, 0);
+                                    formatter: v => Math.round(v)
+                                }
+                            },
+                            grid: {
+                                borderColor: gridColor,
+                                strokeDashArray: 4
+                            },
+                            legend: {
+                                position: 'top',
+                                horizontalAlign: 'left',
+                                fontSize: '11px'
+                            },
+                            tooltip: {
+                                shared: true,
+                                intersect: false
+                            }
+                        });
+                        chartScanTrend.render();
+                    } else {
+                        chartScanTrend.updateOptions({
+                            chart: {
+                                foreColor: foreColor
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            xaxis: {
+                                categories: trendCats
+                            },
+                            grid: {
+                                borderColor: gridColor
+                            },
+                        }, false, true);
+                        if (!themeChangedOnly) {
+                            chartScanTrend.updateSeries(trendSeries, true);
+                        }
+                    }
+
+                    // 2. Location Donut (Smooth In-Place Update)
+                    const locSeries = d.location?.series || [];
+                    const locLabels = d.location?.labels || [];
+                    if (!chartLocation) {
+                        chartLocation = new ApexCharts(document.querySelector('#chartLocationDistribution'), {
+                            series: locSeries,
+                            labels: locLabels,
+                            chart: {
+                                type: 'donut',
+                                height: 295,
+                                background: 'transparent',
+                                foreColor: foreColor,
+                                animations: smoothAnim,
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            colors: ['#4f46e5', '#f59e0b', '#0ea5e9', '#d97706', '#10b981', '#8b5cf6', '#64748b',
+                                '#06b6d4', '#ef4444'
+                            ],
+                            stroke: {
+                                width: 2,
+                                colors: [strokeBg]
+                            },
+                            legend: {
+                                position: 'bottom',
+                                fontSize: '11px'
+                            },
+                            dataLabels: {
+                                enabled: false
+                            },
+                            plotOptions: {
+                                pie: {
+                                    donut: {
+                                        size: '64%',
+                                        labels: {
+                                            show: true,
+                                            total: {
+                                                show: true,
+                                                label: 'Total Unit',
+                                                fontSize: '11px',
+                                                color: foreColor
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
-                    },
-                    dataLabels: {
-                        enabled: false
-                    },
-                    stroke: {
-                        width: 0
-                    }
-                };
-
-                if (chartLocation) {
-                    chartLocation.updateOptions(options);
-                } else {
-                    chartLocation = new ApexCharts(document.querySelector("#chartLocationDistribution"), options);
-                    chartLocation.render();
-                }
-            }
-
-            function renderReusedChart(reusedData) {
-                if (!reusedData) return;
-
-                const options = {
-                    series: [{
-                        name: 'Jumlah Kempu',
-                        data: reusedData.series || []
-                    }],
-                    chart: {
-                        type: 'bar',
-                        height: 240,
-                        toolbar: {
-                            show: false
-                        }
-                    },
-                    plotOptions: {
-                        bar: {
-                            borderRadius: 6,
-                            horizontal: false,
-                            columnWidth: '45%',
-                            distributed: true
-                        }
-                    },
-                    colors: ['#10b981', '#06b6d4', '#3b82f6', '#f59e0b', '#ef4444'],
-                    dataLabels: {
-                        enabled: true,
-                        style: {
-                            fontSize: '11px',
-                            fontWeight: 600
-                        }
-                    },
-                    xaxis: {
-                        categories: reusedData.labels || [],
-                        labels: {
-                            style: {
-                                fontSize: '11px'
+                        });
+                        chartLocation.render();
+                    } else {
+                        chartLocation.updateOptions({
+                            labels: locLabels,
+                            chart: {
+                                foreColor: foreColor
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            stroke: {
+                                colors: [strokeBg]
+                            },
+                            plotOptions: {
+                                pie: {
+                                    donut: {
+                                        labels: {
+                                            total: {
+                                                color: foreColor
+                                            }
+                                        }
+                                    }
+                                }
                             }
+                        }, false, true);
+                        if (!themeChangedOnly) {
+                            chartLocation.updateSeries(locSeries, true);
                         }
-                    },
-                    yaxis: {
-                        min: 0,
-                        labels: {
-                            style: {
-                                fontSize: '11px'
+                    }
+
+                    // 3. Reused Age Bar (Smooth In-Place Update)
+                    const reusedData = d.reused?.series || [];
+                    const reusedCats = d.reused?.labels || [];
+                    if (!chartReused) {
+                        chartReused = new ApexCharts(document.querySelector('#chartReusedDistribution'), {
+                            series: [{
+                                name: 'Jumlah Kempu',
+                                data: reusedData
+                            }],
+                            chart: {
+                                type: 'bar',
+                                height: 265,
+                                toolbar: {
+                                    show: false
+                                },
+                                background: 'transparent',
+                                foreColor: foreColor,
+                                animations: smoothAnim,
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            colors: ['#10b981', '#0ea5e9', '#6366f1', '#f59e0b', '#ef4444'],
+                            plotOptions: {
+                                bar: {
+                                    distributed: true,
+                                    borderRadius: 6,
+                                    columnWidth: '54%'
+                                }
+                            },
+                            legend: {
+                                show: false
+                            },
+                            dataLabels: {
+                                enabled: true,
+                                style: {
+                                    fontSize: '11px'
+                                }
+                            },
+                            xaxis: {
+                                categories: reusedCats,
+                                labels: {
+                                    style: {
+                                        fontSize: '10.5px'
+                                    }
+                                }
+                            },
+                            grid: {
+                                borderColor: gridColor,
+                                strokeDashArray: 4
                             }
-                        }
-                    },
-                    legend: {
-                        show: false
-                    },
-                    grid: {
-                        borderColor: '#f1f5f9'
-                    },
-                    tooltip: {
-                        y: {
-                            formatter: (val) => val + ' unit kempu'
+                        });
+                        chartReused.render();
+                    } else {
+                        chartReused.updateOptions({
+                            chart: {
+                                foreColor: foreColor
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            xaxis: {
+                                categories: reusedCats
+                            },
+                            grid: {
+                                borderColor: gridColor
+                            },
+                        }, false, true);
+                        if (!themeChangedOnly) {
+                            chartReused.updateSeries([{
+                                name: 'Jumlah Kempu',
+                                data: reusedData
+                            }], true);
                         }
                     }
-                };
 
-                if (chartReused) {
-                    chartReused.updateOptions(options);
-                } else {
-                    chartReused = new ApexCharts(document.querySelector("#chartReusedDistribution"), options);
-                    chartReused.render();
-                }
-            }
+                    // 4. QC Quality Gate Donut (Smooth In-Place Update)
+                    const qcSeriesRaw = d.qc?.series || [0, 0, 0, 0];
+                    const hasQcData = qcSeriesRaw.some(v => v > 0);
+                    const qcSeries = hasQcData ? qcSeriesRaw : [1];
+                    const qcLabels = hasQcData ? (d.qc?.labels || []) : ['Belum ada data QC'];
+                    const qcColors = hasQcData ? ['#10b981', '#f59e0b', '#ef4444', '#64748b'] : [gridColor];
 
-            // ---- 3. Load Recent Scans Feed ----
-            function loadRecentScans() {
-                $.ajax({
-                    url: "{{ route('dashboard.kempu.recent_scans') }}",
-                    type: 'GET',
-                    dataType: 'json',
-                    success: function(res) {
-                        if (res.status && res.data) {
-                            renderRecentScans(res.data);
+                    if (!chartQc) {
+                        chartQc = new ApexCharts(document.querySelector('#chartQcDistribution'), {
+                            series: qcSeries,
+                            labels: qcLabels,
+                            chart: {
+                                type: 'donut',
+                                height: 265,
+                                background: 'transparent',
+                                foreColor: foreColor,
+                                animations: smoothAnim,
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            colors: qcColors,
+                            stroke: {
+                                width: 2,
+                                colors: [strokeBg]
+                            },
+                            legend: {
+                                position: 'bottom',
+                                fontSize: '11px'
+                            },
+                            dataLabels: {
+                                enabled: hasQcData
+                            },
+                            plotOptions: {
+                                pie: {
+                                    donut: {
+                                        size: '62%',
+                                        labels: {
+                                            show: hasQcData,
+                                            total: {
+                                                show: hasQcData,
+                                                label: 'Total QC',
+                                                fontSize: '11px',
+                                                color: foreColor
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        });
+                        chartQc.render();
+                    } else {
+                        chartQc.updateOptions({
+                            labels: qcLabels,
+                            colors: qcColors,
+                            chart: {
+                                foreColor: foreColor
+                            },
+                            theme: {
+                                mode: themeMode
+                            },
+                            stroke: {
+                                colors: [strokeBg]
+                            },
+                            dataLabels: {
+                                enabled: hasQcData
+                            },
+                            plotOptions: {
+                                pie: {
+                                    donut: {
+                                        labels: {
+                                            show: hasQcData,
+                                            total: {
+                                                show: hasQcData,
+                                                color: foreColor
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }, false, true);
+                        if (!themeChangedOnly) {
+                            chartQc.updateSeries(qcSeries, true);
                         }
-                    },
-                    error: function(xhr) {
-                        console.error('Gagal memuat feed:', xhr);
                     }
-                });
-            }
 
-            function renderRecentScans(scans) {
-                const container = $('#recentScansFeed');
-                if (!scans || scans.length === 0) {
-                    container.html(`
-                        <div class="text-center py-4 text-muted">
-                            <i class="ri-inbox-line fs-24 d-block mb-1"></i>
-                            <p class="fs-12 mb-0">Belum ada riwayat scan tercatat.</p>
-                        </div>
-                    `);
-                    return;
+                    state.chartsThemeMode = themeMode;
                 }
 
-                let html = '';
-                scans.forEach(item => {
-                    const stageBadge = LOCATION_BADGES[item.stage] || 'bg-light text-dark';
-                    const resultBadge = item.action_result === 'OK' || item.action_result === 'RELEASE' ?
-                        'text-success' :
-                        (item.action_result === 'HOLD' ? 'text-warning' : 'text-danger');
-                    const forceBadge = item.is_force ?
-                        '<span class="badge bg-danger text-white fs-10" title="Bypass / Force Scan"><i class="ri-shield-flash-line me-1"></i>Force Scan</span>' : '';
+                // =========================================================
+                // 4. LIVE ACTIVITY FEED
+                // =========================================================
+                function loadRecentScans() {
+                    $.get(URLS.recent, function(res) {
+                        if (!res.status) return;
+                        const scans = res.data || [];
+                        if (!scans.length) {
+                            $('#recentScansFeed').html(
+                                '<div class="text-center py-5 km-text-muted fs-12">Belum ada aktivitas scan terbaru.</div>'
+                            );
+                            return;
+                        }
 
-                    html += `
-                        <div class="feed-item d-flex align-items-center justify-content-between">
-                            <div class="d-flex align-items-center gap-2">
-                                <div class="avatar-xs flex-shrink-0">
-                                    <span class="avatar-title rounded-circle ${item.is_force ? 'bg-danger text-white' : stageBadge} fs-12 fw-bold">
-                                        ${item.is_force ? '<i class="ri-shield-flash-line"></i>' : (item.stage ? item.stage.substring(0, 2) : 'ST')}
-                                    </span>
+                        let html = '';
+                        scans.forEach(function(s) {
+                            const stageClass = LOCATION_PILLS[s.stage] || 'km-pill-neutral';
+                            const resClass = (s.action_result === 'OK' || s.action_result === 'RELEASE' || s
+                                    .action_result === 'PASSED') ?
+                                'km-pill-ok' :
+                                (s.action_result === 'HOLD' ? 'km-pill-warn' : 'km-pill-danger');
+
+                            let photoBadge = '';
+                            if (s.photo_count > 0) {
+                                const gKey = 'scan_' + s.id;
+                                state.photoGalleryRegistry[gKey] = (s.photos || []).map(p => ({
+                                    url: p.url,
+                                    title: s.id_kempu + ' — ' + p.label,
+                                    subtitle: s.action + ' • ' + s.operator + ' (' + s
+                                        .scanned_at + ')',
+                                }));
+                                photoBadge =
+                                    `<button type="button" class="btn btn-link p-0 text-decoration-none km-pill km-pill-info btn-open-lightbox" data-gallery="${gKey}" data-index="0" title="Lihat ${s.photo_count} foto"><i class="ri-camera-line"></i>${s.photo_count}</button>`;
+                            }
+
+                            html += `
+                            <div class="feed-row">
+                                <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                                    <div class="d-flex flex-wrap align-items-center gap-1">
+                                        <a href="javascript:void(0);" class="fw-bold km-text-strong font-monospace fs-12 text-decoration-none btn-show-history" data-id="${esc(s.id_kempu)}">${esc(s.id_kempu)}</a>
+                                        <span class="km-pill ${stageClass}">${esc(s.stage)}</span>
+                                        ${s.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
+                                        ${photoBadge}
+                                    </div>
+                                    <span class="km-text-muted text-nowrap" style="font-size:10.5px">${esc(s.time_ago)}</span>
                                 </div>
-                                <div>
-                                    <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <a href="javascript:void(0);" class="fw-bold text-dark fs-12 btn-show-history" data-id="${item.id_kempu}">
-                                            ${item.id_kempu}
-                                        </a>
-                                        <span class="badge ${stageBadge} fs-10">${item.stage}</span>
-                                        ${forceBadge}
-                                        <span class="badge bg-light text-muted border fs-10">${item.action}</span>
-                                    </div>
-                                    <div class="text-muted fs-11 mt-1">
-                                        <i class="ri-user-3-line"></i> ${item.operator} • Ke: <span class="fw-semibold text-dark">${item.to_location}</span>
-                                        ${item.notes ? ` • <span class="fst-italic text-truncate d-inline-block" style="max-width:200px;">"${item.notes}"</span>` : ''}
-                                    </div>
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <span class="km-text-strong fw-medium text-truncate" style="font-size:11.5px" title="${esc(s.action)}">${esc(s.action)}</span>
+                                    <span class="km-pill ${resClass}">${esc(s.action_result)}</span>
+                                </div>
+                                <div class="km-text-muted mt-1 d-flex flex-wrap gap-2" style="font-size:10.5px">
+                                    <span>${esc(s.from_location)} → <strong class="km-text-strong">${esc(s.to_location)}</strong></span>
+                                    <span>&bull; ${esc(s.operator)}</span>
+                                    ${s.no_po ? '<span>&bull; PO: <strong class="km-text-strong">' + esc(s.no_po) + '</strong></span>' : ''}
                                 </div>
                             </div>
-                            <div class="text-end flex-shrink-0">
-                                <span class="fs-11 fw-semibold ${resultBadge} d-block">${item.action_result}</span>
-                                <span class="fs-10 text-muted">${item.time_ago}</span>
-                            </div>
-                        </div>
-                    `;
-                });
+                        `;
+                        });
 
-                container.html(html);
-            }
+                        $('#recentScansFeed').html(html);
+                    });
+                }
 
-            // ---- 4. Load Monitoring Table ----
-            function loadTable(page = 1) {
-                currentPage = page;
+                // =========================================================
+                // 5. MASTER TRACEABILITY TABLE
+                // =========================================================
+                function getTableParams(page) {
+                    return {
+                        page: page || state.currentPage,
+                        per_page: 25,
+                        search: $('#filterSearch').val() || '',
+                        location: $('#filterLocation').val() || 'all',
+                        special_filter: $('#filterSpecial').val() || 'all',
+                        reused_status: $('#filterReusedStatus').val() || 'all',
+                        condition: $('#filterCondition').val() || 'all',
+                        tag_issue: $('#filterTagIssue').val() || 'all',
+                    };
+                }
 
-                const params = {
-                    page: page,
-                    search: $('#filterSearch').val(),
-                    location: $('#filterLocation').val(),
-                    reused_status: $('#filterReusedStatus').val(),
-                    condition: $('#filterCondition').val(),
-                    tag_issue: $('#filterTagIssue').val(),
-                };
+                function loadTable(page, silent) {
+                    state.currentPage = page || 1;
+                    if (!silent) {
+                        $('#tableKempuBody').css('opacity', '0.55');
+                    }
 
-                $('#tableKempuBody').html(`
-                    <tr>
-                        <td colspan="10" class="text-center py-5 text-muted">
-                            <i class="ri-loader-4-line ri-spin fs-24 d-block mb-2"></i>
-                            Memuat data monitoring kempu...
-                        </td>
-                    </tr>
-                `);
+                    $.get(URLS.data, getTableParams(state.currentPage), function(res) {
+                        $('#tableKempuBody').css('opacity', '1');
+                        if (!res.status || !res.data) return;
+                        const data = res.data;
+                        const items = data.items || [];
 
-                $.ajax({
-                    url: "{{ route('dashboard.kempu.data') }}",
-                    type: 'GET',
-                    data: params,
-                    dataType: 'json',
-                    success: function(res) {
-                        if (res.status && res.data) {
-                            renderTable(res.data);
+                        $('#paginationFrom').text(data.from || 0);
+                        $('#paginationTo').text(data.to || 0);
+                        $('#paginationTotal').text(fmt(data.total || 0));
+                        renderPagination(data.current_page, data.last_page);
+
+                        if (!items.length) {
+                            $('#tableKempuBody').html(
+                                '<tr><td colspan="9" class="text-center py-5 km-text-muted">Tidak ada unit kempu sesuai filter yang dipilih.</td></tr>'
+                            );
+                            return;
                         }
-                    },
-                    error: function(xhr) {
-                        $('#tableKempuBody').html(`
+
+                        let html = '';
+                        const startNo = data.from || 1;
+                        items.forEach(function(row, idx) {
+                            const locPill = LOCATION_PILLS[row.current_location] || 'km-pill-neutral';
+                            const locLabel = LOCATION_LABELS[row.current_location] || row.current_location;
+
+                            let barColor = 'bg-success';
+                            if (row.reused_count >= 21) barColor = 'bg-danger';
+                            else if (row.reused_count >= 18) barColor = 'bg-warning';
+
+                            // Photos cell
+                            const ph = row.photos || {};
+                            const gKey = 'row_' + row.id;
+                            const flatList = (ph.photos_list || []).map(p => ({
+                                url: p.url,
+                                title: row.id_kempu + ' — ' + p.label,
+                                subtitle: 'Siklus #' + row.reused_count + 'x • PO: ' + row
+                                    .no_po + ' • ' + row.status_label,
+                            }));
+                            state.photoGalleryRegistry[gKey] = flatList;
+
+                            let photoCellHtml = '';
+                            if ((ph.total_count || 0) > 0) {
+                                const pillCls = ph.is_complete ? 'km-pill-ok' : 'km-pill-warn';
+                                let thumbsHtml = '<div class="mini-thumb-stack mt-1">';
+                                (ph.thumbnails || []).forEach(function(t, ti) {
+                                    thumbsHtml +=
+                                        `<img src="${esc(t.url)}" class="mini-thumb btn-open-lightbox" data-gallery="${gKey}" data-index="${ti}" loading="lazy" title="${esc(t.label)}">`;
+                                });
+                                if (ph.total_count > 4) {
+                                    thumbsHtml +=
+                                        `<span class="km-pill km-pill-neutral btn-open-lightbox" style="cursor:pointer" data-gallery="${gKey}" data-index="4">+${ph.total_count - 4}</span>`;
+                                }
+                                thumbsHtml += '</div>';
+
+                                photoCellHtml = `
+                                <div class="d-flex align-items-center gap-1 flex-wrap">
+                                    <span class="km-pill ${pillCls}">B:${ph.before_count}/4 • A:${ph.after_count}/4</span>
+                                    ${row.is_draft_filling ? '<span class="km-pill km-pill-warn">DRAFT</span>' : ''}
+                                </div>
+                                ${thumbsHtml}
+                            `;
+                            } else {
+                                photoCellHtml =
+                                    '<span class="km-text-muted fs-11 fst-italic">Belum ada foto</span>';
+                            }
+
+                            const condBadge = row.condition === 'OK' ?
+                                '<span class="km-pill km-pill-ok">OK</span>' :
+                                '<span class="km-pill km-pill-danger">NOT OK</span>';
+
+                            const tagB = row.has_barcode ?
+                                '<span class="km-pill km-pill-ok" title="Barcode OK">BC</span>' :
+                                '<span class="km-pill km-pill-danger" title="Barcode Rusak/Hilang">BC</span>';
+                            const tagR = row.has_rfid ?
+                                '<span class="km-pill km-pill-ok" title="RFID OK">RF</span>' :
+                                '<span class="km-pill km-pill-danger" title="RFID Rusak/Hilang">RF</span>';
+                            const tagN = row.has_nti ?
+                                '<span class="km-pill km-pill-ok" title="NTI OK">NTI</span>' :
+                                '<span class="km-pill km-pill-danger" title="NTI Rusak/Hilang">NTI</span>';
+
+                            html += `
                             <tr>
-                                <td colspan="10" class="text-center py-4 text-danger">
-                                    <i class="ri-error-warning-line fs-20 d-block mb-1"></i>
-                                    Gagal memuat data. Silakan muat ulang.
+                                <td class="ps-3 km-text-muted">${startNo + idx}</td>
+                                <td class="text-nowrap">
+                                    <div class="d-flex align-items-center gap-1">
+                                        <a href="javascript:void(0);" class="fw-bold km-text-strong font-monospace text-decoration-none btn-show-history" data-id="${esc(row.id_kempu)}">${esc(row.id_kempu)}</a>
+                                        ${row.is_old_kempu ? '<span class="km-pill km-pill-warn" style="font-size:9.5px">LAMA</span>' : ''}
+                                    </div>
+                                    <div class="km-text-muted" style="font-size:10.5px">${row.cycles_count} siklus filling</div>
+                                </td>
+                                <td>
+                                    <div class="fs-11"><span class="km-text-muted">PO:</span> <strong class="km-text-strong">${esc(row.no_po)}</strong></div>
+                                    <div class="km-text-muted" style="font-size:10.5px">SPB: ${esc(row.no_spb)} &bull; RF: ${esc(row.rfid)}</div>
+                                </td>
+                                <td>
+                                    <span class="km-pill ${locPill}">${esc(locLabel)}</span>
+                                    <div class="km-text-muted mt-1" style="font-size:11px">${esc(row.status_label)}</div>
+                                </td>
+                                <td>
+                                    <div class="d-flex justify-content-between fs-11 mb-1">
+                                        <strong class="km-text-strong">${row.reused_count} / ${row.max_reused}x</strong>
+                                        <span class="km-text-muted">${row.reused_pct}%</span>
+                                    </div>
+                                    <div class="reused-track"><div class="h-100 ${barColor}" style="width:${row.reused_pct}%"></div></div>
+                                </td>
+                                <td>${photoCellHtml}</td>
+                                <td>
+                                    <div class="mb-1">${condBadge}</div>
+                                    <div class="d-flex gap-1">${tagB}${tagR}${tagN}</div>
+                                </td>
+                                <td>
+                                    <div class="fw-medium km-text-strong text-truncate" style="max-width:190px; font-size:11.5px" title="${esc(row.last_action)}">${esc(row.last_action)}</div>
+                                    <div class="km-text-muted" style="font-size:10.5px">${esc(row.last_scanned_at)}</div>
+                                </td>
+                                <td class="text-center pe-3 text-nowrap">
+                                    <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2 fs-11 fw-semibold btn-show-history" data-id="${esc(row.id_kempu)}">
+                                        <i class="ri-route-line me-1"></i>Detail
+                                    </button>
                                 </td>
                             </tr>
-                        `);
-                    }
-                });
-            }
+                        `;
+                        });
 
-            function renderTable(data) {
-                const items = data.items || [];
-                const tbody = $('#tableKempuBody');
-
-                if (items.length === 0) {
-                    tbody.html(`
-                        <tr>
-                            <td colspan="10" class="text-center py-5 text-muted">
-                                <i class="ri-inbox-archive-line fs-28 d-block mb-2"></i>
-                                Tidak ditemukan data kempu sesuai kriteria filter.
-                            </td>
-                        </tr>
-                    `);
-                    $('#paginationFrom').text('0');
-                    $('#paginationTo').text('0');
-                    $('#paginationTotal').text('0');
-                    $('#paginationContainer').empty();
-                    return;
+                        $('#tableKempuBody').html(html);
+                    });
                 }
 
-                let html = '';
-                items.forEach((row, idx) => {
-                    const rowNum = (data.from || 1) + idx;
-                    const locLabel = LOCATION_LABELS[row.current_location] || row.current_location;
-                    const locBadge = LOCATION_BADGES[row.current_location] || 'bg-light text-dark';
+                function renderPagination(current, last) {
+                    const c = $('#paginationContainer');
+                    c.empty();
+                    if (!last || last <= 1) return;
 
-                    // Reused Bar Color
-                    let reusedColor = 'bg-success';
-                    if (row.reused_count >= 21) {
-                        reusedColor = 'bg-danger';
-                    } else if (row.reused_count >= 18) {
-                        reusedColor = 'bg-warning';
-                    }
-
-                    // Condition Badge
-                    const condBadge = row.condition === 'OK' ?
-                        '<span class="badge bg-success-subtle text-success">OK</span>' :
-                        '<span class="badge bg-danger-subtle text-danger">NOT OK</span>';
-
-                    // Tag Indicators
-                    const tagBarcode = row.has_barcode ?
-                        '<span class="badge bg-light text-success border" title="Barcode Terpasang"><i class="ri-barcode-line"></i> B</span>' :
-                        '<span class="badge bg-danger-subtle text-danger" title="Barcode Rusak/Hilang"><i class="ri-close-line"></i> B</span>';
-
-                    const tagRfid = row.has_rfid ?
-                        '<span class="badge bg-light text-success border" title="RFID Terpasang"><i class="ri-rfid-line"></i> R</span>' :
-                        '<span class="badge bg-danger-subtle text-danger" title="RFID Rusak/Hilang"><i class="ri-close-line"></i> R</span>';
-
-                    const tagNti = row.has_nti ?
-                        '<span class="badge bg-light text-success border" title="NTI Terpasang"><i class="ri-shield-check-line"></i> N</span>' :
-                        '<span class="badge bg-danger-subtle text-danger" title="NTI Rusak/Hilang"><i class="ri-close-line"></i> N</span>';
-
-                    html += `
-                        <tr>
-                            <td class="ps-3 text-muted">${rowNum}</td>
-                            <td>
-                                <a href="javascript:void(0);" class="fw-bold text-primary btn-show-history" data-id="${row.id_kempu}">
-                                    ${row.id_kempu}
-                                </a>
-                                <span class="d-block text-muted fs-11">${row.last_scanned_diff}</span>
-                            </td>
-                            <td>
-                                <span class="d-block text-dark fw-medium">${row.rfid}</span>
-                                <span class="fs-11 text-muted">SPB: ${row.no_spb}</span>
-                            </td>
-                            <td>
-                                <span class="badge ${locBadge} fs-11">${locLabel}</span>
-                            </td>
-                            <td>
-                                <span class="badge bg-light text-dark border fs-11">${row.current_status}</span>
-                            </td>
-                            <td>
-                                <div class="d-flex align-items-center justify-content-between mb-1">
-                                    <span class="fw-bold ${row.reused_count >= 21 ? 'text-danger' : (row.reused_count >= 18 ? 'text-warning' : 'text-dark')}">
-                                        ${row.reused_count} / ${row.max_reused}x
-                                    </span>
-                                    <span class="fs-10 text-muted">${row.reused_pct}%</span>
-                                </div>
-                                <div class="reused-progress-track">
-                                    <div class="reused-progress-bar ${reusedColor}" style="width: ${row.reused_pct}%"></div>
-                                </div>
-                            </td>
-                            <td>${condBadge}</td>
-                            <td>
-                                <div class="d-flex gap-1">
-                                    ${tagBarcode}
-                                    ${tagRfid}
-                                    ${tagNti}
-                                </div>
-                            </td>
-                            <td>
-                                <span class="fw-medium text-dark d-block fs-12">${row.last_action}</span>
-                                <span class="text-muted fs-11">${row.last_scanned_at}</span>
-                            </td>
-                            <td class="text-center">
-                                <div class="dropdown">
-                                    <button class="btn btn-sm btn-subtle-secondary btn-icon dropdown-toggle drop-arrow-none" type="button" data-bs-toggle="dropdown">
-                                        <i class="ri-more-2-fill"></i>
-                                    </button>
-                                    <ul class="dropdown-menu dropdown-menu-end">
-                                        <li>
-                                            <a class="dropdown-item btn-show-history" href="javascript:void(0);" data-id="${row.id_kempu}">
-                                                <i class="ri-route-line text-primary me-2"></i> Traceability & Timeline
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </td>
-                        </tr>
-                    `;
-                });
-
-                tbody.html(html);
-
-                // Update Pagination Info
-                $('#paginationFrom').text(data.from || 0);
-                $('#paginationTo').text(data.to || 0);
-                $('#paginationTotal').text(Number(data.total || 0).toLocaleString());
-
-                renderPagination(data.current_page, data.last_page);
-            }
-
-            function renderPagination(current, last) {
-                const container = $('#paginationContainer');
-                container.empty();
-
-                if (last <= 1) return;
-
-                // Prev Button
-                container.append(`
-                    <li class="page-item ${current === 1 ? 'disabled' : ''}">
-                        <a class="page-link" href="javascript:void(0);" data-page="${current - 1}">&laquo;</a>
-                    </li>
-                `);
-
-                const start = Math.max(1, current - 2);
-                const end = Math.min(last, current + 2);
-
-                if (start > 1) {
-                    container.append(
-                        `<li class="page-item"><a class="page-link" href="javascript:void(0);" data-page="1">1</a></li>`
+                    c.append(
+                        `<li class="page-item ${current === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current - 1}">&laquo;</a></li>`
                     );
-                    if (start > 2) {
-                        container.append(`<li class="page-item disabled"><span class="page-link">...</span></li>`);
+                    const start = Math.max(1, current - 2);
+                    const end = Math.min(last, current + 2);
+                    if (start > 1) {
+                        c.append('<li class="page-item"><a class="page-link" href="#" data-page="1">1</a></li>');
+                        if (start > 2) c.append('<li class="page-item disabled"><span class="page-link">...</span></li>');
                     }
-                }
-
-                for (let i = start; i <= end; i++) {
-                    container.append(`
-                        <li class="page-item ${i === current ? 'active' : ''}">
-                            <a class="page-link" href="javascript:void(0);" data-page="${i}">${i}</a>
-                        </li>
-                    `);
-                }
-
-                if (end < last) {
-                    if (end < last - 1) {
-                        container.append(`<li class="page-item disabled"><span class="page-link">...</span></li>`);
+                    for (let i = start; i <= end; i++) {
+                        c.append(
+                            `<li class="page-item ${i === current ? 'active' : ''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`
+                        );
                     }
-                    container.append(
-                        `<li class="page-item"><a class="page-link" href="javascript:void(0);" data-page="${last}">${last}</a></li>`
+                    if (end < last) {
+                        if (end < last - 1) c.append(
+                            '<li class="page-item disabled"><span class="page-link">...</span></li>');
+                        c.append(
+                            `<li class="page-item"><a class="page-link" href="#" data-page="${last}">${last}</a></li>`);
+                    }
+                    c.append(
+                        `<li class="page-item ${current === last ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current + 1}">&raquo;</a></li>`
                     );
                 }
 
-                // Next Button
-                container.append(`
-                    <li class="page-item ${current === last ? 'disabled' : ''}">
-                        <a class="page-link" href="javascript:void(0);" data-page="${current + 1}">&raquo;</a>
-                    </li>
-                `);
-            }
+                // =========================================================
+                // 6. TRACEABILITY, MULTI-CYCLE PHOTOS & AUDIT TRAIL MODAL
+                // =========================================================
+                function openTraceabilityModal(idKempu) {
+                    if (!idKempu) return;
 
-            // ---- 5. Traceability History Modal & Quick Trace ----
-            function openTraceabilityModal(idKempu) {
-                if (!idKempu) return;
+                    $('#modalHistorySubtitle').text('Memuat ID / RFID / PO: ' + idKempu);
+                    $('#modalCyclesContainer').html(
+                        '<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat dokumentasi foto siklus...</div>'
+                    );
+                    $('#modalTimelineContainer').html(
+                        '<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat riwayat jejak kempu...</div>'
+                    );
 
-                $('#modalKempuId').text(idKempu);
-                $('#modalHistorySubtitle').text('ID Kempu: ' + idKempu);
-                $('#modalBtnPrintQr').attr('href', "{{ url('/kempu/master/print-qr') }}?search=" +
-                    encodeURIComponent(idKempu));
-                $('#modalTimelineContainer').html(`
-                    <div class="text-center py-4 text-muted">
-                        <i class="ri-loader-4-line ri-spin fs-24 d-block mb-1"></i>
-                        Memuat riwayat jejak kempu...
-                    </div>
-                `);
+                    const modalEl = document.getElementById('modalTraceabilityHistory');
+                    bootstrap.Modal.getOrCreateInstance(modalEl).show();
 
-                const modal = new bootstrap.Modal(document.getElementById('modalTraceabilityHistory'));
-                modal.show();
-
-                $.ajax({
-                    url: "{{ url('/dashboard/kempu/history') }}/" + encodeURIComponent(idKempu),
-                    type: 'GET',
-                    dataType: 'json',
-                    success: function(res) {
-                        if (res.status && res.kempu) {
+                    $.ajax({
+                        url: URLS.historyBase + '/' + encodeURIComponent(idKempu),
+                        type: 'GET',
+                        dataType: 'json',
+                        success: function(res) {
+                            if (!res.status || !res.kempu) return;
                             const k = res.kempu;
-                            const main = k.main || {};
-
-                            $('#modalKempuId').text(k.id_kempu || idKempu);
-                            $('#modalKempuRfid').text('RFID: ' + (k.rfid || '-'));
-                            $('#modalKempuSpb').text(k.no_spb || '-');
-                            $('#modalKempuGrDate').text(k.gr_date ? moment(k.gr_date).format(
-                                'DD/MM/YYYY') : '-');
-
-                            const locLabel = LOCATION_LABELS[main.current_location] || main
-                                .current_location || '-';
-                            $('#modalKempuLoc').text(locLabel);
-                            $('#modalKempuStatus').text('Status: ' + (main.current_status || '-'));
-
-                            const reused = main.reused_count || 0;
-                            const maxReused = main.max_reused || 21;
-                            const pct = Math.min(100, Math.round((reused / maxReused) * 100));
-                            $('#modalKempuReused').text(reused + ' / ' + maxReused + 'x (' + pct +
-                                '%)');
-                            $('#modalReusedProgress').css('width', pct + '%');
-
-                            if (reused >= 21) {
-                                $('#modalReusedProgress').removeClass('bg-success bg-warning').addClass(
-                                    'bg-danger');
-                            } else if (reused >= 18) {
-                                $('#modalReusedProgress').removeClass('bg-success bg-danger').addClass(
-                                    'bg-warning');
-                            } else {
-                                $('#modalReusedProgress').removeClass('bg-warning bg-danger').addClass(
-                                    'bg-success');
-                            }
-
-                            if (main.condition === 'OK') {
-                                $('#modalKempuCond').removeClass('bg-danger-subtle text-danger')
-                                    .addClass('bg-success-subtle text-success').text('OK');
-                            } else {
-                                $('#modalKempuCond').removeClass('bg-success-subtle text-success')
-                                    .addClass('bg-danger-subtle text-danger').text('NOT OK');
-                            }
-
-                            // Tags checklist
-                            const tagB = (main.has_barcode ?? true) ?
-                                '<span class="badge bg-light text-success border">✓ Barcode</span>' :
-                                '<span class="badge bg-danger-subtle text-danger">✗ Barcode</span>';
-                            const tagR = (main.has_rfid ?? true) ?
-                                '<span class="badge bg-light text-success border">✓ RFID</span>' :
-                                '<span class="badge bg-danger-subtle text-danger">✗ RFID</span>';
-                            const tagN = (main.has_nti ?? true) ?
-                                '<span class="badge bg-light text-success border">✓ NTI</span>' :
-                                '<span class="badge bg-danger-subtle text-danger">✗ NTI</span>';
-                            $('#modalKempuTags').html(tagB + tagR + tagN);
-
+                            const cycles = res.cycle_fillings || [];
                             const histories = res.histories || [];
-                            $('#modalHistoryCountBadge').text(histories.length + ' Riwayat Tercatat');
 
-                            if (histories.length === 0) {
-                                $('#modalTimelineContainer').html(`
-                                    <div class="text-center py-4 text-muted">
-                                        <p class="fs-12 mb-0">Belum ada riwayat pergerakan yang tercatat untuk kempu ini.</p>
-                                    </div>
-                                `);
-                                return;
-                            }
+                            $('#modalHistorySubtitle').text('ID Kempu: ' + k.id_kempu + ' • Update terakhir: ' +
+                                k.last_scanned_at);
+                            $('#modalKempuId').text(k.id_kempu);
+                            $('#modalKempuFormatBadge').html(k.is_old_kempu ?
+                                '<span class="km-pill km-pill-warn">FORMAT LAMA</span>' :
+                                '<span class="km-pill km-pill-primary">STANDAR</span>');
+                            $('#modalKempuRfid').text('RFID: ' + k.rfid);
+                            $('#modalKempuSpb').text(k.no_spb);
+                            $('#modalKempuPo').text(k.no_po);
+                            $('#modalKempuGrDate').text(k.gr_date);
 
-                            let timelineHtml = '';
-                            histories.forEach(h => {
-                                const stageBadge = LOCATION_BADGES[h.stage] ||
-                                    'bg-light text-dark';
-                                const resColor = (h.action_result === 'OK' || h
-                                    .action_result === 'RELEASE') ? 'text-success' : (h
-                                    .action_result === 'HOLD' ? 'text-warning' :
-                                    'text-danger');
-                                timelineHtml += `
-                                    <div class="timeline-step">
-                                        <div class="timeline-dot"></div>
-                                        <div class="d-flex align-items-center justify-content-between mb-1">
-                                            <div>
-                                                <span class="badge ${stageBadge} fs-10 me-1">${h.stage}</span>
-                                                <span class="fw-bold fs-12 text-dark">${h.action}</span>
-                                                <span class="badge bg-light ${resColor} border fs-10 ms-1">${h.action_result || 'OK'}</span>
+                            const locPill = LOCATION_PILLS[k.current_location] || 'km-pill-neutral';
+                            const locLabel = LOCATION_LABELS[k.current_location] || k.current_location;
+                            $('#modalKempuLocBadge').html(
+                                `<span class="km-pill ${locPill}">${esc(locLabel)}</span>`);
+                            $('#modalKempuStatus').text(k.status_label);
+
+                            const pct = Math.min(100, Math.round((k.reused_count / Math.max(1, k.max_reused)) *
+                                100));
+                            $('#modalKempuReused').text(k.reused_count + ' / ' + k.max_reused + 'x (' + pct +
+                                '%)');
+                            $('#modalReusedProgress')
+                                .css('width', pct + '%')
+                                .removeClass('bg-success bg-warning bg-danger')
+                                .addClass(k.reused_count >= 21 ? 'bg-danger' : (k.reused_count >= 18 ?
+                                    'bg-warning' : 'bg-success'));
+
+                            $('#modalKempuCond').html(k.condition === 'OK' ?
+                                '<span class="km-pill km-pill-ok">Fisik OK</span>' :
+                                '<span class="km-pill km-pill-danger">NOT OK</span>');
+
+                            $('#modalKempuTags').html(
+                                (k.has_barcode ? '<span class="km-pill km-pill-ok">✓ BC</span>' :
+                                    '<span class="km-pill km-pill-danger">✗ BC</span>') +
+                                (k.has_rfid ? '<span class="km-pill km-pill-ok">✓ RF</span>' :
+                                    '<span class="km-pill km-pill-danger">✗ RF</span>') +
+                                (k.has_nti ? '<span class="km-pill km-pill-ok">✓ NTI</span>' :
+                                    '<span class="km-pill km-pill-danger">✗ NTI</span>')
+                            );
+
+                            $('#modalCycleCountBadge').text(cycles.length);
+                            $('#modalHistoryCountBadge').text(histories.length);
+
+                            // --- Render Tab 1: Multi-Cycle Before/After Photos ---
+                            if (!cycles.length) {
+                                $('#modalCyclesContainer').html(`
+                                <div class="text-center py-4 km-surface-soft rounded-3 border border-dashed km-text-muted">
+                                    <i class="ri-camera-off-line fs-28 d-block mb-1 opacity-50"></i>
+                                    <div class="fw-semibold km-text-strong fs-13">Belum ada dokumentasi foto filling pada kempu ini</div>
+                                    <small>Foto Before (4) &amp; After (4) akan tersimpan per siklus setelah proses Filling Produksi.</small>
+                                </div>
+                            `);
+                                // Auto switch to Timeline tab if no photos exist
+                                bootstrap.Tab.getOrCreateInstance(document.getElementById('tabTimelineBtn'))
+                                    .show();
+                            } else {
+                                bootstrap.Tab.getOrCreateInstance(document.getElementById('tabPhotosBtn'))
+                                    .show();
+                                let cHtml = '<div class="d-flex flex-column gap-3">';
+                                cycles.forEach(function(cy, cIdx) {
+                                    const ph = cy.photos || {};
+                                    const gKey = 'modal_cycle_' + k.id + '_' + cIdx;
+                                    const flatList = (ph.photos_list || []).map(p => ({
+                                        url: p.url,
+                                        title: k.id_kempu + ' — ' + p.label,
+                                        subtitle: 'Siklus #' + cy.reused_count +
+                                            'x • PO: ' + cy.no_po + ' • ' + cy.operator +
+                                            ' (' + cy.filled_at + ')',
+                                    }));
+                                    state.photoGalleryRegistry[gKey] = flatList;
+
+                                    const buildModalSlots = function(groupObj, prefix, labelText) {
+                                        let s = '';
+                                        for (let i = 1; i <= 4; i++) {
+                                            const url = groupObj ? groupObj[prefix + i] : null;
+                                            if (url) {
+                                                const idx = flatList.findIndex(x => x.url === url);
+                                                s += `
+                                                <div class="modal-photo-box has-img btn-open-lightbox" data-gallery="${gKey}" data-index="${idx >= 0 ? idx : 0}">
+                                                    <img src="${esc(url)}" loading="lazy" alt="${labelText} ${i}">
+                                                    <div class="modal-photo-caption">${labelText} ${i}</div>
+                                                </div>
+                                            `;
+                                            } else {
+                                                s += `
+                                                <div class="modal-photo-box border-dashed km-text-muted">
+                                                    <i class="ri-camera-off-line fs-18 opacity-50"></i>
+                                                    <span style="font-size:10px">${labelText} ${i} Kosong</span>
+                                                </div>
+                                            `;
+                                            }
+                                        }
+                                        return s;
+                                    };
+
+                                    const stBadge = cy.is_draft ?
+                                        '<span class="km-pill km-pill-warn"><i class="ri-draft-line"></i>DRAFT (' +
+                                        (ph.total_count || 0) + '/8)</span>' :
+                                        '<span class="km-pill km-pill-ok"><i class="ri-checkbox-circle-line"></i>LENGKAP 8/8</span>';
+
+                                    cHtml += `
+                                    <div class="cycle-photo-card">
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 pb-2 mb-3 border-bottom">
+                                            <div class="d-flex flex-wrap align-items-center gap-2">
+                                                <span class="km-pill km-pill-primary fs-11">Siklus #${cy.reused_count}x</span>
+                                                <span class="fs-12">No. PO: <strong class="km-text-strong">${esc(cy.no_po)}</strong></span>
+                                                ${stBadge}
                                             </div>
-                                            <span class="fs-11 text-muted">${moment(h.created_at).format('DD/MM/YYYY HH:mm')}</span>
+                                            <div class="fs-11 km-text-muted">
+                                                <i class="ri-user-line me-1"></i>${esc(cy.operator)} &bull; <i class="ri-time-line me-1"></i>${esc(cy.filled_at)}
+                                            </div>
                                         </div>
-                                        <div class="fs-12 text-muted mb-1">
-                                            Rute: <span class="fw-semibold text-dark">${h.from_location || '-'}</span> ➔ <span class="fw-semibold text-dark">${h.to_location || '-'}</span>
-                                            • Operator: <span class="fw-semibold text-dark">${h.operator_display_name || 'System'}</span>
-                                            • Siklus Reused: <span class="fw-semibold text-dark">${h.reused_count || 0}x</span>
+
+                                        <div class="row g-3">
+                                            <div class="col-lg-6">
+                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                    <span class="fs-11 fw-bold text-info text-uppercase"><i class="ri-camera-line me-1"></i>Foto Before Filling</span>
+                                                    <span class="km-pill km-pill-info">${ph.before_count || 0} / 4</span>
+                                                </div>
+                                                <div class="modal-photo-grid">${buildModalSlots(ph.before, 'foto_before_', 'Before')}</div>
+                                            </div>
+                                            <div class="col-lg-6">
+                                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                                    <span class="fs-11 fw-bold text-success text-uppercase"><i class="ri-camera-3-line me-1"></i>Foto After Filling</span>
+                                                    <span class="km-pill km-pill-ok">${ph.after_count || 0} / 4</span>
+                                                </div>
+                                                <div class="modal-photo-grid">${buildModalSlots(ph.after, 'foto_after_', 'After')}</div>
+                                            </div>
                                         </div>
-                                        ${h.notes ? `<div class="p-2 rounded bg-light fs-11 text-muted border mt-1">${h.notes}</div>` : ''}
                                     </div>
                                 `;
-                            });
+                                });
+                                cHtml += '</div>';
+                                $('#modalCyclesContainer').html(cHtml);
+                            }
 
-                            $('#modalTimelineContainer').html(timelineHtml);
-                        }
-                    },
-                    error: function() {
-                        $('#modalTimelineContainer').html(`
+                            // --- Render Tab 2: Audit Trail Timeline ---
+                            if (!histories.length) {
+                                $('#modalTimelineContainer').html(
+                                    '<div class="text-center py-4 km-text-muted fs-12">Belum ada riwayat pergerakan tercatat.</div>'
+                                );
+                            } else {
+                                let tHtml = '';
+                                histories.forEach(function(h) {
+                                    const stagePill = LOCATION_PILLS[h.stage] || 'km-pill-neutral';
+                                    const isOk = ['OK', 'RELEASE', 'PASSED'].includes(h.action_result);
+                                    const isHold = h.action_result === 'HOLD';
+                                    const resPill = isOk ? 'km-pill-ok' : (isHold ? 'km-pill-warn' :
+                                        'km-pill-danger');
+                                    const bulletCls = h.is_force ? 'bullet-danger' : (isOk ?
+                                        'bullet-ok' : (isHold ? 'bullet-warn' : 'bullet-danger'));
+
+                                    let hPhotosHtml = '';
+                                    if (h.photos && h.photos.length) {
+                                        const gKey = 'hist_' + h.id;
+                                        state.photoGalleryRegistry[gKey] = h.photos.map(p => ({
+                                            url: p.url,
+                                            title: k.id_kempu + ' — ' + p.label,
+                                            subtitle: h.action + ' • ' + h
+                                                .operator_display_name + ' (' + h
+                                                .created_at + ')',
+                                        }));
+                                        hPhotosHtml = '<div class="d-flex flex-wrap gap-2 mt-2">';
+                                        h.photos.forEach(function(p, pi) {
+                                            hPhotosHtml +=
+                                                `<img src="${esc(p.url)}" class="mini-thumb btn-open-lightbox" style="width:44px; height:44px" data-gallery="${gKey}" data-index="${pi}" loading="lazy" title="${esc(p.label)}">`;
+                                        });
+                                        hPhotosHtml += '</div>';
+                                    }
+
+                                    tHtml += `
+                                    <div class="timeline-item">
+                                        <div class="timeline-bullet ${bulletCls}"></div>
+                                        <div class="p-2 px-3 rounded-3 km-surface-soft border">
+                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                                    <span class="km-pill ${stagePill}">${esc(h.stage)}</span>
+                                                    <strong class="km-text-strong fs-12">${esc(h.action)}</strong>
+                                                    ${h.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
+                                                    <span class="km-pill ${resPill}">${esc(h.action_result)}</span>
+                                                </div>
+                                                <span class="km-text-muted fs-11">${esc(h.created_at)}</span>
+                                            </div>
+                                            <div class="fs-11 km-text-muted d-flex flex-wrap gap-2">
+                                                <span>Rute: <strong class="km-text-strong">${esc(h.from_location)} → ${esc(h.to_location)}</strong></span>
+                                                <span>&bull; Operator: <strong class="km-text-strong">${esc(h.operator_display_name)}</strong></span>
+                                                <span>&bull; Siklus: <strong class="km-text-strong">${h.reused_count}x</strong></span>
+                                                ${h.no_po ? '<span>&bull; PO: <strong class="km-text-strong">' + esc(h.no_po) + '</strong></span>' : ''}
+                                            </div>
+                                            ${h.notes ? '<div class="mt-2 p-2 rounded km-surface border fs-11 km-text-muted">' + esc(h.notes) + '</div>' : ''}
+                                            ${hPhotosHtml}
+                                        </div>
+                                    </div>
+                                `;
+                                });
+                                $('#modalTimelineContainer').html(tHtml);
+                            }
+                        },
+                        error: function(xhr) {
+                            const msg = xhr.responseJSON?.message || ('Kempu "' + idKempu +
+                                '" tidak ditemukan.');
+                            $('#modalCyclesContainer, #modalTimelineContainer').html(`
                             <div class="text-center py-4 text-danger">
-                                <i class="ri-error-warning-line fs-20 d-block mb-1"></i>
-                                <p class="fs-12 mb-0">Kempu dengan ID '${idKempu}' tidak ditemukan.</p>
+                                <i class="ri-error-warning-line fs-24 d-block mb-1"></i>
+                                <div class="fs-13 fw-semibold">${esc(msg)}</div>
                             </div>
                         `);
+                        }
+                    });
+                }
+
+                // =========================================================
+                // 5B. STORY / RIWAYAT SCAN PER PERIODE & AREA
+                // =========================================================
+                function getStoryParams(page) {
+                    return {
+                        page: page || state.storyPage,
+                        per_page: 25,
+                        start_date: $('#storyStartDate').val() || '',
+                        end_date: $('#storyEndDate').val() || '',
+                        stage: $('#storyStage').val() || 'all',
+                        action_result: $('#storyResult').val() || 'all',
+                        action_name: state.storyActionName || 'all',
+                        search: $('#storySearch').val() || '',
+                    };
+                }
+
+                function loadScanHistory(page, silent) {
+                    state.storyPage = page || 1;
+                    if (!silent) {
+                        $('#tableStoryBody').css('opacity', '0.55');
                     }
+
+                    $.get(URLS.scanHistory, getStoryParams(state.storyPage), function(res) {
+                        $('#tableStoryBody').css('opacity', '1');
+                        if (!res.status || !res.data) return;
+
+                        const sum = res.summary || {};
+                        $('#storySummaryTotal').text(fmt(sum.total_scans || 0));
+                        $('#storySummaryUnique').text(fmt(sum.unique_kempu || 0));
+                        $('#storySummaryForce').text(fmt(sum.force_scans || 0));
+                        $('#storyTabCountBadge').text(fmt(sum.total_scans || 0));
+
+                        // Action breakdown pills (clickable to drill down)
+                        const actions = sum.by_action || [];
+                        let pillHtml = '';
+                        if (state.storyActionName && state.storyActionName !== 'all') {
+                            pillHtml +=
+                                `<button type="button" class="km-chip active btn-story-action-pill" data-action="all"><i class="ri-close-line me-1"></i>${esc(state.storyActionName)}</button>`;
+                        } else {
+                            actions.forEach(function(a) {
+                                pillHtml +=
+                                    `<button type="button" class="km-chip btn-story-action-pill" data-action="${esc(a.action)}">${esc(a.action)}: <strong>${fmt(a.total)}</strong></button>`;
+                            });
+                        }
+                        $('#storyActionPills').html(pillHtml);
+
+                        const data = res.data;
+                        const items = data.items || [];
+                        $('#storyFrom').text(data.from || 0);
+                        $('#storyTo').text(data.to || 0);
+                        $('#storyTotal').text(fmt(data.total || 0));
+                        renderStoryPagination(data.current_page, data.last_page);
+
+                        if (!items.length) {
+                            $('#tableStoryBody').html(
+                                '<tr><td colspan="10" class="text-center py-5 km-text-muted">Tidak ada aktivitas scan pada periode &amp; area yang dipilih.</td></tr>'
+                            );
+                            return;
+                        }
+
+                        let html = '';
+                        const startNo = data.from || 1;
+                        items.forEach(function(h, idx) {
+                            const stagePill = LOCATION_PILLS[h.stage] || 'km-pill-neutral';
+                            const isOk = ['OK', 'RELEASE', 'PASSED'].includes(h.action_result);
+                            const isHold = h.action_result === 'HOLD';
+                            const resPill = isOk ? 'km-pill-ok' : (isHold ? 'km-pill-warn' :
+                                'km-pill-danger');
+
+                            let photoNotesHtml = '';
+                            if (h.photo_count > 0) {
+                                const gKey = 'story_' + h.id;
+                                state.photoGalleryRegistry[gKey] = (h.photos || []).map(p => ({
+                                    url: p.url,
+                                    title: h.id_kempu + ' — ' + p.label,
+                                    subtitle: h.action + ' • ' + h.operator + ' (' + h
+                                        .scanned_at + ')',
+                                }));
+                                photoNotesHtml +=
+                                    `<button type="button" class="btn btn-link p-0 text-decoration-none km-pill km-pill-info btn-open-lightbox me-1" data-gallery="${gKey}" data-index="0"><i class="ri-camera-line"></i>${h.photo_count} Foto</button>`;
+                            }
+                            if (h.notes) {
+                                photoNotesHtml +=
+                                    `<span class="km-text-muted fs-11 d-block text-truncate" style="max-width:190px" title="${esc(h.notes)}">${esc(h.notes)}</span>`;
+                            }
+                            if (!photoNotesHtml) {
+                                photoNotesHtml = '<span class="km-text-muted fs-11">-</span>';
+                            }
+
+                            html += `
+                                <tr>
+                                    <td class="ps-3 km-text-muted">${startNo + idx}</td>
+                                    <td class="text-nowrap">
+                                        <div class="fw-semibold km-text-strong fs-12">${esc(h.scanned_date)}</div>
+                                        <div class="km-text-muted font-monospace" style="font-size:11px">${esc(h.scanned_time)}</div>
+                                    </td>
+                                    <td class="text-nowrap">
+                                        <a href="javascript:void(0);" class="fw-bold km-text-strong font-monospace text-decoration-none btn-show-history" data-id="${esc(h.id_kempu)}">${esc(h.id_kempu)}</a>
+                                        <div class="km-text-muted" style="font-size:10.5px">RF: ${esc(h.rfid)}</div>
+                                    </td>
+                                    <td class="text-nowrap">
+                                        <span class="km-pill ${stagePill}">${esc(h.stage)}</span>
+                                        ${h.is_force ? '<span class="km-pill km-pill-danger ms-1"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
+                                    </td>
+                                    <td>
+                                        <div class="fw-medium km-text-strong fs-12">${esc(h.action)}</div>
+                                        <span class="km-pill ${resPill} mt-1">${esc(h.action_result)}</span>
+                                    </td>
+                                    <td class="text-nowrap fs-11">
+                                        <span class="km-text-muted">${esc(h.from_location)}</span>
+                                        <i class="ri-arrow-right-line mx-1 text-primary"></i>
+                                        <strong class="km-text-strong">${esc(h.to_location)}</strong>
+                                    </td>
+                                    <td class="text-center text-nowrap">
+                                        <span class="km-pill km-pill-primary">${h.reused_count}x</span>
+                                        <div class="km-text-muted mt-1" style="font-size:10.5px">PO: <strong class="km-text-strong">${esc(h.no_po)}</strong></div>
+                                    </td>
+                                    <td class="fs-12 km-text-strong">${esc(h.operator)}</td>
+                                    <td>${photoNotesHtml}</td>
+                                    <td class="text-center pe-3 text-nowrap">
+                                        <button type="button" class="btn btn-xs btn-outline-primary py-1 px-2 fs-11 fw-semibold btn-show-history" data-id="${esc(h.id_kempu)}">
+                                            <i class="ri-route-line"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                            `;
+                        });
+
+                        $('#tableStoryBody').html(html);
+                    });
+                }
+
+                function renderStoryPagination(current, last) {
+                    const c = $('#storyPagination');
+                    c.empty();
+                    if (!last || last <= 1) return;
+
+                    c.append(
+                        `<li class="page-item ${current === 1 ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current - 1}">&laquo;</a></li>`
+                    );
+                    const start = Math.max(1, current - 2);
+                    const end = Math.min(last, current + 2);
+                    if (start > 1) {
+                        c.append('<li class="page-item"><a class="page-link" href="#" data-page="1">1</a></li>');
+                        if (start > 2) c.append('<li class="page-item disabled"><span class="page-link">...</span></li>');
+                    }
+                    for (let i = start; i <= end; i++) {
+                        c.append(
+                            `<li class="page-item ${i === current ? 'active' : ''}"><a class="page-link" href="#" data-page="${i}">${i}</a></li>`
+                        );
+                    }
+                    if (end < last) {
+                        if (end < last - 1) c.append(
+                            '<li class="page-item disabled"><span class="page-link">...</span></li>');
+                        c.append(
+                            `<li class="page-item"><a class="page-link" href="#" data-page="${last}">${last}</a></li>`);
+                    }
+                    c.append(
+                        `<li class="page-item ${current === last ? 'disabled' : ''}"><a class="page-link" href="#" data-page="${current + 1}">&raquo;</a></li>`
+                    );
+                }
+
+                // =========================================================
+                // ORCHESTRATION & EVENTS
+                // =========================================================
+                function loadAll(spin) {
+                    if (spin) {
+                        $('#refreshIcon').addClass('ri-spin');
+                        setTimeout(() => $('#refreshIcon').removeClass('ri-spin'), 700);
+                    }
+                    loadKpi();
+                    loadPhotoFeed();
+                    loadCharts();
+                    loadRecentScans();
+                    loadTable(state.currentPage, true);
+                    loadScanHistory(state.storyPage, true);
+                }
+
+                function triggerExport() {
+                    const params = new URLSearchParams(getTableParams(1));
+                    window.location.href = URLS.exportBase + '?' + params.toString();
+                }
+
+                function triggerStoryExport() {
+                    const params = new URLSearchParams(getStoryParams(1));
+                    window.location.href = URLS.scanHistoryExport + '?' + params.toString();
+                }
+
+                function setupAutoRefresh(ms) {
+                    if (state.autoTimer) {
+                        clearInterval(state.autoTimer);
+                        state.autoTimer = null;
+                    }
+                    if (ms > 0) {
+                        state.autoTimer = setInterval(function() {
+                            loadKpi();
+                            loadPhotoFeed();
+                            loadCharts();
+                            loadRecentScans();
+                            loadTable(state.currentPage, true);
+                            loadScanHistory(state.storyPage, true);
+                        }, ms);
+                    }
+                }
+
+                $(document).ready(function() {
+                    loadAll(false);
+                    setupAutoRefresh(30000);
+
+                    // Observe Velzon Light/Dark Mode toggle -> smooth in-place chart re-theme (no destroy/flicker)
+                    const themeObserver = new MutationObserver(function(muts) {
+                        for (const m of muts) {
+                            if (m.attributeName === 'data-layout-mode' || m.attributeName ===
+                                'data-bs-theme') {
+                                if (state.chartsCache) renderAllCharts(state.chartsCache, true);
+                                break;
+                            }
+                        }
+                    });
+                    themeObserver.observe(document.documentElement, {
+                        attributes: true,
+                        attributeFilter: ['data-layout-mode', 'data-bs-theme']
+                    });
+
+                    // Main Tab switch pill active sync
+                    $('#mainTableTabs').on('shown.bs.tab', 'button', function() {
+                        $('#mainTableTabs .km-chip').removeClass('active');
+                        $(this).addClass('active');
+                        if ($(this).attr('id') === 'tabStoryScanBtn') {
+                            loadScanHistory(1, false);
+                        }
+                    });
+
+                    // Story Scan Date Quick Presets
+                    $('.btn-story-preset').on('click', function() {
+                        $('.btn-story-preset').removeClass('active');
+                        $(this).addClass('active');
+                        const preset = String($(this).data('preset'));
+                        const toIso = (dt) => {
+                            const y = dt.getFullYear();
+                            const m = String(dt.getMonth() + 1).padStart(2, '0');
+                            const d = String(dt.getDate()).padStart(2, '0');
+                            return `${y}-${m}-${d}`;
+                        };
+                        const today = new Date();
+                        if (preset === 'today') {
+                            $('#storyStartDate').val(toIso(today));
+                            $('#storyEndDate').val(toIso(today));
+                        } else if (preset === 'yesterday') {
+                            const yest = new Date();
+                            yest.setDate(today.getDate() - 1);
+                            $('#storyStartDate').val(toIso(yest));
+                            $('#storyEndDate').val(toIso(yest));
+                        } else if (preset === 'all') {
+                            $('#storyStartDate').val('');
+                            $('#storyEndDate').val('');
+                        } else {
+                            const start = new Date();
+                            start.setDate(today.getDate() - (parseInt(preset, 10) - 1));
+                            $('#storyStartDate').val(toIso(start));
+                            $('#storyEndDate').val(toIso(today));
+                        }
+                        state.storyActionName = 'all';
+                        loadScanHistory(1, false);
+                    });
+
+                    $('#storyStartDate, #storyEndDate').on('change', function() {
+                        $('.btn-story-preset').removeClass('active');
+                        state.storyActionName = 'all';
+                        loadScanHistory(1, false);
+                    });
+
+                    $('#storyStage, #storyResult').on('change', function() {
+                        state.storyActionName = 'all';
+                        loadScanHistory(1, false);
+                    });
+
+                    $('#btnStoryApply').on('click', function() {
+                        loadScanHistory(1, false);
+                    });
+
+                    let storySearchTimer = null;
+                    $('#storySearch').on('input', function() {
+                        clearTimeout(storySearchTimer);
+                        storySearchTimer = setTimeout(() => loadScanHistory(1, false), 350);
+                    });
+
+                    $(document).on('click', '.btn-story-action-pill', function() {
+                        state.storyActionName = $(this).data('action') || 'all';
+                        loadScanHistory(1, false);
+                    });
+
+                    $('#btnStoryReset').on('click', function() {
+                        const now = new Date();
+                        const iso =
+                            `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                        $('#storyStartDate').val(iso);
+                        $('#storyEndDate').val(iso);
+                        $('#storyStage').val('all');
+                        $('#storyResult').val('all');
+                        $('#storySearch').val('');
+                        state.storyActionName = 'all';
+                        $('.btn-story-preset').removeClass('active');
+                        $('.btn-story-preset[data-preset="today"]').addClass('active');
+                        loadScanHistory(1, false);
+                    });
+
+                    $('#btnStoryExport').on('click', triggerStoryExport);
+
+                    $(document).on('click', '#storyPagination .page-link', function(e) {
+                        e.preventDefault();
+                        const p = parseInt($(this).data('page'), 10);
+                        if (p && p !== state.storyPage) loadScanHistory(p, false);
+                    });
+
+                    // Station pipeline click (sync ke Daftar Aset & Story Scan sekaligus)
+                    const LOC_TO_STORY_STAGE = {
+                        'WPM': 'WPM',
+                        'QC_PM': 'QC_PM',
+                        'PRODUKSI': 'PRODUKSI',
+                        'QC_PROSES': 'QC_PROSES',
+                        'WFG': 'WFG',
+                        'WAREHOUSE_PAS': 'PAS',
+                        'ENGINEERING_WORKSHOP': 'ENG',
+                    };
+
+                    $('.station-node, .flow-node-pill').on('click', function() {
+                        const loc = $(this).data('location');
+                        $('.station-node, .flow-node-pill').removeClass('active-filter');
+                        $(this).addClass('active-filter');
+                        $('#filterLocation').val(loc);
+                        $('#btnResetStationFilter').removeClass('d-none');
+                        loadTable(1);
+
+                        if (LOC_TO_STORY_STAGE[loc]) {
+                            $('#storyStage').val(LOC_TO_STORY_STAGE[loc]);
+                            state.storyActionName = 'all';
+                            loadScanHistory(1, false);
+                        }
+                    });
+
+                    $('#btnResetStationFilter').on('click', function() {
+                        $('.station-node, .flow-node-pill').removeClass('active-filter');
+                        $(this).addClass('d-none');
+                        $('#filterLocation').val('all');
+                        $('#storyStage').val('all');
+                        state.storyActionName = 'all';
+                        loadTable(1);
+                        loadScanHistory(1, false);
+                    });
+
+                    // Interactive KPI tile shortcuts
+                    $('#tileDraftFilling').on('click', function() {
+                        $('#filterSpecial').val('draft_filling');
+                        loadTable(1);
+                    });
+                    $('#tileQcHold').on('click', function() {
+                        $('#filterSpecial').val('qc_hold');
+                        loadTable(1);
+                    });
+                    $('#tileReusedWarn').on('click', function() {
+                        $('#filterReusedStatus').val('warning');
+                        loadTable(1);
+                    });
+                    $('#tileTagIssue').on('click', function() {
+                        $('#filterTagIssue').val('any_missing');
+                        loadTable(1);
+                    });
+
+                    // Photo gallery filter & horizontal nav
+                    $('#photoFeedFilter').on('click', '.km-chip', function() {
+                        $('#photoFeedFilter .km-chip').removeClass('active');
+                        $(this).addClass('active');
+                        state.photoFilter = $(this).data('filter');
+                        loadPhotoFeed();
+                    });
+
+                    $('#btnPhotoPrev').on('click', function() {
+                        const rail = document.querySelector('#photoGalleryContainer .photo-rail');
+                        if (rail) rail.scrollBy({
+                            left: -350,
+                            behavior: 'smooth'
+                        });
+                    });
+                    $('#btnPhotoNext').on('click', function() {
+                        const rail = document.querySelector('#photoGalleryContainer .photo-rail');
+                        if (rail) rail.scrollBy({
+                            left: 350,
+                            behavior: 'smooth'
+                        });
+                    });
+                    $(window).on('resize', updatePhotoNavButtons);
+
+                    // Trend range
+                    $('.btn-trend-range').on('click', function() {
+                        $('.btn-trend-range').removeClass('active');
+                        $(this).addClass('active');
+                        state.trendDays = $(this).data('days');
+                        loadCharts();
+                    });
+
+                    // Table filters
+                    $('#filterLocation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue').on(
+                        'change',
+                        function() {
+                            loadTable(1);
+                        });
+
+                    let searchTimer = null;
+                    $('#filterSearch').on('input', function() {
+                        clearTimeout(searchTimer);
+                        searchTimer = setTimeout(() => loadTable(1), 350);
+                    });
+
+                    $('#btnResetFilters').on('click', function() {
+                        $('#filterSearch').val('');
+                        $('#filterLocation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue')
+                            .val('all');
+                        $('.station-node, .flow-node-pill').removeClass('active-filter');
+                        $('#btnResetStationFilter').addClass('d-none');
+                        loadTable(1);
+                    });
+
+                    // Pagination
+                    $(document).on('click', '#paginationContainer .page-link', function(e) {
+                        e.preventDefault();
+                        const p = parseInt($(this).data('page'), 10);
+                        if (p && p !== state.currentPage) loadTable(p);
+                    });
+
+                    // Open Traceability Modal
+                    $(document).on('click', '.btn-show-history', function() {
+                        openTraceabilityModal($(this).data('id'));
+                    });
+
+                    $('#btnQuickTrace').on('click', function() {
+                        const q = $('#quickTraceInput').val().trim();
+                        if (q) openTraceabilityModal(q);
+                        else $('#quickTraceInput').focus();
+                    });
+                    $('#quickTraceInput').on('keypress', function(e) {
+                        if (e.which === 13) {
+                            e.preventDefault();
+                            $('#btnQuickTrace').click();
+                        }
+                    });
+
+                    // Open Lightbox
+                    $(document).on('click', '.btn-open-lightbox', function(e) {
+                        e.stopPropagation();
+                        openLightbox($(this).data('gallery'), parseInt($(this).data('index'), 10) || 0);
+                    });
+
+                    $('#btnLightboxPrev').on('click', () => stepLightbox(-1));
+                    $('#btnLightboxNext').on('click', () => stepLightbox(1));
+
+                    $(document).on('keydown', function(e) {
+                        if ($('#modalPhotoLightbox').hasClass('show')) {
+                            if (e.key === 'ArrowLeft') stepLightbox(-1);
+                            else if (e.key === 'ArrowRight') stepLightbox(1);
+                        }
+                    });
+
+                    // Refresh / Auto / Export
+                    $('#btnRefreshAll').on('click', () => loadAll(true));
+                    $('#autoRefreshInterval').on('change', function() {
+                        setupAutoRefresh(parseInt($(this).val(), 10) || 0);
+                    });
+                    $('#btnExportData, #btnExportHeader').on('click', triggerExport);
                 });
-            }
+            })();
+        </script>
+    </body>
 
-            $(document).on('click', '.btn-show-history', function() {
-                const idKempu = $(this).data('id');
-                openTraceabilityModal(idKempu);
-            });
-
-            $('#btnQuickTrace').on('click', function() {
-                const idKempu = $('#quickTraceInput').val().trim();
-                if (idKempu) {
-                    openTraceabilityModal(idKempu);
-                } else {
-                    $('#quickTraceInput').focus();
-                }
-            });
-
-            $('#quickTraceInput').on('keypress', function(e) {
-                if (e.which === 13) {
-                    e.preventDefault();
-                    $('#btnQuickTrace').click();
-                }
-            });
-
-            // ---- Event Listeners ----
-            // Pagination click
-            $(document).on('click', '#paginationContainer .page-link', function(e) {
-                e.preventDefault();
-                const p = $(this).data('page');
-                if (p && p !== currentPage) {
-                    loadTable(p);
-                }
-            });
-
-            // Filter changes
-            $('#filterLocation, #filterReusedStatus, #filterCondition, #filterTagIssue').on('change', function() {
-                loadTable(1);
-            });
-
-            let searchTimeout = null;
-            $('#filterSearch').on('keyup', function() {
-                clearTimeout(searchTimeout);
-                searchTimeout = setTimeout(() => {
-                    loadTable(1);
-                }, 400);
-            });
-
-            $('#btnResetFilters').on('click', function() {
-                $('#filterSearch').val('');
-                $('#filterLocation').val('all');
-                $('#filterReusedStatus').val('all');
-                $('#filterCondition').val('all');
-                $('#filterTagIssue').val('all');
-                $('.flow-node, .flow-node-pill').removeClass('active-filter');
-                $('#btnResetStationFilter').addClass('d-none');
-                loadTable(1);
-            });
-
-            // Flow Node & Flow Node Pill Click (Filter by Station)
-            $('.flow-node, .flow-node-pill').on('click', function() {
-                const loc = $(this).data('location');
-                $('.flow-node, .flow-node-pill').removeClass('active-filter');
-                $(this).addClass('active-filter');
-                $('#filterLocation').val(loc);
-                $('#btnResetStationFilter').removeClass('d-none');
-                loadTable(1);
-            });
-
-            $('#btnResetStationFilter').on('click', function() {
-                $('.flow-node, .flow-node-pill').removeClass('active-filter');
-                $(this).addClass('d-none');
-                $('#filterLocation').val('all');
-                loadTable(1);
-            });
-
-            // Trend range change
-            $('.btn-trend-range').on('click', function() {
-                $('.btn-trend-range').removeClass('active');
-                $(this).addClass('active');
-                currentTrendDays = $(this).data('days');
-                loadCharts();
-            });
-
-            // Refresh All
-            $('#btnRefreshAll').on('click', function() {
-                loadKpi();
-                loadCharts();
-                loadRecentScans();
-                loadTable(currentPage);
-            });
-
-            // Auto Refresh Interval
-            $('#autoRefreshInterval').on('change', function() {
-                const val = parseInt($(this).val());
-                if (autoRefreshTimer) {
-                    clearInterval(autoRefreshTimer);
-                    autoRefreshTimer = null;
-                }
-                if (val > 0) {
-                    autoRefreshTimer = setInterval(() => {
-                        loadKpi();
-                        loadRecentScans();
-                        loadTable(currentPage);
-                    }, val);
-                }
-            });
-
-            // Export Data ke Excel (.xlsx)
-            $('#btnExportData').on('click', function() {
-                const params = new URLSearchParams({
-                    search: $('#filterSearch').val() || '',
-                    location: $('#filterLocation').val() || 'all',
-                    reused_status: $('#filterReusedStatus').val() || 'all',
-                    condition: $('#filterCondition').val() || 'all',
-                    tag_issue: $('#filterTagIssue').val() || 'all',
-                });
-                window.location.href = "{{ route('dashboard.kempu.export') }}?" + params.toString();
-            });
-
-            // ---- Initial Load ----
-            loadKpi();
-            loadCharts();
-            loadRecentScans();
-            loadTable(1);
-
-            // Default auto-refresh timer 30s
-            autoRefreshTimer = setInterval(() => {
-                loadKpi();
-                loadRecentScans();
-                loadTable(currentPage);
-            }, 30000);
-        });
-    </script>
-@endsection
+</html>

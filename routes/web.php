@@ -175,14 +175,10 @@ Route::middleware('auth')->group(function () {
             Route::get('/stock-opname/data', [StockOpnameDashboardController::class, 'getData'])->name('dashboard.stock-opname.data')
                 ->middleware(['permission:dashboard']);
 
-            // Kempu Monitoring Dashboard
-            Route::get('/kempu', [KempuDashboardController::class, 'index'])->name('dashboard.kempu');
-            Route::get('/kempu/kpi', [KempuDashboardController::class, 'getKpi'])->name('dashboard.kempu.kpi');
-            Route::get('/kempu/charts', [KempuDashboardController::class, 'getCharts'])->name('dashboard.kempu.charts');
-            Route::get('/kempu/data', [KempuDashboardController::class, 'getData'])->name('dashboard.kempu.data');
-            Route::get('/kempu/recent-scans', [KempuDashboardController::class, 'getRecentScans'])->name('dashboard.kempu.recent_scans');
-            Route::get('/kempu/history/{id}', [KempuDashboardController::class, 'getHistory'])->name('dashboard.kempu.history');
-            Route::get('/kempu/export', [KempuDashboardController::class, 'exportData'])->name('dashboard.kempu.export');
+            // Kempu Monitoring Dashboard (Redirect ke Stateless Full-API tanpa login)
+            Route::get('/kempu', function () {
+                return redirect()->route('api.kempu.dashboard.index');
+            })->name('dashboard.kempu');
 
             // WSP Analytics Dashboard
             Route::get('/wsp', [WspDashboardController::class, 'index'])->name('dashboard.wsp');

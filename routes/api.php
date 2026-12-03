@@ -292,6 +292,20 @@ Route::prefix('kempu')->name('api.kempu.')->group(function () {
         Route::get('/data', [\App\Http\Controllers\Kempu\KempuTraceabilityController::class, 'getData'])->name('data');
         Route::get('/history/{id}', [\App\Http\Controllers\Kempu\KempuTraceabilityController::class, 'history'])->name('history');
     });
+
+    // 5. Dashboard Monitoring & Traceability Kempu (Stateless Full-API, Tanpa Login / Session)
+    Route::prefix('dashboard')->name('dashboard.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'index'])->name('index');
+        Route::get('/kpi', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getKpi'])->name('kpi');
+        Route::get('/charts', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getCharts'])->name('charts');
+        Route::get('/data', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getData'])->name('data');
+        Route::get('/recent-scans', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getRecentScans'])->name('recent_scans');
+        Route::get('/scan-history', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getScanHistory'])->name('scan_history');
+        Route::get('/scan-history/export', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'exportScanHistory'])->name('scan_history_export');
+        Route::get('/photo-feed', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getPhotoFeed'])->name('photo_feed');
+        Route::get('/history/{id}', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getHistory'])->name('history');
+        Route::get('/export', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'exportData'])->name('export');
+    });
 });
 
 /*

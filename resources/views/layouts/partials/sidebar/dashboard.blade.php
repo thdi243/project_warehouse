@@ -74,7 +74,7 @@
                 @endcan
                 @can('permission', 'dashboard-kempu-traceability')
                     <li class="nav-item">
-                        <a href="{{ route('dashboard.kempu') }}"
+                        <a href="{{ route('dashboard.kempu') }}" target="_blank"
                             class="nav-link {{ request()->routeIs('dashboard.kempu*') ? 'active' : '' }}">
                             <i class="mdi mdi-cube-scan"></i> Monitoring & Traceability Kempu </a>
                     </li>
