@@ -322,7 +322,7 @@
             }
 
             /* ========================================================
-               MODE KERTAS A4 FULL (1 LABEL PENUH PER LEMBAR A4)
+               MODE KERTAS A4 FULL LANDSCAPE (1 LABEL PENUH PER LEMBAR A4)
                ======================================================== */
             body.paper-mode-a4-full .sheet-a4 {
                 display: contents !important;
@@ -334,9 +334,9 @@
 
             body.paper-mode-a4-full .a5-slot {
                 background: #ffffff;
-                width: 210mm;
-                height: 297mm;
-                max-height: 297mm;
+                width: 297mm;
+                height: 210mm;
+                max-height: 210mm;
                 box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.4);
                 display: flex;
                 align-items: center;
@@ -348,23 +348,23 @@
             body.paper-mode-a4-full .label-card {
                 border: 5px solid #000000;
                 border-radius: 20px;
-                padding: 24px 20px;
-                gap: 28px;
+                padding: 18px 24px;
+                gap: 16px;
             }
 
             body.paper-mode-a4-full .id-kempu-val {
                 font-size: 200px;
                 font-weight: 1000;
-                letter-spacing: 2px;
-                line-height: 1;
+                letter-spacing: 3px;
+                line-height: 0.95;
                 max-width: 100%;
                 white-space: nowrap;
             }
 
             body.paper-mode-a4-full .qr-wrapper {
-                width: 460px;
-                height: 460px;
-                padding: 12px;
+                width: 390px;
+                height: 390px;
+                padding: 10px;
                 border: 4px solid #000000;
                 border-radius: 16px;
             }
@@ -372,7 +372,7 @@
             body.paper-mode-a4-full .label-watermark-meta {
                 font-size: 16px;
                 gap: 14px;
-                margin-top: 12px;
+                margin-top: 4px;
             }
 
             body.paper-mode-a4-full .label-watermark-meta .meta-sep {
@@ -480,7 +480,7 @@
                     box-shadow: none !important;
                 }
 
-                /* Print: Kertas A4 Full (1 Label Penuh per Lembar A4) */
+                /* Print: Kertas A4 Full Landscape (1 Label Penuh per Lembar A4) */
                 body.paper-mode-a4-full .sheet-a4 {
                     display: contents !important;
                 }
@@ -493,8 +493,8 @@
                     background: #ffffff !important;
                     box-shadow: none !important;
                     width: 100% !important;
-                    height: 288mm !important;
-                    max-height: 288mm !important;
+                    height: 199mm !important;
+                    max-height: 199mm !important;
                     padding: 2mm 0 !important;
                     page-break-after: always !important;
                     break-after: page !important;
@@ -792,7 +792,7 @@
 
                     if (isA4Full) {
                         const pdf = new jsPDF({
-                            orientation: 'portrait',
+                            orientation: 'landscape',
                             unit: 'mm',
                             format: 'a4'
                         });
@@ -813,10 +813,10 @@
                                 }
                             });
                             const imgData = canvas.toDataURL('image/jpeg', 0.95);
-                            if (i > 0) pdf.addPage('a4', 'portrait');
-                            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+                            if (i > 0) pdf.addPage('a4', 'landscape');
+                            pdf.addImage(imgData, 'JPEG', 0, 0, 297, 210);
                         }
-                        pdf.save(`QR_Kempu_A4_Full_${nowStr}.pdf`);
+                        pdf.save(`QR_Kempu_A4_Full_Landscape_${nowStr}.pdf`);
                     } else if (isA5) {
                         const pdf = new jsPDF({
                             orientation: 'landscape',
@@ -939,12 +939,12 @@
 
                     pageStyle.innerHTML = `
                         @page {
-                            size: A4 portrait;
+                            size: A4 landscape;
                             margin: 4mm 5mm;
                         }
                     `;
-                    if (barTitle) barTitle.innerHTML = '&#128438; Cetak Label QR Code Kempu (Ukuran A4 Full)';
-                    pageCountLabel.innerText = `Estimasi: ${totalItems} Lembar Kertas A4 (Full)`;
+                    if (barTitle) barTitle.innerHTML = '&#128438; Cetak Label QR Code Kempu (Ukuran A4 Full Landscape)';
+                    pageCountLabel.innerText = `Estimasi: ${totalItems} Lembar Kertas A4 (Landscape)`;
                 } else {
                     document.body.classList.add('paper-mode-a4');
                     btnA4.classList.add('active');
