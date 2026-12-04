@@ -40,18 +40,8 @@ class KempuProduksiController extends Controller
                     'IN_TRANSIT_PRODUKSI',
                     'Transfer Out To Produksi',
                     'Transfer Out to Produksi',
-                    // Izinkan juga penerimaan langsung dari hasil QC PM Released (khusus user jabatan != operator)
-                    MasterKempuModel::STATUS_QC_PM_RELEASE,
-                    MasterKempuModel::STATUS_QC_PM_PASSED,
-                    'QC_PM_RELEASE',
-                    'QC_PM_PASSED',
-                    'QC PM Release',
-                    'QC PM Passed',
-                    'QC PM Lolos',
-                    'QC PM Lolos (Release)',
-                    'QC_PM_INCOMING_BULK_LOLOS_RELEASE',
                 ],
-                'description'     => 'Penerimaan kempu dari WPM menuju Produksi (penerimaan langsung dari status QC PM Release/Passed khusus user jabatan selain Operator). Status selanjutnya diteruskan ke pengecekan QC Pre Cuci.',
+                'description'     => 'Penerimaan kempu dari WPM menuju Produksi (wajib sudah scan Transfer Out to Produksi oleh Tim WPM). Status selanjutnya diteruskan ke pengecekan QC Pre Cuci.',
             ],
             'cuci-kempu' => [
                 'key'             => 'cuci-kempu',
@@ -237,123 +227,6 @@ class KempuProduksiController extends Controller
     }
 
     /**
-     * Daftar status QC PM Release / Passed yang hanya boleh di-scan Transfer In from WPM
-     * oleh user dengan jabatan selain operator.
-     */
-    public static function getQcPmReleaseStatuses(): array
-    {
-        return [
-            MasterKempuModel::STATUS_QC_PM_RELEASE,
-            MasterKempuModel::STATUS_QC_PM_PASSED,
-            'QC_PM_RELEASE',
-            'QC_PM_PASSED',
-            'QC PM Release',
-            'QC PM Passed',
-            'QC PM Lolos',
-            'QC PM Lolos (Release)',
-            'QC_PM_INCOMING_BULK_LOLOS_RELEASE',
-        ];
-    }
-
-    /**
-     * Cek apakah suatu status merupakan status QC PM Release / Passed.
-     */
-    public static function isQcPmReleaseStatus(?string $status): bool
-    {
-        $status = trim((string) $status);
-        if ($status === '') {
-            return false;
-        }
-
-        foreach (self::getQcPmReleaseStatuses() as $st) {
-            if (strcasecmp($status, $st) === 0) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * Cek apakah user berhak melakukan scan Transfer In from WPM secara langsung
-     * ketika status kempu masih QC PM Release / Passed.
-     * Aturan: Hanya user dengan jabatan != operator.
-     */
-    public static function canScanTransferInFromQcPm($user = null, $request = null): bool
-    {
-        $req = $request ?? request();
-        $user = $user ?? Auth::user();
-
-        if ($user) {
-            $jabatan = strtolower(trim($user->jabatan ?? ''));
-            if ($jabatan === 'operator' || str_contains($jabatan, 'operator')) {
-                return false;
-            }
-
-            return true;
-        }
-
-        // Fallback untuk pemanggilan stateless API (misal dari Portal Produksi)
-        $callerJabatan = strtolower(trim(
-            $req->input(
-                'user_jabatan',
-                $req->input(
-                    'operator_jabatan',
-                    $req->input(
-                        'jabatan',
-                        $req->input(
-                            'operator_role',
-                            $req->input('user_role', '')
-                        )
-                    )
-                )
-            )
-        ));
-
-        if ($callerJabatan === '' || $callerJabatan === 'operator' || str_contains($callerJabatan, 'operator')) {
-            return false;
-        }
-
-        return true;
-    }
-
-    /**
-     * Cek apakah user memiliki otoritas Force Scan di Produksi
-     */
-    public static function canForceScan($user = null): bool
-    {
-        $roleName = strtolower(trim(request()->input('user_role', request()->input('operator_role', ''))));
-        if ($roleName === 'operator') {
-            return false;
-        }
-
-        $user = $user ?? Auth::user();
-        if ($user) {
-            if (method_exists($user, 'hasAnyPermission')) {
-                try {
-                    if ($user->hasAnyPermission(['super-admin', 'kempu-prod-force', 'kempu-qc-force'])) {
-                        return true;
-                    }
-                } catch (\Throwable $e) {
-                }
-            }
-            if (method_exists($user, 'hasRole')) {
-                try {
-                    if ($user->hasRole('super-admin')) {
-                        return true;
-                    }
-                    if ($user->hasRole('operator')) {
-                        return false;
-                    }
-                } catch (\Throwable $e) {
-                }
-            }
-        }
-
-        return true;
-    }
-
-    /**
      * API: Get Data Card Produksi dan Jumlah Pending
      */
     public function cardsApi()
@@ -362,14 +235,6 @@ class KempuProduksiController extends Controller
 
         foreach ($cards as $key => &$card) {
             $targetStatuses = $card['target_statuses'];
-            if ($targetStatuses === ['*'] || in_array('*', $targetStatuses)) {
-                $card['count'] = 'Otoritas';
-                $card['count_label'] = 'Akses Khusus';
-                continue;
-            }
-            if ($key === 'transfer-in-from-wpm' && !self::canScanTransferInFromQcPm()) {
-                $targetStatuses = array_values(array_diff($targetStatuses, self::getQcPmReleaseStatuses()));
-            }
             $card['count'] = MasterKempuModel::whereHas('main', function ($q) use ($targetStatuses, $key) {
                 $q->whereIn('current_status', $targetStatuses);
                 if ($key !== 'create-ba-scrap') {
@@ -403,14 +268,6 @@ class KempuProduksiController extends Controller
         // Hitung kempu pada masing-masing proses
         foreach ($cards as $key => &$card) {
             $targetStatuses = $card['target_statuses'];
-            if ($targetStatuses === ['*'] || in_array('*', $targetStatuses)) {
-                $card['count'] = 'Otoritas';
-                $card['count_label'] = 'Akses Khusus';
-                continue;
-            }
-            if ($key === 'transfer-in-from-wpm' && !self::canScanTransferInFromQcPm()) {
-                $targetStatuses = array_values(array_diff($targetStatuses, self::getQcPmReleaseStatuses()));
-            }
             $card['count'] = MasterKempuModel::whereHas('main', function ($q) use ($targetStatuses, $key) {
                 $q->whereIn('current_status', $targetStatuses);
                 if ($key !== 'create-ba-scrap') {
@@ -637,19 +494,6 @@ class KempuProduksiController extends Controller
                 'valid'   => false,
                 'message' => "Flow Salah! Kempu belum scan {$card['title']} oleh Tim terkait.",
             ];
-        }
-
-        // Validasi Khusus Transfer In from WPM:
-        // Jika status kempu masih QC PM Release / Passed (belum Transfer Out dari WPM),
-        // HANYA user dengan jabatan != operator yang diizinkan melakukan scan.
-        if ($cardKey === 'transfer-in-from-wpm' && self::isQcPmReleaseStatus($currentStatus)) {
-            if (!self::canScanTransferInFromQcPm()) {
-                return [
-                    'valid'       => false,
-                    'status_code' => 403,
-                    'message'     => 'Akses ditolak! Kempu masih berstatus QC PM Release/Passed (belum Transfer Out dari WPM). Scan Transfer In langsung dari status QC PM Release/Passed hanya diperbolehkan untuk user selain jabatan Operator, atau tunggu WPM melakukan scan Transfer Out ke Produksi terlebih dahulu.',
-                ];
-            }
         }
 
         // Pengecekan Khusus untuk Cuci Kempu:
