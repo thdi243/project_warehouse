@@ -1211,6 +1211,17 @@
                 saveProgress();
             });
 
+            // Cegah submit form otomatis saat menekan tombol Enter di input/select
+            $('#form-bongkar-muat').on('keydown', 'input, select', function(e) {
+                if (e.key === 'Enter' || e.which === 13) {
+                    if ($(this).hasClass('select2-search__field')) {
+                        return;
+                    }
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
             $('#form-bongkar-muat').on('submit', function(e) {
                 e.preventDefault();
                 const completedItems = items.filter(isRowComplete);
@@ -1273,13 +1284,22 @@
                 let formData = $.param(formDataArr);
 
                 Swal.fire({
-                    title: 'Confirm Submission?',
-                    text: "This will create a new Bongkar Muat records.",
+                    title: 'Submit Form Muat WFG?',
+                    text: 'Pastikan seluruh data kendaraan dan daftar barang sudah sesuai sebelum disimpan.',
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonText: 'Yes, Submit!'
+                    confirmButtonColor: '#0ab39c',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Ya, Submit!',
+                    cancelButtonText: 'Batal'
                 }).then((result) => {
                     if (result.isConfirmed) {
+                        Swal.fire({
+                            title: 'Menyimpan...',
+                            text: 'Mohon tunggu sebentar',
+                            allowOutsideClick: false,
+                            didOpen: () => Swal.showLoading()
+                        });
                         $.post("{{ route('wfg.bongkar_muat.store') }}", formData, function(res) {
                             if (res.status) {
                                 Swal.fire('Success', res.message, 'success').then(() => {

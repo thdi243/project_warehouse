@@ -1238,6 +1238,17 @@
                 saveProgress();
             });
 
+            // Cegah submit form otomatis saat menekan tombol Enter di input/select
+            $('#form-bongkar-wfg').on('keydown', 'input, select', function(e) {
+                if (e.key === 'Enter' || e.which === 13) {
+                    if ($(this).hasClass('select2-search__field')) {
+                        return;
+                    }
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
             $('#form-bongkar-wfg').on('submit', function(e) {
                 e.preventDefault();
                 const completedItems = items.filter(isRowComplete);
@@ -1303,13 +1314,22 @@
                 const formData = $.param(formDataArr);
 
                 Swal.fire({
-                    title: 'Submit Form Bongkar?',
+                    title: 'Submit Form Bongkar WFG?',
                     text: 'Data pemeriksaan dan item bongkar akan disimpan dan masuk ke tahap tanda tangan Pengawas & Sopir.',
                     icon: 'question',
                     showCancelButton: true,
-                    confirmButtonText: 'Ya, Submit!'
+                    confirmButtonColor: '#0ab39c',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Ya, Submit!',
+                    cancelButtonText: 'Batal'
                 }).then((result) => {
                     if (result.isConfirmed) {
+                        Swal.fire({
+                            title: 'Menyimpan...',
+                            text: 'Mohon tunggu sebentar',
+                            allowOutsideClick: false,
+                            didOpen: () => Swal.showLoading()
+                        });
                         $.post("{{ route('wfg.bongkar_muat.store_bongkar') }}", formData, function(
                             res) {
                             if (res.status) {

@@ -1505,9 +1505,21 @@
                 autoSaveDraft(true);
             });
 
+            // Cegah submit form otomatis saat menekan tombol Enter di input/select
+            $('#form-bongkar-wpm').on('keydown', 'input, select', function(e) {
+                if (e.key === 'Enter' || e.which === 13) {
+                    if ($(this).hasClass('select2-search__field')) {
+                        return;
+                    }
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
             // Submit Form
             $('#form-bongkar-wpm').on('submit', function(e) {
                 e.preventDefault();
+                const $form = $(this);
                 let rowCount = $('#table-details tbody tr').length;
                 if (rowCount === 0) {
                     Swal.fire({
@@ -1538,43 +1550,61 @@
                     return;
                 }
 
-                let formData = $(this).serialize();
-                $.ajax({
-                    url: '{{ route('wpm.bongkar_muat.store') }}',
-                    type: 'POST',
-                    data: formData,
-                    beforeSend: function() {
-                        Swal.showLoading();
-                    },
-                    success: function(res) {
-                        Swal.close();
-                        if (res.status) {
+                Swal.fire({
+                    title: 'Submit Form Bongkar WPM?',
+                    text: 'Pastikan seluruh data kendaraan, pemeriksaan, dan daftar barang sudah sesuai sebelum disimpan.',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#0ab39c',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: 'Ya, Submit!',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    let formData = $form.serialize();
+                    $.ajax({
+                        url: '{{ route('wpm.bongkar_muat.store') }}',
+                        type: 'POST',
+                        data: formData,
+                        beforeSend: function() {
                             Swal.fire({
-                                icon: 'success',
-                                title: 'Bongkar WPM Disubmit!',
-                                text: res.message,
-                                timer: 1500,
-                                showConfirmButton: false
-                            }).then(() => {
-                                window.location.href = res.redirect;
+                                title: 'Menyimpan...',
+                                text: 'Mohon tunggu sebentar',
+                                allowOutsideClick: false,
+                                didOpen: () => Swal.showLoading()
                             });
-                        } else {
+                        },
+                        success: function(res) {
+                            Swal.close();
+                            if (res.status) {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Bongkar WPM Disubmit!',
+                                    text: res.message,
+                                    timer: 1500,
+                                    showConfirmButton: false
+                                }).then(() => {
+                                    window.location.href = res.redirect;
+                                });
+                            } else {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Gagal',
+                                    text: res.message
+                                });
+                            }
+                        },
+                        error: function(err) {
+                            Swal.close();
                             Swal.fire({
                                 icon: 'error',
-                                title: 'Gagal',
-                                text: res.message
+                                title: 'Error',
+                                text: err.responseJSON?.message ||
+                                    'Terjadi kesalahan sistem'
                             });
                         }
-                    },
-                    error: function(err) {
-                        Swal.close();
-                        Swal.fire({
-                            icon: 'error',
-                            title: 'Error',
-                            text: err.responseJSON?.message ||
-                                'Terjadi kesalahan sistem'
-                        });
-                    }
+                    });
                 });
             });
 
