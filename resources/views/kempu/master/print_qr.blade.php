@@ -353,7 +353,7 @@
             }
 
             body.paper-mode-a4-full .id-kempu-val {
-                font-size: 200px;
+                font-size: 220px;
                 font-weight: 1000;
                 letter-spacing: 3px;
                 line-height: 0.95;
