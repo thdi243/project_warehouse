@@ -211,25 +211,29 @@ class KempuProduksiController extends Controller
                 ],
                 'description'     => 'Pembuatan Berita Acara (BA) Scrap untuk kempu rusak permanen yang dinyatakan Scrap oleh Engineering Workshop / QC.',
             ],
-            'prod-force' => [
-                'key'             => 'prod-force',
-                'title'           => 'Force Scan Produksi',
-                'subtitle'        => 'Manual Override Bebas Alur',
-                'status_name'     => 'PROD_FORCE',
-                'stage'           => 'PRODUKSI_FORCE',
-                'location'        => MasterKempuModel::LOC_PRODUKSI,
-                'from_loc'        => MasterKempuModel::LOC_PRODUKSI,
-                'to_loc'          => MasterKempuModel::LOC_PRODUKSI,
-                'next_status'     => 'PROD_FORCE',
-                'icon'            => 'ri-shield-flash-line',
-                'badge_color'     => 'danger',
-                'btn_text'        => 'Buka Scanner Force Produksi',
-                'target_statuses' => ['*'],
-                'description'     => 'Eksekusi paksa alur dan status kempu di Produksi tanpa terikat urutan alur normal atau jeda waktu cuci (Khusus Otoritas Produksi).',
-                'count'           => 'Otoritas',
-                'count_label'     => 'Akses Khusus',
-            ],
         ];
+    }
+
+    /**
+     * Cek apakah request mencoba mengakses / mengirim proses Force Scan Produksi.
+     */
+    private static function isForceRequest(Request $request, string $cardKey = ''): bool
+    {
+        $normCard = strtolower(trim($cardKey));
+        if ($normCard !== '' && str_contains($normCard, 'force')) {
+            return true;
+        }
+
+        if (
+            $request->filled('force_target') ||
+            $request->filled('target_status') ||
+            $request->boolean('is_force_scan') ||
+            $request->boolean('is_force')
+        ) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -428,6 +432,16 @@ class KempuProduksiController extends Controller
      */
     public function scan($cardKey)
     {
+        if (str_contains(strtolower((string) $cardKey), 'force')) {
+            if (request()->expectsJson()) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Fitur Force Scan Produksi telah dinonaktifkan. Gunakan alur scan normal sesuai SOP.',
+                ], 403);
+            }
+            return redirect()->route('kempu.produksi.index')->with('error', 'Fitur Force Scan Produksi telah dinonaktifkan.');
+        }
+
         $cards = self::getCards();
 
         if (!array_key_exists($cardKey, $cards)) {
@@ -560,24 +574,13 @@ class KempuProduksiController extends Controller
         $currentLocation = trim($kempu->main?->current_location ?? $kempu->current_location ?? '');
         $idKempu         = $kempu->id_kempu;
 
-        // Force Scan Produksi: Membebaskan urutan normal, KECUALI jika kempu sedang berstatus REJECT / REPAIR di Workshop Engineering
-        if ($cardKey === 'prod-force') {
-            $isReject = (
-                strcasecmp($currentStatus, MasterKempuModel::STATUS_ENG_REPAIR) === 0 ||
-                strcasecmp($currentLocation, MasterKempuModel::LOC_ENG) === 0 ||
-                str_contains(strtoupper($currentStatus), 'REJECT') ||
-                str_contains(strtoupper($currentStatus), 'REPAIR') ||
-                in_array(strtolower($kempu->status ?? ''), ['maintenance', 'damaged', 'reject'])
-            );
-
-            if ($isReject) {
-                return [
-                    'valid'   => false,
-                    'message' => "Flow Salah! Kempu berstatus REPAIR. Silahkan scan oleh Tim QC PM untuk melanjutkan.",
-                ];
-            }
-
-            return ['valid' => true, 'message' => null];
+        // Fitur Force Scan Produksi dinonaktifkan
+        if (str_contains(strtolower($cardKey), 'force')) {
+            return [
+                'valid'       => false,
+                'status_code' => 403,
+                'message'     => 'Fitur Force Scan Produksi telah dinonaktifkan. Gunakan alur scan normal sesuai SOP.',
+            ];
         }
 
         if ($cardKey !== 'create-ba-scrap') {
@@ -716,6 +719,13 @@ class KempuProduksiController extends Controller
     {
         $idKempu = strtoupper(trim($request->input('id_kempu', $request->input('barcode', ''))));
         $cardKey = $request->input('card_key', $request->input('card', ''));
+
+        if (self::isForceRequest($request, (string) $cardKey)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Fitur Force Scan Produksi telah dinonaktifkan. Gunakan alur scan normal sesuai SOP.',
+            ], 403);
+        }
 
         if (!$idKempu || !$cardKey) {
             return response()->json([
@@ -870,7 +880,7 @@ class KempuProduksiController extends Controller
                 'has_rfid'              => (bool)($sourceCycle?->has_rfid ?? $kempu->main?->has_rfid ?? true),
                 'has_nti'               => (bool)($cycleFilling?->has_nti ?? $kempu->main?->has_nti ?? true),
                 'card_title'            => $card['title'],
-                'is_force_scan'         => ($cardKey === 'prod-force'),
+                'is_force_scan'         => false,
                 'is_flow_valid'         => $flowValidation['valid'],
                 'flow_error'            => $flowValidation['message'],
                 'cuci_info'             => in_array($cardKey, ['scan-1-filling-kempu', 'cuci-kempu']) ? self::getCuciKempuTiming($kempu) : null,
@@ -907,6 +917,13 @@ class KempuProduksiController extends Controller
             if (!str_contains($notes, '[Input Manual]')) {
                 $notes = $notes ? $notes . ' [Input Manual]' : '[Input Manual]';
             }
+        }
+
+        if (self::isForceRequest($request, (string) $cardKey)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Fitur Force Scan Produksi telah dinonaktifkan. Gunakan alur scan normal sesuai SOP.',
+            ], 403);
         }
 
         if (!$idKempu || !$cardKey) {
@@ -954,134 +971,8 @@ class KempuProduksiController extends Controller
         $actionResult  = 'OK';
         $resultMessage = "Aksi '{$card['title']}' untuk kempu {$idKempu} berhasil diproses.";
 
-        $forceTarget = ($cardKey === 'prod-force')
-            ? strtoupper(trim($request->input('force_target', $request->input('target_status', ''))))
-            : null;
-
         // Logika khusus per Card
-        if ($cardKey === 'prod-force') {
-            if (!$notes) {
-                return response()->json([
-                    'status'  => false,
-                    'message' => 'Catatan/alasan wajib diisi untuk eksekusi Force Scan Produksi.',
-                ], 422);
-            }
-
-            switch ($forceTarget) {
-                case 'PROD_TRANSFER_IN_WPM':
-                case 'TRANSFER-IN-FROM-WPM':
-                    $nextStatus    = MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING;
-                    $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-                    $actionResult  = 'RECEIVED';
-                    $actionTitle   = '[FORCE SCAN] Transfer in from WPM';
-                    $resultMessage = "Force Scan: Kempu {$idKempu} berhasil dipaksa Transfer In dari WPM (Status: Menuju QC Pre Cuci).";
-                    $notes         = $notes ?: 'Force Decision: Paksa Transfer In dari WPM';
-                    break;
-
-                case 'PROD_CUCI_KEMPU':
-                case 'CUCI-KEMPU':
-                    // Reused siklus bertambah +1 di Force Scan Cuci Kempu (sama seperti scan Cuci Kempu normal)
-                    $currentReused = min(21, $currentReused + 1);
-                    $nextStatus    = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
-                    $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-                    $condition     = 'OK';
-                    $actionResult  = 'OK';
-                    $actionTitle   = '[FORCE SCAN] Cuci Kempu Selesai';
-                    $resultMessage = "Force Scan: Pencucian kempu {$idKempu} berhasil dipaksa selesai (Siklus Reused bertambah: {$currentReused}/21x, Siap Filling).";
-                    $notes         = $notes ?: 'Force Decision: Paksa Selesai Cuci Kempu';
-                    break;
-
-                case 'PROD_FILLING_KEMPU':
-                case 'SCAN-1-FILLING-KEMPU':
-                    $nextStatus    = MasterKempuModel::STATUS_PROD_FILLING_KEMPU;
-                    $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-                    $condition     = 'OK';
-                    $actionResult  = 'OK';
-                    $actionTitle   = '[FORCE SCAN] Filling Kempu (Scan 1)';
-                    $resultMessage = "Force Scan: Pengisian (Filling) kempu {$idKempu} berhasil dipaksa selesai (Bypass Waktu Cuci, Siap QC After Filling).";
-                    $notes         = $notes ?: 'Force Decision: Paksa Filling Kempu (Bypass Aturan Waktu Cuci)';
-                    break;
-
-                case 'PROD_TRANSFER_OUT_WFG':
-                case 'TRANSFER-OUT-TO-WFG':
-                    $nextStatus    = MasterKempuModel::STATUS_PROD_TRANSFER_OUT_WFG;
-                    $toLocation    = MasterKempuModel::LOC_WFG;
-                    $actionResult  = 'TRANSFERRED';
-                    $actionTitle   = '[FORCE SCAN] Transfer Out to WFG';
-                    $resultMessage = "Force Scan: Kempu {$idKempu} berhasil dipaksa Transfer Out menuju WFG (Status: Dalam Perjalanan / In Transit).";
-                    $notes         = $notes ?: 'Force Decision: Paksa Transfer Out ke WFG';
-                    break;
-
-                case 'PROD_TRANSFER_IN_WFG':
-                case 'TRANSFER-IN-FROM-WFG':
-                    $nextStatus    = MasterKempuModel::STATUS_PROD_TRANSFER_IN_WFG;
-                    $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-                    $actionResult  = 'RECEIVED';
-                    $actionTitle   = '[FORCE SCAN] Transfer in from WFG (Retur)';
-                    $resultMessage = "Force Scan: Kempu retur/reject dari WFG {$idKempu} berhasil dipaksa diterima di Produksi.";
-                    $notes         = $notes ?: 'Force Decision: Paksa Terima Retur WFG ke Produksi';
-                    break;
-
-                case 'SCRAPPED':
-                case 'CREATE-BA-SCRAP':
-                    $nextStatus    = MasterKempuModel::STATUS_SCRAPPED;
-                    $toLocation    = MasterKempuModel::LOC_SCRAP;
-                    $condition     = 'NOT_OK';
-                    $actionResult  = 'BA_SCRAP';
-                    $actionTitle   = '[FORCE SCAN] Create BA Scrap';
-                    $resultMessage = "Force Scan: Berita Acara Scrap kempu {$idKempu} berhasil dibuat. Status kempu resmi menjadi SCRAP.";
-                    $notes         = $notes ?: 'Force Decision: Paksa Pembuatan BA Scrap';
-                    break;
-
-                case 'PROD_REPRO_KEMPU':
-                case 'REPRO-KEMPU':
-                case 'REPRO':
-                    $nextStatus    = MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING;
-                    $toLocation    = MasterKempuModel::LOC_QC_PROSES;
-                    $condition     = 'OK';
-                    $actionResult  = 'REPRO_COMPLETED';
-                    $actionTitle   = '[FORCE SCAN] Repro Kempu (Kirim ke QC Pre Cuci)';
-                    $resultMessage = "Force Scan: Repro Kempu {$idKempu} berhasil dipaksa selesai dan diteruskan ke QC Cek Pre Cuci.";
-                    $notes         = $notes ?: 'Force Decision: Paksa Repro Kempu ke QC Pre Cuci';
-                    break;
-
-                default:
-                    return response()->json([
-                        'status'  => false,
-                        'message' => 'Pilihan target keputusan Force Scan Produksi tidak valid.',
-                    ], 400);
-            }
-
-            // Proteksi Duplikat Force Scan Produksi:
-            // Jika kempu saat ini sudah berstatus sama dengan target force scan atau
-            // riwayat force scan terakhir sudah menghasilkan aksi/status yang sama, tolak sebagai duplikat.
-            $currentStatus = strtoupper(trim($kempu->main?->current_status ?? $kempu->current_status ?? ''));
-            $cleanCurrent  = strtoupper(preg_replace('/[^A-Z0-9]/', '_', $currentStatus));
-            $cleanNext     = strtoupper(preg_replace('/[^A-Z0-9]/', '_', $nextStatus));
-
-            $isSameTransferIn = in_array($forceTarget, ['PROD_TRANSFER_IN_WPM', 'TRANSFER-IN-FROM-WPM']) && in_array($cleanCurrent, ['QC_PRE_CUCI_PENDING', 'PROD_TRANSFER_IN_FROM_WPM', 'PROD_TRANSFER_IN_WPM', 'TRANSFER_IN_FROM_WPM']);
-            $isSameCuci       = in_array($forceTarget, ['PROD_CUCI_KEMPU', 'CUCI-KEMPU']) && in_array($cleanCurrent, ['PROD_CUCI_KEMPU', 'CUCI_KEMPU_COMPLETED', 'CUCI_KEMPU', 'CUCI_KEMPU_SELESAI']);
-            $isSameFilling    = in_array($forceTarget, ['PROD_FILLING_KEMPU', 'SCAN-1-FILLING-KEMPU']) && in_array($cleanCurrent, ['PROD_FILLING_KEMPU', 'SCAN1_FILLED', 'SCAN_1_FILLED', 'SCAN_1_FILLING_KEMPU']);
-            $isSameOutWfg     = in_array($forceTarget, ['PROD_TRANSFER_OUT_WFG', 'TRANSFER-OUT-TO-WFG']) && in_array($cleanCurrent, ['PROD_TRANSFER_OUT_WFG', 'IN_TRANSIT_WFG', 'TRANSFER_OUT_TO_WFG']);
-            $isSameInWfg      = in_array($forceTarget, ['PROD_TRANSFER_IN_WFG', 'TRANSFER-IN-FROM-WFG']) && in_array($cleanCurrent, ['PROD_TRANSFER_IN_FROM_WFG', 'PROD_TRANSFER_IN_WFG', 'TRANSFER_IN_FROM_WFG']);
-            $isSameScrap      = in_array($forceTarget, ['SCRAPPED', 'CREATE-BA-SCRAP']) && in_array($cleanCurrent, ['SCRAPPED', 'SCRAP', 'NONAKTIF']);
-            $isSameRepro      = in_array($forceTarget, ['PROD_REPRO_KEMPU', 'REPRO-KEMPU', 'REPRO']) && in_array($cleanCurrent, ['PROD_REPRO_KEMPU', 'REPRO']);
-
-            $lastTracking = KempuTrackingHistoryModel::where('kempu_master_id', $kempu->id)->latest('id')->first();
-            $isLastSameForce = $lastTracking && (
-                $lastTracking->stage === 'PRODUKSI_FORCE' && (
-                    $lastTracking->action === $actionTitle ||
-                    ($lastTracking->to_location === $toLocation && $lastTracking->action_result === $actionResult)
-                )
-            );
-
-            if ($cleanCurrent === $cleanNext || $isSameTransferIn || $isSameCuci || $isSameFilling || $isSameOutWfg || $isSameInWfg || $isSameScrap || $isSameRepro || $isLastSameForce) {
-                return response()->json([
-                    'status'  => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} saat ini sudah berstatus '{$currentStatus}' ({$actionTitle}). Force Scan dengan status yang sama ditolak (duplikat).",
-                ], 422);
-            }
-        } elseif ($cardKey === 'scan-1-filling-kempu') {
+        if ($cardKey === 'scan-1-filling-kempu') {
             $isDraft = $request->boolean('is_draft');
             $noPo    = trim($request->input('no_po', ''));
             if (!$noPo) {
@@ -1243,10 +1134,9 @@ class KempuProduksiController extends Controller
             // created_by HANYA diisi jika user terverifikasi ada di tabel users Warehouse (via Auth::check() atau email match).
             $creatorId = $warehouseUser?->id ?? (Auth::check() ? Auth::id() : null);
 
-            // Jika prosesnya Transfer Out to WFG (baik scan normal maupun force scan),
-            // lokasi kempu wajib diset ke IN_TRANSIT (belum masuk stok fisik WFG sampai di-Transfer In oleh WFG)
-            $isTransferOutToWfg = ($cardKey === 'transfer-out-to-wfg') ||
-                ($cardKey === 'prod-force' && in_array($forceTarget ?? '', ['PROD_TRANSFER_OUT_WFG', 'TRANSFER-OUT-TO-WFG']));
+            // Jika prosesnya Transfer Out to WFG, lokasi kempu wajib diset ke IN_TRANSIT
+            // (belum masuk stok fisik WFG sampai di-Transfer In oleh WFG)
+            $isTransferOutToWfg = ($cardKey === 'transfer-out-to-wfg');
             $targetLocation = $isTransferOutToWfg ? MasterKempuModel::LOC_IN_TRANSIT : $toLocation;
 
             $mainPayload = [
@@ -1312,7 +1202,7 @@ class KempuProduksiController extends Controller
                         'created_by'     => $creatorId ?? Auth::id(),
                     ]
                 );
-            } elseif ($cardKey === 'cuci-kempu' || ($cardKey === 'prod-force' && in_array($forceTarget, ['PROD_CUCI_KEMPU', 'CUCI-KEMPU']))) {
+            } elseif ($cardKey === 'cuci-kempu') {
                 // Saat masuk ke siklus pencucian baru, nomor PO & foto dari siklus sebelumnya tetap tersimpan
                 // sampai operator resmi melakukan proses Scan 1 Filling Kempu yang baru.
                 $nextCycleFilling = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
@@ -1354,8 +1244,7 @@ class KempuProduksiController extends Controller
                 'operator_role'  => $operatorRole ?: null,
                 'operator_nik'   => $operatorNik ?: null,
                 'portal_user_id' => $request->input('portal_user_id', $request->input('operator_id', $request->input('user_id'))),
-                'is_force_scan'  => ($cardKey === 'prod-force'),
-                'force_target'   => $forceTarget ?? null,
+                'is_force_scan'  => false,
                 'input_method'   => $isManual ? 'MANUAL' : 'SCANNER',
                 'is_manual'      => $isManual,
             ];
@@ -1369,7 +1258,7 @@ class KempuProduksiController extends Controller
             KempuTrackingHistoryModel::create([
                 'kempu_master_id' => $kempu->id,
                 'id_kempu'        => $kempu->id_kempu,
-                'stage'           => ($cardKey === 'prod-force' ? 'PRODUKSI_FORCE' : 'PRODUKSI'),
+                'stage'           => 'PRODUKSI',
                 'action'          => $actionTitle,
                 'action_result'   => $actionResult,
                 'from_location'   => $fromLocation,

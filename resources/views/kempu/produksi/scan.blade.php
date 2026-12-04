@@ -267,42 +267,6 @@
                         </div>
                     </div>
 
-                    @if ($card['key'] === 'prod-force')
-                        <div
-                            class="alert alert-danger py-2 px-3 mb-3 fs-12 d-flex align-items-start gap-2 border-danger-subtle bg-danger-subtle text-danger">
-                            <i class="ri-alert-line fs-18 flex-shrink-0 mt-1"></i>
-                            <div>
-                                <strong>Mode Force Scan Produksi (Otoritas Khusus):</strong><br>
-                                Fitur ini mengizinkan Anda menentukan status atau mengeksekusi tahapan alur kempu di
-                                Produksi secara manual tanpa terhalang urutan alur normal atau jeda waktu cuci.
-                            </div>
-                        </div>
-
-                        <!-- Dropdown Pilihan Keputusan Force Scan Produksi -->
-                        <div class="mb-3">
-                            <label for="modalForceTarget" class="form-label fs-12 fw-bold text-danger mb-1">
-                                <i class="ri-git-branch-line me-1"></i> Pilih Alur / Target Keputusan Produksi:
-                            </label>
-                            <select class="form-select form-select-lg border-danger fw-semibold fs-14"
-                                id="modalForceTarget">
-                                <option value="PROD_TRANSFER_IN_WPM">&#x1F7E2; Transfer in from WPM (Paksa Terima dari WPM
-                                    &rarr; Menuju QC Pre Cuci)</option>
-                                <option value="PROD_CUCI_KEMPU">&#x1F535; Cuci Kempu Selesai (Paksa Selesai Cuci &rarr;
-                                    Siap Filling)</option>
-                                <option value="PROD_FILLING_KEMPU">&#x1F7E2; Filling Kempu (Scan 1) (Paksa Pengisian &rarr;
-                                    Bypass Jeda Cuci)</option>
-                                <option value="PROD_TRANSFER_OUT_WFG">&#x1F7E2; Transfer Out to WFG (Paksa Kirim ke Gudang
-                                    Jadi WFG)</option>
-                                <option value="PROD_REPRO_KEMPU">&#x1F504; Repro Kempu (Paksa Selesai Repro &rarr; Kirim ke
-                                    Repair)</option>
-                                <option value="PROD_TRANSFER_IN_WFG">&#x1F7E1; Transfer in from WFG (Paksa Terima
-                                    Retur/Reject WFG)</option>
-                                <option value="SCRAPPED">&#x26AB; Create BA Scrap (Paksa Afkir / Kempu Rusak Permanen)
-                                </option>
-                            </select>
-                        </div>
-                    @endif
-
                     @if ($card['key'] === 'scan-1-filling-kempu')
                         <!-- Field Nomor PO (Wajib) -->
                         <div class="mb-3">
@@ -447,9 +411,8 @@
                             <button type="button"
                                 class="btn btn-{{ $card['badge_color'] }} btn-lg w-100 py-3 fw-bold fs-15 shadow-sm"
                                 id="btnModalConfirm">
-                                <i
-                                    class="{{ $card['key'] === 'prod-force' ? 'ri-shield-flash-line' : 'ri-checkbox-circle-line' }} me-1"></i>
-                                {{ $card['key'] === 'prod-force' ? 'Eksekusi Force Decision' : 'Konfirmasi ' . $card['title'] }}
+                                <i class="ri-checkbox-circle-line me-1"></i>
+                                Konfirmasi {{ $card['title'] }}
                             </button>
                         @endif
                     </div>
@@ -605,9 +568,9 @@
                     $('#btnModalSaveDraft').prop('disabled', true).addClass('disabled');
                 } else {
                     $('#btnModalConfirm').prop('disabled', false).removeClass('disabled').html(
-                        CARD_KEY === 'prod-force' ?
-                        '<i class="ri-shield-flash-line me-1"></i> Eksekusi Force Decision' :
-                        (CARD_KEY === 'scan-1-filling-kempu' ? '<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi Selesai Filling' : `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`)
+                        CARD_KEY === 'scan-1-filling-kempu' ?
+                        '<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi Selesai Filling' :
+                        `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`
                     );
                     $('#btnModalSaveDraft').prop('disabled', false).removeClass('disabled');
                 }
@@ -1003,38 +966,12 @@
                     }
                 }
 
-                if (CARD_KEY === 'prod-force') {
-                    $('#btnModalConfirm').html('<i class="ri-shield-flash-line me-1"></i> Eksekusi Force Decision');
-                    updateForceReusedNotice();
-                } else {
-                    $('#btnModalConfirm').html(
-                        `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`);
-                }
+                $('#btnModalConfirm').html(
+                    CARD_KEY === 'scan-1-filling-kempu' ?
+                    '<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi Selesai Filling' :
+                    `<i class="ri-checkbox-circle-line me-1"></i> Konfirmasi ${CARD_TITLE}`);
                 confirmModal.show();
             }
-
-            function updateForceReusedNotice() {
-                if (CARD_KEY !== 'prod-force' || !currentKempu) return;
-                const target = $('#modalForceTarget').val();
-                if (target === 'PROD_CUCI_KEMPU') {
-                    const currentVal = parseInt(currentKempu.reused_count || 0);
-                    const targetVal = Math.min(21, currentVal + 1);
-                    $('#modalKempuReused').html(`<span class="text-muted text-decoration-line-through">${currentVal}</span> <span class="text-info fw-bold">&rarr; ${targetVal}</span> / ${currentKempu.max_reused || 21}x`);
-                    $('#alertReusedNotice').html(`
-                        <div class="d-flex align-items-center gap-2">
-                            <i class="ri-water-flash-line fs-20 text-info"></i>
-                            <div><strong>Force Scan Cuci Kempu:</strong> Pada keputusan ini, <strong>Siklus Reused otomatis bertambah (+1)</strong> menjadi <strong>${targetVal}/21x</strong> (sama seperti scan Cuci Kempu standar).</div>
-                        </div>
-                    `).removeClass('alert-danger alert-warning alert-success').addClass('alert-info').show();
-                } else {
-                    $('#modalKempuReused').text(`${currentKempu.reused_count} / ${currentKempu.max_reused || 21}x`);
-                    $('#alertReusedNotice').hide().empty();
-                }
-            }
-
-            $('#modalForceTarget').on('change', function() {
-                updateForceReusedNotice();
-            });
 
             // Photo Upload Interaction Handlers
             $(document).on('click', '.photo-upload-box', function(e) {
@@ -1183,10 +1120,6 @@
                 formData.append('card_key', CARD_KEY);
                 formData.append('notes', $('#modalInputNotes').val().trim());
                 formData.append('is_manual', (currentKempu && currentKempu.is_manual) ? 1 : 0);
-
-                if (CARD_KEY === 'prod-force') {
-                    formData.append('force_target', $('#modalForceTarget').val());
-                }
 
                 if (CARD_KEY === 'scan-1-filling-kempu') {
                     formData.append('no_po', $('#modalInputNoPo').val().trim());

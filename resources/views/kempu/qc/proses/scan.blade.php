@@ -215,7 +215,7 @@
     <!-- MODAL DECISION QC (OK ATAU TIDAK OK) -->
     <div class="modal fade" id="modalQcDecision" tabindex="-1" aria-labelledby="modalQcDecisionLabel" aria-hidden="true"
         data-bs-backdrop="static">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered {{ in_array($card['key'], ['qc-after-filling', 'qc-proses-force']) ? 'modal-lg' : '' }}">
             <div class="modal-content border-0 shadow-lg">
                 <!-- Modal Header -->
                 <div class="modal-header bg-light border-bottom">
@@ -266,6 +266,19 @@
                                 <span class="text-muted d-block fs-11">Siklus Reused:</span>
                                 <span class="fw-bold text-body" id="modalKempuReused">-</span>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Section Foto Filling Kempu (Before & After) -->
+                    <div id="sectionQcFillingPhotos" class="card border border-info-subtle mb-3 bg-light shadow-none d-none" style="border-radius: 10px;">
+                        <div class="card-header bg-info bg-opacity-10 py-2 px-3 d-flex align-items-center justify-content-between border-bottom border-info-subtle">
+                            <span class="fs-12 fw-bold text-dark">
+                                <i class="ri-camera-3-line text-info me-1"></i> Dokumentasi Foto Pengisian (Filling)
+                            </span>
+                            <span class="badge bg-info text-white fs-11" id="badgeTotalQcPhotos">0 Foto</span>
+                        </div>
+                        <div class="card-body p-2" id="bodyQcFillingPhotos">
+                            <!-- Populated dynamically by JS -->
                         </div>
                     </div>
 
@@ -543,6 +556,38 @@
             </div>
         </div>
     </div>
+
+    <!-- MODAL PHOTO VIEWER / LIGHTBOX PREVIEW -->
+    <div class="modal fade" id="modalPhotoViewer" tabindex="-1" aria-labelledby="modalPhotoViewerLabel" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0 shadow-lg">
+                <div class="modal-header bg-dark text-white py-2">
+                    <h6 class="modal-title fs-14 fw-bold" id="modalPhotoViewerLabel">
+                        <i class="ri-image-line me-1"></i> Dokumentasi Foto Filling Kempu
+                    </h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-3 text-center bg-black">
+                    <div class="d-flex align-items-center justify-content-center" style="min-height: 380px; max-height: 520px;">
+                        <img src="" id="photoViewerMainImg" class="img-fluid rounded" style="max-height: 500px; object-fit: contain;" alt="Foto Filling Kempu">
+                    </div>
+                </div>
+                <div class="modal-footer bg-light d-flex align-items-center justify-content-between py-2">
+                    <div class="text-start">
+                        <span class="fw-bold text-dark fs-13 d-block" id="photoViewerTitle">Foto</span>
+                        <small class="text-muted fs-11" id="photoViewerSubtitle">ID Kempu: - | No PO: -</small>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="btn-group btn-group-sm" id="photoViewerNavButtons" role="group">
+                        </div>
+                        <a href="#" target="_blank" id="btnPhotoViewerOpenRaw" class="btn btn-outline-secondary btn-sm" title="Buka Gambar Asli">
+                            <i class="ri-external-link-line me-1"></i> Tab Baru
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @section('scripts')
@@ -558,6 +603,133 @@
                     let currentCameraIndex = 0;
                     let isScannerActive = false;
                     let currentKempu = null;
+
+                    // Foto Labels standard (Before & After 8 Foto, dan Legacy 4 Foto)
+                    const PHOTO_TITLES = {
+                        'foto_before_1': 'Foto Before 1: Kondisi Luar Kempu (Sebelum Isi)',
+                        'foto_before_2': 'Foto Before 2: Valve / Katup / Tutup Bawah (Sebelum Isi)',
+                        'foto_before_3': 'Foto Before 3: Plat Identitas / Segel (Sebelum Isi)',
+                        'foto_before_4': 'Foto Before 4: Tutup Atas / Indikator (Sebelum Isi)',
+                        'foto_after_1': 'Foto After 1: Kondisi Luar Kempu (Setelah Isi)',
+                        'foto_after_2': 'Foto After 2: Valve / Katup Tersegel (Setelah Isi)',
+                        'foto_after_3': 'Foto After 3: Plat Identitas / Label PO (Setelah Isi)',
+                        'foto_after_4': 'Foto After 4: Tutup Atas Tersegel (Setelah Isi)',
+                        'foto_1': 'Foto 1: Kondisi Luar Kempu',
+                        'foto_2': 'Foto 2: Valve / Katup / Tutup Bawah',
+                        'foto_3': 'Foto 3: Plat Identitas / Segel',
+                        'foto_4': 'Foto 4: Tutup Atas / Indikator Isi',
+                    };
+
+                    function resolvePhotoUrl(rawUrlOrPath) {
+                        if (!rawUrlOrPath) return '';
+                        if (typeof rawUrlOrPath !== 'string') return '';
+                        if (rawUrlOrPath.startsWith('http://') || rawUrlOrPath.startsWith('https://')) {
+                            return rawUrlOrPath;
+                        }
+                        const cleanPath = rawUrlOrPath.replace(/^\/+/, '');
+                        return `{{ url('/') }}/${cleanPath}`;
+                    }
+
+                    function getCleanPhotoKeys(photos) {
+                        if (!photos) return [];
+                        const allKeys = Object.keys(photos).filter(k => photos[k]);
+                        const hasBeforeOrAfter = allKeys.some(k => k.startsWith('foto_before_') || k.startsWith('foto_after_'));
+                        if (hasBeforeOrAfter) {
+                            const ordered = [
+                                'foto_before_1', 'foto_before_2', 'foto_before_3', 'foto_before_4',
+                                'foto_after_1', 'foto_after_2', 'foto_after_3', 'foto_after_4'
+                            ];
+                            return ordered.filter(k => photos[k]);
+                        }
+                        return allKeys;
+                    }
+
+                    function getPhotoShortLabel(key) {
+                        if (key.startsWith('foto_before_')) return 'Before ' + key.replace('foto_before_', '');
+                        if (key.startsWith('foto_after_')) return 'After ' + key.replace('foto_after_', '');
+                        if (key.startsWith('foto_')) return 'Foto ' + key.replace('foto_', '');
+                        return key.toUpperCase();
+                    }
+
+                    let activeModalPhotos = {};
+                    let activeModalIdKempu = '';
+                    let activeModalNoPo = '';
+
+                    window.switchPhotoViewerTab = function(key) {
+                        if (!activeModalPhotos || !activeModalPhotos[key]) return;
+
+                        const resolvedUrl = resolvePhotoUrl(activeModalPhotos[key]);
+                        $('#photoViewerMainImg').attr('src', resolvedUrl);
+                        $('#btnPhotoViewerOpenRaw').attr('href', resolvedUrl);
+                        $('#photoViewerTitle').text(PHOTO_TITLES[key] || getPhotoShortLabel(key));
+
+                        $('#photoViewerNavButtons .btn').each(function() {
+                            const btnKey = $(this).data('key');
+                            const isBefore = btnKey && btnKey.startsWith('foto_before_');
+                            const isAfter = btnKey && btnKey.startsWith('foto_after_');
+                            const baseClass = isBefore ? 'btn-outline-primary' : (isAfter ? 'btn-outline-success' : 'btn-outline-secondary');
+                            const activeClass = isBefore ? 'btn-primary text-white' : (isAfter ? 'btn-success text-white' : 'btn-secondary text-white');
+
+                            if (btnKey === key) {
+                                $(this).removeClass('btn-outline-primary btn-outline-success btn-outline-secondary').addClass(activeClass);
+                            } else {
+                                $(this).removeClass('btn-primary btn-success btn-secondary text-white').addClass(baseClass);
+                            }
+                        });
+                    };
+
+                    window.openPhotoViewer = function(idKempu, noPo, photos, selectedKey) {
+                        if (!photos || Object.keys(photos).length === 0) return;
+
+                        const validKeys = getCleanPhotoKeys(photos);
+                        if (validKeys.length === 0) return;
+
+                        activeModalPhotos = photos;
+                        activeModalIdKempu = idKempu;
+                        activeModalNoPo = noPo;
+
+                        const currentKey = selectedKey && photos[selectedKey] ? selectedKey : validKeys[0];
+                        const resolvedUrl = resolvePhotoUrl(photos[currentKey]);
+
+                        $('#photoViewerMainImg').attr('src', resolvedUrl);
+                        $('#btnPhotoViewerOpenRaw').attr('href', resolvedUrl);
+                        $('#photoViewerTitle').text(PHOTO_TITLES[currentKey] || getPhotoShortLabel(currentKey));
+                        $('#photoViewerSubtitle').text(`ID Kempu: ${idKempu} | No PO: ${noPo || '-'}`);
+
+                        const navContainer = $('#photoViewerNavButtons');
+                        navContainer.empty();
+
+                        validKeys.forEach(key => {
+                            const label = getPhotoShortLabel(key);
+                            const isBefore = key.startsWith('foto_before_');
+                            const isAfter = key.startsWith('foto_after_');
+                            const baseClass = isBefore ? 'btn-outline-primary' : (isAfter ? 'btn-outline-success' : 'btn-outline-secondary');
+                            const activeClass = isBefore ? 'btn-primary text-white' : (isAfter ? 'btn-success text-white' : 'btn-secondary text-white');
+                            const btnClass = (key === currentKey) ? activeClass : baseClass;
+
+                            navContainer.append(`
+                                <button type="button" id="photoBtn_${key}" data-key="${key}" class="btn btn-sm ${btnClass} px-2" onclick="switchPhotoViewerTab('${key}')">
+                                    ${label}
+                                </button>
+                            `);
+                        });
+
+                        const modalEl = document.getElementById('modalPhotoViewer');
+                        let photoModal = bootstrap.Modal.getInstance(modalEl);
+                        if (!photoModal) {
+                            photoModal = new bootstrap.Modal(modalEl);
+                        }
+                        photoModal.show();
+                    };
+
+                    $('#modalPhotoViewer').on('hidden.bs.modal', function () {
+                        if ($('#modalQcDecision').hasClass('show')) {
+                            $('body').addClass('modal-open');
+                        } else {
+                            $('.modal-backdrop').remove();
+                            $('body').removeClass('modal-open').css('overflow', '');
+                        }
+                    });
 
                     const decisionModal = new bootstrap.Modal(document.getElementById('modalQcDecision'), {
                         backdrop: 'static',
@@ -989,6 +1161,114 @@
                                 $('#btnDecisionScrapPreCuci').prop('disabled', false).html(
                                     '<i class="ri-delete-bin-line me-1 text-danger"></i> Konfirmasi Scrap Kempu (Batas Maksimal 21x)'
                                 );
+                            }
+
+                            // Tampilkan foto dokumentasi filling jika ada / khusus qc-after-filling
+                            const photos = k.cycle_photos || k.photo_urls || k.photos || {};
+                            const cleanKeys = getCleanPhotoKeys(photos);
+                            const isAfterFillingContext = (QC_TYPE === 'qc-after-filling') || (k.qc_stage_context === 'after_filling');
+
+                            if (isAfterFillingContext || cleanKeys.length > 0) {
+                                $('#sectionQcFillingPhotos').removeClass('d-none');
+                                $('#badgeTotalQcPhotos').text(`${cleanKeys.length} Foto`);
+
+                                const photosJson = JSON.stringify(photos).replace(/"/g, '&quot;');
+                                const body = $('#bodyQcFillingPhotos');
+                                body.empty();
+
+                                function renderQcPhotoCard(key, defaultTitle, badgeType = 'info') {
+                                    const photoUrl = photos[key];
+                                    const title = PHOTO_TITLES[key] || defaultTitle;
+                                    const shortLabel = getPhotoShortLabel(key);
+
+                                    if (photoUrl) {
+                                        const resolvedUrl = resolvePhotoUrl(photoUrl);
+                                        return `
+                                            <div class="col-6 col-md-3">
+                                                <div class="gallery-photo-card shadow-sm h-100 border rounded bg-white">
+                                                    <div class="position-relative">
+                                                        <img src="${resolvedUrl}" class="gallery-photo-img rounded-top" onclick="openPhotoViewer('${k.id_kempu}', '${k.no_po || '-'}', ${photosJson}, '${key}')" alt="${title}" style="cursor: pointer; object-fit: cover; height: 100px; width: 100%;">
+                                                        <span class="badge bg-dark bg-opacity-75 text-white position-absolute top-0 end-0 m-1" style="font-size: 9px;">
+                                                            <i class="ri-zoom-in-line"></i> Zoom
+                                                        </span>
+                                                        <span class="badge bg-${badgeType} position-absolute bottom-0 start-0 m-1" style="font-size: 9px;">
+                                                            ${shortLabel}
+                                                        </span>
+                                                    </div>
+                                                    <div class="p-1 text-center bg-white border-top">
+                                                        <small class="fw-semibold text-dark d-block text-truncate" style="font-size: 10px;" title="${title}">${title}</small>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        `;
+                                    } else {
+                                        return `
+                                            <div class="col-6 col-md-3">
+                                                <div class="gallery-photo-card h-100 bg-light border border-dashed rounded d-flex flex-column align-items-center justify-content-center p-2 text-muted text-center" style="min-height: 125px;">
+                                                    <i class="ri-image-line fs-20 text-muted mb-1"></i>
+                                                    <small class="fw-medium text-dark" style="font-size: 10px;">${shortLabel}</small>
+                                                    <span class="badge bg-light text-muted border mt-1" style="font-size: 9px;">Belum Ada</span>
+                                                </div>
+                                            </div>
+                                        `;
+                                    }
+                                }
+
+                                const hasBeforeAfter = Object.keys(photos).some(k => k.startsWith('foto_before_') || k.startsWith('foto_after_'));
+
+                                if (hasBeforeAfter) {
+                                    let beforeCards = '';
+                                    let afterCards = '';
+                                    for (let i = 1; i <= 4; i++) {
+                                        beforeCards += renderQcPhotoCard(`foto_before_${i}`, `Before ${i}`, 'primary');
+                                        afterCards += renderQcPhotoCard(`foto_after_${i}`, `After ${i}`, 'success');
+                                    }
+
+                                    body.append(`
+                                        <div class="row g-2">
+                                            <div class="col-12">
+                                                <div class="card border border-primary-subtle shadow-none bg-light mb-2" style="border-radius: 8px;">
+                                                    <div class="card-header bg-primary bg-opacity-10 py-1 px-2 d-flex align-items-center justify-content-between border-bottom border-primary-subtle">
+                                                        <span class="fs-11 fw-bold text-primary">
+                                                            <i class="ri-camera-line me-1"></i> 1. Foto BEFORE Filling (Sebelum Pengisian)
+                                                        </span>
+                                                        <span class="badge bg-primary text-white" style="font-size: 9px;">4 Slot</span>
+                                                    </div>
+                                                    <div class="card-body p-2">
+                                                        <div class="row g-2">
+                                                            ${beforeCards}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="col-12">
+                                                <div class="card border border-success-subtle shadow-none bg-light mb-0" style="border-radius: 8px;">
+                                                    <div class="card-header bg-success bg-opacity-10 py-1 px-2 d-flex align-items-center justify-content-between border-bottom border-success-subtle">
+                                                        <span class="fs-11 fw-bold text-success">
+                                                            <i class="ri-camera-fill me-1"></i> 2. Foto AFTER Filling (Setelah Pengisian Selesai)
+                                                        </span>
+                                                        <span class="badge bg-success text-white" style="font-size: 9px;">4 Slot</span>
+                                                    </div>
+                                                    <div class="card-body p-2">
+                                                        <div class="row g-2">
+                                                            ${afterCards}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    `);
+                                } else if (cleanKeys.length > 0) {
+                                    let legacyCards = '';
+                                    for (let i = 1; i <= 4; i++) {
+                                        legacyCards += renderQcPhotoCard(`foto_${i}`, `Foto ${i}`, 'info');
+                                    }
+                                    body.append(`<div class="row g-2">${legacyCards}</div>`);
+                                } else {
+                                    body.html('<div class="text-center py-2 text-muted fs-12 fst-italic">Belum ada foto dokumentasi pengisian untuk kempu ini.</div>');
+                                }
+                            } else {
+                                $('#sectionQcFillingPhotos').addClass('d-none');
                             }
 
                             decisionModal.show();

@@ -61,7 +61,7 @@
                     @endphp
                     <div class="col-xl-3 col-lg-3 col-md-4 col-sm-10">
                         <a href="{{ route('kempu.produksi.scan', $key) }}"
-                            class="card card-animate text-decoration-none shadow-sm h-100 {{ $key === 'prod-force' ? 'border border-danger border-2' : '' }}">
+                            class="card card-animate text-decoration-none shadow-sm h-100">
                             <div
                                 class="card-body p-4 text-center d-flex flex-column align-items-center justify-content-center">
                                 <!-- Circular Icon -->
