@@ -42,7 +42,7 @@
                 align-items: center;
                 border-radius: 10px;
                 margin: 0 auto 24px auto;
-                max-width: 900px;
+                max-width: 1080px;
                 box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.3);
                 flex-wrap: wrap;
                 gap: 12px;
@@ -322,6 +322,64 @@
             }
 
             /* ========================================================
+               MODE KERTAS A4 FULL (1 LABEL PENUH PER LEMBAR A4)
+               ======================================================== */
+            body.paper-mode-a4-full .sheet-a4 {
+                display: contents !important;
+            }
+
+            body.paper-mode-a4-full .cut-line {
+                display: none !important;
+            }
+
+            body.paper-mode-a4-full .a5-slot {
+                background: #ffffff;
+                width: 210mm;
+                height: 297mm;
+                max-height: 297mm;
+                box-shadow: 0 12px 24px -4px rgba(0, 0, 0, 0.4);
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                padding: 6mm;
+                box-sizing: border-box;
+            }
+
+            body.paper-mode-a4-full .label-card {
+                border: 5px solid #000000;
+                border-radius: 20px;
+                padding: 24px 20px;
+                gap: 28px;
+            }
+
+            body.paper-mode-a4-full .id-kempu-val {
+                font-size: 200px;
+                font-weight: 1000;
+                letter-spacing: 2px;
+                line-height: 1;
+                max-width: 100%;
+                white-space: nowrap;
+            }
+
+            body.paper-mode-a4-full .qr-wrapper {
+                width: 460px;
+                height: 460px;
+                padding: 12px;
+                border: 4px solid #000000;
+                border-radius: 16px;
+            }
+
+            body.paper-mode-a4-full .label-watermark-meta {
+                font-size: 16px;
+                gap: 14px;
+                margin-top: 12px;
+            }
+
+            body.paper-mode-a4-full .label-watermark-meta .meta-sep {
+                font-size: 15px;
+            }
+
+            /* ========================================================
                PRINT MEDIA STYLING
                ======================================================== */
             @media print {
@@ -422,6 +480,45 @@
                     box-shadow: none !important;
                 }
 
+                /* Print: Kertas A4 Full (1 Label Penuh per Lembar A4) */
+                body.paper-mode-a4-full .sheet-a4 {
+                    display: contents !important;
+                }
+
+                body.paper-mode-a4-full .cut-line {
+                    display: none !important;
+                }
+
+                body.paper-mode-a4-full .a5-slot {
+                    background: #ffffff !important;
+                    box-shadow: none !important;
+                    width: 100% !important;
+                    height: 288mm !important;
+                    max-height: 288mm !important;
+                    padding: 2mm 0 !important;
+                    page-break-after: always !important;
+                    break-after: page !important;
+                    page-break-inside: avoid !important;
+                    break-inside: avoid !important;
+                    display: flex !important;
+                    align-items: center !important;
+                    justify-content: center !important;
+                    box-sizing: border-box !important;
+                    margin: 0 !important;
+                }
+
+                body.paper-mode-a4-full .sheets-container>.sheet-a4:last-child>.a5-slot:last-child,
+                body.paper-mode-a4-full .sheet-a4:last-of-type .a5-slot:last-of-type {
+                    page-break-after: auto !important;
+                    break-after: auto !important;
+                }
+
+                body.paper-mode-a4-full .label-card {
+                    border: 5px solid #000000 !important;
+                    height: 100% !important;
+                    box-shadow: none !important;
+                }
+
                 .label-watermark-meta {
                     color: #333333 !important;
                     background: transparent !important;
@@ -444,7 +541,7 @@
         <!-- TOP CONTROLS (TIDAK TERCETAK) -->
         <div class="no-print-bar">
             <div class="bar-info">
-                <div class="bar-title">&#128438; Cetak Label QR Code Kempu (Ukuran A5)</div>
+                <div class="bar-title" id="barTitle">&#128438; Cetak Label QR Code Kempu (Ukuran A5)</div>
                 <div class="bar-subtitle">
                     Total: <strong>{{ $kempuList->count() }} Label</strong> &bull;
                     <span id="pageCountLabel">Estimasi: {{ ceil($kempuList->count() / 2) }} Lembar Kertas A4</span>
@@ -456,6 +553,9 @@
                 <div class="paper-toggle-group" title="Pilih ukuran kertas yang ada pada printer Anda">
                     <button type="button" class="paper-btn active" id="btnModeA4" onclick="setPaperSize('A4')">
                         &#128196; Kertas A4 (2 Label / Lembar)
+                    </button>
+                    <button type="button" class="paper-btn" id="btnModeA4Full" onclick="setPaperSize('A4_FULL')">
+                        &#128462; A4 Full (1 Label / Lembar)
                     </button>
                     <button type="button" class="paper-btn" id="btnModeA5" onclick="setPaperSize('A5')">
                         &#128195; Kertas A5 (1 Label / Lembar)
@@ -559,8 +659,8 @@
                 @foreach ($kempuList as $kempu)
                     new QRCode(document.getElementById("qr-{{ $kempu->id }}"), {
                         text: "{{ $kempu->id_kempu }}",
-                        width: 200,
-                        height: 200,
+                        width: 480,
+                        height: 480,
                         colorDark: "#000000",
                         colorLight: "#ffffff",
                         correctLevel: QRCode.CorrectLevel.H
@@ -569,8 +669,11 @@
 
                 // Auto trigger print / preset paper jika dibuka dengan parameter url
                 const urlParams = new URLSearchParams(window.location.search);
-                if (urlParams.get('paper') === 'A5') {
+                const presetPaper = (urlParams.get('paper') || '').toUpperCase();
+                if (presetPaper === 'A5') {
                     setPaperSize('A5');
+                } else if (presetPaper === 'A4_FULL' || presetPaper === 'A4-FULL' || presetPaper === 'A4FULL') {
+                    setPaperSize('A4_FULL');
                 }
                 if (urlParams.get('auto') === '1') {
                     setTimeout(() => {
@@ -684,9 +787,37 @@
                         jsPDF
                     } = window.jspdf;
                     const isA5 = document.body.classList.contains('paper-mode-a5');
+                    const isA4Full = document.body.classList.contains('paper-mode-a4-full');
                     const nowStr = new Date().toISOString().slice(0, 10);
 
-                    if (isA5) {
+                    if (isA4Full) {
+                        const pdf = new jsPDF({
+                            orientation: 'portrait',
+                            unit: 'mm',
+                            format: 'a4'
+                        });
+                        const slots = document.querySelectorAll('.a5-slot');
+                        for (let i = 0; i < slots.length; i++) {
+                            if (btnPdf) btnPdf.innerHTML = `&#9203; Memproses PDF (${i + 1}/${slots.length})...`;
+                            const slot = slots[i];
+                            const canvas = await html2canvas(slot, {
+                                scale: 2,
+                                useCORS: true,
+                                backgroundColor: '#ffffff',
+                                logging: false,
+                                onclone: (clonedDoc) => {
+                                    clonedDoc.querySelectorAll('.a5-slot').forEach(el => {
+                                        el.style.boxShadow = 'none';
+                                        el.style.margin = '0';
+                                    });
+                                }
+                            });
+                            const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                            if (i > 0) pdf.addPage('a4', 'portrait');
+                            pdf.addImage(imgData, 'JPEG', 0, 0, 210, 297);
+                        }
+                        pdf.save(`QR_Kempu_A4_Full_${nowStr}.pdf`);
+                    } else if (isA5) {
                         const pdf = new jsPDF({
                             orientation: 'landscape',
                             unit: 'mm',
@@ -754,19 +885,44 @@
                 }
             }
 
-            // 4. Fungsi Toggle Ukuran Kertas (A4 / A5)
+            // Auto-fit font ID Kempu pada mode A4 Full jika jumlah digit panjang (mis. 10 digit) agar tetap 200px untuk ID pendek & tidak terpotong border
+            function fitIdKempuFonts() {
+                const isA4Full = document.body.classList.contains('paper-mode-a4-full');
+                document.querySelectorAll('.id-kempu-val').forEach(el => {
+                    el.style.fontSize = '';
+                    if (!isA4Full) return;
+
+                    const card = el.closest('.label-card');
+                    if (!card) return;
+                    const maxWidth = card.clientWidth - 40;
+                    if (maxWidth <= 0) return;
+
+                    let size = 200;
+                    el.style.fontSize = size + 'px';
+                    if (el.scrollWidth > maxWidth) {
+                        size = Math.max(96, Math.floor(size * (maxWidth / el.scrollWidth)));
+                        el.style.fontSize = size + 'px';
+                    }
+                });
+            }
+
+            // 4. Fungsi Toggle Ukuran Kertas (A4 / A4 Full / A5)
             function setPaperSize(size) {
                 const pageStyle = document.getElementById('page-style');
                 const btnA4 = document.getElementById('btnModeA4');
+                const btnA4Full = document.getElementById('btnModeA4Full');
                 const btnA5 = document.getElementById('btnModeA5');
+                const barTitle = document.getElementById('barTitle');
                 const pageCountLabel = document.getElementById('pageCountLabel');
                 const totalItems = {{ $kempuList->count() }};
 
-                if (size === 'A5') {
-                    document.body.classList.remove('paper-mode-a4');
-                    document.body.classList.add('paper-mode-a5');
+                document.body.classList.remove('paper-mode-a4', 'paper-mode-a4-full', 'paper-mode-a5');
+                btnA4.classList.remove('active');
+                btnA4Full.classList.remove('active');
+                btnA5.classList.remove('active');
 
-                    btnA4.classList.remove('active');
+                if (size === 'A5') {
+                    document.body.classList.add('paper-mode-a5');
                     btnA5.classList.add('active');
 
                     pageStyle.innerHTML = `
@@ -775,12 +931,22 @@
                             margin: 4mm 5mm;
                         }
                     `;
+                    if (barTitle) barTitle.innerHTML = '&#128438; Cetak Label QR Code Kempu (Ukuran A5)';
                     pageCountLabel.innerText = `Estimasi: ${totalItems} Lembar Kertas A5`;
-                } else {
-                    document.body.classList.remove('paper-mode-a5');
-                    document.body.classList.add('paper-mode-a4');
+                } else if (size === 'A4_FULL') {
+                    document.body.classList.add('paper-mode-a4-full');
+                    btnA4Full.classList.add('active');
 
-                    btnA5.classList.remove('active');
+                    pageStyle.innerHTML = `
+                        @page {
+                            size: A4 portrait;
+                            margin: 4mm 5mm;
+                        }
+                    `;
+                    if (barTitle) barTitle.innerHTML = '&#128438; Cetak Label QR Code Kempu (Ukuran A4 Full)';
+                    pageCountLabel.innerText = `Estimasi: ${totalItems} Lembar Kertas A4 (Full)`;
+                } else {
+                    document.body.classList.add('paper-mode-a4');
                     btnA4.classList.add('active');
 
                     pageStyle.innerHTML = `
@@ -789,8 +955,11 @@
                             margin: 4mm 5mm;
                         }
                     `;
+                    if (barTitle) barTitle.innerHTML = '&#128438; Cetak Label QR Code Kempu (Ukuran A5)';
                     pageCountLabel.innerText = `Estimasi: ${Math.ceil(totalItems / 2)} Lembar Kertas A4`;
                 }
+
+                requestAnimationFrame(fitIdKempuFonts);
             }
         </script>
     </body>
