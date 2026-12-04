@@ -792,75 +792,164 @@
                 border-top: 1px solid var(--km-border);
             }
 
-            .timeline-wrap {
+            .km-timeline-wrap {
                 position: relative;
-                padding-left: 26px;
+                padding-left: 28px;
+                width: 100%;
             }
 
-            .timeline-wrap::before {
+            .km-timeline-wrap::before {
                 content: '';
                 position: absolute;
-                left: 8px;
-                top: 6px;
-                bottom: 6px;
+                left: 9px;
+                top: 14px;
+                bottom: 14px;
                 width: 2px;
                 background: var(--km-border-strong);
             }
 
-            .timeline-item {
+            .km-timeline-item {
                 position: relative;
-                padding-bottom: 16px;
+                width: 100%;
+                padding-bottom: 12px;
             }
 
-            .timeline-item:last-child {
+            .km-timeline-item:last-child {
                 padding-bottom: 0;
             }
 
-            .timeline-bullet {
+            .km-timeline-bullet {
                 position: absolute;
-                left: -23px;
-                top: 4px;
+                left: -24px;
+                top: 14px;
                 width: 12px;
                 height: 12px;
                 border-radius: 50%;
                 background: #4f46e5;
                 border: 2px solid var(--km-surface);
                 box-shadow: 0 0 0 2px rgba(79, 70, 229, .35);
+                z-index: 1;
             }
 
-            .timeline-bullet.bullet-danger {
+            .km-timeline-bullet.bullet-danger {
                 background: #ef4444;
                 box-shadow: 0 0 0 2px rgba(239, 68, 68, .35);
             }
 
-            .timeline-bullet.bullet-warn {
+            .km-timeline-bullet.bullet-warn {
                 background: #f59e0b;
                 box-shadow: 0 0 0 2px rgba(245, 158, 11, .35);
             }
 
-            .timeline-bullet.bullet-ok {
+            .km-timeline-bullet.bullet-ok {
                 background: #10b981;
                 box-shadow: 0 0 0 2px rgba(16, 185, 129, .35);
             }
 
-            .timeline-bullet.bullet-info {
+            .km-timeline-bullet.bullet-info {
                 background: #0ea5e9;
                 box-shadow: 0 0 0 2px rgba(14, 165, 233, .35);
             }
 
-            .timeline-bullet.bullet-hold {
+            .km-timeline-bullet.bullet-hold {
                 background: #f97316;
                 box-shadow: 0 0 0 2px rgba(249, 115, 22, .35);
             }
 
-            .timeline-bullet.bullet-repro {
+            .km-timeline-bullet.bullet-repro {
                 background: #c026d3;
                 box-shadow: 0 0 0 2px rgba(192, 38, 211, .35);
             }
 
-            .timeline-bullet.bullet-neutral {
+            .km-timeline-bullet.bullet-neutral {
                 background: #64748b;
                 box-shadow: 0 0 0 2px rgba(100, 116, 139, .35);
+            }
+
+            .km-timeline-card {
+                width: 100%;
+                background: var(--km-surface-soft);
+                border: 1px solid var(--km-border);
+                border-radius: 12px;
+                padding: 12px 16px;
+                transition: border-color .15s ease, box-shadow .15s ease;
+            }
+
+            .km-timeline-card:hover {
+                border-color: var(--km-border-strong);
+                box-shadow: 0 4px 12px rgba(15, 23, 42, .06);
+            }
+
+            .km-timeline-head {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                padding-bottom: 8px;
+                border-bottom: 1px dashed var(--km-border);
+            }
+
+            .km-timeline-badges {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px;
+            }
+
+            .km-timeline-time {
+                font-size: 11px;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+                color: var(--km-muted);
+                white-space: nowrap;
+                display: inline-flex;
+                align-items: center;
+                gap: 4px;
+            }
+
+            .km-timeline-meta {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px 16px;
+                margin-top: 8px;
+                font-size: 11.5px;
+                color: var(--km-muted);
+            }
+
+            .km-timeline-meta-item {
+                display: inline-flex;
+                align-items: center;
+                gap: 5px;
+            }
+
+            .km-timeline-meta-item i {
+                font-size: 13px;
+                opacity: .75;
+            }
+
+            .km-timeline-notes {
+                margin-top: 8px;
+                padding: 7px 11px;
+                border-radius: 8px;
+                background: var(--km-surface);
+                border: 1px solid var(--km-border);
+                border-left: 3px solid var(--km-border-strong);
+                font-size: 11.5px;
+                color: var(--km-muted);
+            }
+
+            .km-timeline-photos {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 10px;
+            }
+
+            .km-timeline-photos .mini-thumb {
+                width: 52px;
+                height: 52px;
+                border-radius: 8px;
             }
 
             .cycle-photo-card {
@@ -1848,7 +1937,7 @@
 
                             {{-- Tab 2: Audit Trail Timeline --}}
                             <div class="tab-pane fade" id="tabTimelinePane" role="tabpanel">
-                                <div class="timeline-wrap" id="modalTimelineContainer">
+                                <div class="km-timeline-wrap" id="modalTimelineContainer">
                                     <div class="text-center py-4 km-text-muted">Memuat riwayat pergerakan...</div>
                                 </div>
                             </div>
@@ -3328,34 +3417,34 @@
                                                 .operator_display_name + ' (' + h
                                                 .created_at + ')',
                                         }));
-                                        hPhotosHtml = '<div class="d-flex flex-wrap gap-2 mt-2">';
+                                        hPhotosHtml = '<div class="km-timeline-photos">';
                                         h.photos.forEach(function(p, pi) {
                                             hPhotosHtml +=
-                                                `<img src="${esc(p.url)}" class="mini-thumb btn-open-lightbox" style="width:44px; height:44px" data-gallery="${gKey}" data-index="${pi}" loading="lazy" title="${esc(p.label)}">`;
+                                                `<img src="${esc(p.url)}" class="mini-thumb btn-open-lightbox" data-gallery="${gKey}" data-index="${pi}" loading="lazy" title="${esc(p.label)}">`;
                                         });
                                         hPhotosHtml += '</div>';
                                     }
 
                                     tHtml += `
-                                    <div class="timeline-item">
-                                        <div class="timeline-bullet ${bulletCls}"></div>
-                                        <div class="p-2 px-3 rounded-3 km-surface-soft border">
-                                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
-                                                <div class="d-flex flex-wrap align-items-center gap-1">
+                                    <div class="km-timeline-item">
+                                        <div class="km-timeline-bullet ${bulletCls}"></div>
+                                        <div class="km-timeline-card">
+                                            <div class="km-timeline-head">
+                                                <div class="km-timeline-badges">
                                                     ${stageTagHtml}
                                                     ${actionBadgeHtml}
                                                     ${h.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
                                                     ${resBadgeHtml}
                                                 </div>
-                                                <span class="km-text-muted fs-11">${esc(h.created_at)}</span>
+                                                <span class="km-timeline-time"><i class="ri-time-line"></i>${esc(h.created_at)}</span>
                                             </div>
-                                            <div class="fs-11 km-text-muted d-flex flex-wrap gap-2">
-                                                <span>Rute: <strong class="km-text-strong">${esc(h.from_location)} → ${esc(h.to_location)}</strong></span>
-                                                <span>&bull; Operator: <strong class="km-text-strong">${esc(h.operator_display_name)}</strong></span>
-                                                <span>&bull; Siklus: <strong class="km-text-strong">${h.reused_count}x</strong></span>
-                                                ${h.no_po ? '<span>&bull; PO: <strong class="km-text-strong">' + esc(h.no_po) + '</strong></span>' : ''}
+                                            <div class="km-timeline-meta">
+                                                <span class="km-timeline-meta-item"><i class="ri-route-line text-primary"></i><span>Rute: <strong class="km-text-strong">${esc(h.from_location)}</strong> <i class="ri-arrow-right-line mx-1"></i> <strong class="km-text-strong">${esc(h.to_location)}</strong></span></span>
+                                                <span class="km-timeline-meta-item"><i class="ri-user-3-line text-info"></i><span>Operator: <strong class="km-text-strong">${esc(h.operator_display_name)}</strong></span></span>
+                                                <span class="km-timeline-meta-item"><i class="ri-refresh-line text-success"></i><span>Siklus: <strong class="km-text-strong">${h.reused_count}x</strong></span></span>
+                                                ${h.no_po ? '<span class="km-timeline-meta-item"><i class="ri-shopping-bag-3-line text-warning"></i><span>PO: <strong class="km-text-strong font-monospace">' + esc(h.no_po) + '</strong></span></span>' : ''}
                                             </div>
-                                            ${h.notes ? '<div class="mt-2 p-2 rounded km-surface border fs-11 km-text-muted">' + esc(h.notes) + '</div>' : ''}
+                                            ${h.notes ? '<div class="km-timeline-notes"><i class="ri-sticky-note-line me-1"></i>' + esc(h.notes) + '</div>' : ''}
                                             ${hPhotosHtml}
                                         </div>
                                     </div>
