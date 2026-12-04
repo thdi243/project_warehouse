@@ -110,12 +110,12 @@ class ApiVehicleController extends Controller
                 }
 
                 // Jam kedatangan: checkin Pos 1 Security -> Timbangan -> Created At
-                $arrivalTime = $tx->checkin_pos1 ?: ($tx->check_in_time ?: ($tx->activeTracking ? $tx->activeTracking->arrival_time : $tx->created_at));
+                $arrivalTime = $tx->check_in_time ?: $tx->created_at;
 
                 return [
                     'no_spb'         => $tx->no_spb,
                     'no_pol'         => $tx->vehicle ? $tx->vehicle->no_pol : null,
-                    'jam_kedatangan' => $arrivalTime ? $arrivalTime->format('Y-m-d H:i:s') : null,
+                    'jam_kedatangan' => $arrivalTime ? $arrivalTime->format('d-m-Y H:i:s') : null,
                     'area'           => $area,
                     'vendor'         => $tx->vendor,
                     'driver'         => $tx->nama_driver,
