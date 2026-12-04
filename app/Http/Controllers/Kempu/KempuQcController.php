@@ -1314,6 +1314,9 @@ class KempuQcController extends Controller
             $kempu->load('main');
         }
 
+        // Auto-sync jika kempu masih berstatus PROD_CUCI_KEMPU namun sudah lewat H+3 (kadaluarsa) -> pindah ke QC_PRE_CUCI_PENDING
+        KempuProduksiController::syncExpiredCuciStatus($kempu);
+
         $currentLoc = strtoupper(trim($kempu->main?->current_location ?? $kempu->current_location ?? ''));
         $currentSt  = strtoupper(trim($kempu->main?->current_status ?? $kempu->current_status ?? ''));
 
@@ -1517,6 +1520,9 @@ class KempuQcController extends Controller
             ], 404);
         }
 
+        // Auto-sync jika kempu masih berstatus PROD_CUCI_KEMPU namun sudah lewat H+3 (kadaluarsa) -> pindah ke QC_PRE_CUCI_PENDING
+        KempuProduksiController::syncExpiredCuciStatus($kempu);
+
         $fromLocation  = strtoupper(trim($kempu->main?->current_location ?? $kempu->current_location ?? MasterKempuModel::LOC_WPM));
         $currentStatus = strtoupper(trim($kempu->main?->current_status ?? $kempu->current_status ?? MasterKempuModel::STATUS_REGISTERED));
         $currentReused = (int)($kempu->main?->reused_count ?? 0);
@@ -1588,7 +1594,9 @@ class KempuQcController extends Controller
                 $actionTitle  = 'Cek Pre Cuci Scrap (Batas Maksimal 21x)';
                 $notes        = $notes ?: "Scrap Kempu di QC Pre Cuci - Telah mencapai batas maksimal siklus pemakaian {$currentReused}/21x";
             } elseif ($decision === 'OK') {
-                if ($currentReused >= 21) {
+                $isExpiredRewash = KempuProduksiController::isExpiredCuciRewash($kempu);
+                // Jika siklus >= 21x dan BUKAN cuci ulang pasca expired (> H+3) (yang tidak menambah Reused), wajib SCRAP kecuali ada override manual
+                if ($currentReused >= 21 && !($currentReused === 21 && $isExpiredRewash)) {
                     $manualReused = $request->input('manual_reused', $request->input('custom_reused', $request->input('reused_count')));
                     if ($manualReused === null || $manualReused === '') {
                         return response()->json([

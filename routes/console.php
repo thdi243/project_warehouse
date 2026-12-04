@@ -35,6 +35,9 @@ Schedule::command('wrm:sync-stock-by-date')->dailyAt('23:59');
 // Auto update status kempu dari WFG_TRANSFER_OUT_TO_PAS ke PAS_TRANSFER_IN_FROM_BAS setelah H+1 (24 jam)
 Schedule::command('kempu:auto-transfer-in-pas')->hourly();
 
+// Auto kembalikan status kempu PROD_CUCI_KEMPU yang kadaluarsa (> H+3) ke QC_PRE_CUCI_PENDING
+Schedule::command('kempu:expire-cuci-kempu')->hourly();
+
 // Monitoring SLA Kendaraan: Overdue proses bongkar/muat > 2 jam
 // Berjalan setiap 5 menit pada jam operasional shift (07:00 - 23:59), jeda pada jam 00:00 - 06:59
 Schedule::call(function () {

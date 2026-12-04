@@ -64,11 +64,8 @@ class KempuProduksiController extends Controller
                     'QC Pre Cuci Release',
                     'QC Pre Cuci Passed',
                     'QC Pre Cuci Lolos (OK)',
-                    MasterKempuModel::STATUS_PROD_CUCI_KEMPU,
-                    'CUCI_KEMPU_COMPLETED',
-                    'Cuci Kempu Selesai',
                 ],
-                'description'     => 'Pencucian dan pembersihan kempu yang telah dinyatakan lolos QC Pre Cuci atau pencucian ulang kempu yang kadaluarsa (> H+3).',
+                'description'     => 'Pencucian dan pembersihan kempu yang telah dinyatakan lolos QC Pre Cuci (termasuk cuci ulang kempu kadaluarsa > H+3 setelah lolos cek ulang QC Pre Cuci tanpa menambah Reused).',
             ],
             'scan-1-filling-kempu' => [
                 'key'             => 'scan-1-filling-kempu',
@@ -315,19 +312,22 @@ class KempuProduksiController extends Controller
      * Memeriksa riwayat waktu Cuci Kempu dan menghitung selisih hari (H+X)
      * Aturan SOP:
      * - Wajib H+1 setelah Cuci Kempu baru bisa di-Filling (H+0 belum bisa)
-     * - Maksimal H+3 setelah Cuci Kempu. Jika > H+3 maka kadaluarsa dan WAJIB dicuci ulang.
+     * - Maksimal H+3 setelah Cuci Kempu. Jika > H+3 maka kadaluarsa, status kembali ke QC_PRE_CUCI_PENDING
+     *   untuk cek ulang oleh Tim QC sebelum dicuci ulang (cuci ulang tidak menambah Reused).
      */
     public static function getCuciKempuTiming($kempu): array
     {
-        // 1. Cari riwayat Cuci Kempu terbaru dari tracking history
+        // 1. Cari riwayat Cuci Kempu Produksi terbaru dari tracking history
         $cuciLog = KempuTrackingHistoryModel::where(function ($q) use ($kempu) {
             $q->where('kempu_master_id', $kempu->id)
                 ->orWhere('id_kempu', $kempu->id_kempu);
         })
+            ->whereIn('stage', ['PRODUKSI', 'PRODUKSI_FORCE'])
+            ->where('action_result', '!=', 'EXPIRED_CUCI')
             ->where(function ($q) {
                 $q->where('action', 'Cuci Kempu')
-                    ->orWhere('action', 'LIKE', '%Cuci Kempu%')
-                    ->orWhere('action', 'LIKE', '%cuci%');
+                    ->orWhere('action', 'LIKE', 'Cuci Kempu%')
+                    ->orWhere('action', 'LIKE', '%Cuci Kempu Selesai%');
             })
             ->latest('id')
             ->first();
@@ -335,7 +335,13 @@ class KempuProduksiController extends Controller
         $cuciAt = null;
         if ($cuciLog && $cuciLog->created_at) {
             $cuciAt = Carbon::parse($cuciLog->created_at);
-        } elseif ($kempu->main?->last_action && stripos($kempu->main->last_action, 'cuci') !== false && $kempu->main->last_scanned_at) {
+        } elseif (
+            $kempu->main?->last_action &&
+            stripos($kempu->main->last_action, 'cuci') !== false &&
+            stripos($kempu->main->last_action, 'pre cuci') === false &&
+            stripos($kempu->main->last_action, 'expired') === false &&
+            $kempu->main->last_scanned_at
+        ) {
             $cuciAt = Carbon::parse($kempu->main->last_scanned_at);
         } elseif ($kempu->main?->last_scanned_at && in_array($kempu->main->current_status, [
             MasterKempuModel::STATUS_CUCI_KEMPU_COMPLETED,
@@ -392,7 +398,7 @@ class KempuProduksiController extends Controller
                 'message'        => "Flow Salah! Kempu baru dicuci hari ini (Wajib H+1, mulai besok {$earliestDate}).",
             ];
         } elseif ($diffDays > 3) {
-            // > H+3 (Sudah lebih dari 3 hari, kadaluarsa dan wajib cuci ulang)
+            // > H+3 (Sudah lebih dari 3 hari, kadaluarsa -> kembali ke QC Pre Cuci Pending)
             return [
                 'has_cuci'       => true,
                 'cuci_at'        => $cuciAt->toDateTimeString(),
@@ -403,7 +409,7 @@ class KempuProduksiController extends Controller
                 'max_date'       => $maxDate,
                 'status'         => 'EXPIRED',
                 'is_valid_time'  => false,
-                'message'        => "Flow Salah! Masa higienis kempu kadaluarsa (> H+3). Kempu wajib scan Cuci Kempu ulang.",
+                'message'        => "Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3, dicuci {$cuciDateStr}). Kempu dialihkan ke QC_PRE_CUCI_PENDING dan wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.",
             ];
         } else {
             // H+1, H+2, H+3 (Memenuhi syarat)
@@ -420,6 +426,134 @@ class KempuProduksiController extends Controller
                 'message'        => null,
             ];
         }
+    }
+
+    /**
+     * Cek apakah suatu status merupakan status selesai Cuci Kempu.
+     */
+    public static function isCuciKempuStatus(?string $status): bool
+    {
+        $status = trim((string) $status);
+        if ($status === '') {
+            return false;
+        }
+
+        foreach ([
+            MasterKempuModel::STATUS_PROD_CUCI_KEMPU,
+            MasterKempuModel::STATUS_CUCI_KEMPU_COMPLETED,
+            'PROD_CUCI_KEMPU',
+            'CUCI_KEMPU_COMPLETED',
+            'Cuci Kempu Selesai',
+        ] as $st) {
+            if (strcasecmp($status, $st) === 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Cek apakah kempu sedang dalam siklus Cuci Ulang pasca kadaluarsa (> H+3),
+     * sehingga saat scan Cuci Kempu ulang nanti nilai reused_count TIDAK bertambah (+0).
+     */
+    public static function isExpiredCuciRewash($kempu): bool
+    {
+        if (!$kempu || !$kempu->id) {
+            return false;
+        }
+
+        $lastExpiredLog = KempuTrackingHistoryModel::where(function ($q) use ($kempu) {
+            $q->where('kempu_master_id', $kempu->id)
+                ->orWhere('id_kempu', $kempu->id_kempu);
+        })
+            ->where(function ($q) {
+                $q->where('action_result', 'EXPIRED_CUCI')
+                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.is_expired_cuci_rewash')) = 'true'");
+            })
+            ->latest('id')
+            ->first();
+
+        if (!$lastExpiredLog) {
+            return false;
+        }
+
+        $resolvedAfterExpired = KempuTrackingHistoryModel::where(function ($q) use ($kempu) {
+            $q->where('kempu_master_id', $kempu->id)
+                ->orWhere('id_kempu', $kempu->id_kempu);
+        })
+            ->where('id', '>', $lastExpiredLog->id)
+            ->where('action_result', '!=', 'EXPIRED_CUCI')
+            ->whereIn('stage', ['PRODUKSI', 'PRODUKSI_FORCE'])
+            ->where(function ($aq) {
+                $aq->where('action', 'Cuci Kempu')
+                    ->orWhere('action', 'LIKE', 'Cuci Kempu%')
+                    ->orWhere('action', 'LIKE', '%Cuci Kempu Selesai%')
+                    ->orWhere('action', 'LIKE', '%Filling Kempu%')
+                    ->orWhere('action', 'LIKE', '%Transfer in from WPM%');
+            })
+            ->exists();
+
+        return !$resolvedAfterExpired;
+    }
+
+    /**
+     * Sinkronisasi otomatis: jika kempu berstatus PROD_CUCI_KEMPU dan sudah lewat H+3 (EXPIRED),
+     * pindahkan state ke QC_PRE_CUCI_PENDING tanpa menambah reused_count dan catat di history.
+     * Mengembalikan true jika status baru saja ditransisikan ke QC_PRE_CUCI_PENDING.
+     */
+    public static function syncExpiredCuciStatus($kempu, bool $fromScheduler = false): bool
+    {
+        if (!$kempu || !$kempu->main) {
+            return false;
+        }
+
+        if (strcasecmp($kempu->status ?? '', 'nonaktif') === 0) {
+            return false;
+        }
+
+        $currentStatus = trim($kempu->main->current_status ?? '');
+        if (!self::isCuciKempuStatus($currentStatus)) {
+            return false;
+        }
+
+        $timing = self::getCuciKempuTiming($kempu);
+        if (($timing['status'] ?? '') !== 'EXPIRED') {
+            return false;
+        }
+
+        DB::transaction(function () use ($kempu, $currentStatus, $timing, $fromScheduler) {
+            $kempu->main->update([
+                'current_status'   => MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING,
+                'current_location' => MasterKempuModel::LOC_PRODUKSI,
+                'last_action'      => 'Expired Cuci Kempu (> H+3) - Menunggu QC Pre Cuci',
+                'last_scanned_at'  => now(),
+            ]);
+
+            KempuTrackingHistoryModel::create([
+                'kempu_master_id' => $kempu->id,
+                'id_kempu'        => $kempu->id_kempu,
+                'stage'           => 'PRODUKSI',
+                'action'          => 'Expired Cuci Kempu (> H+3) - Kembali ke QC Pre Cuci',
+                'action_result'   => 'EXPIRED_CUCI',
+                'from_location'   => MasterKempuModel::LOC_PRODUKSI,
+                'to_location'     => MasterKempuModel::LOC_QC_PROSES,
+                'reused_count'    => (int)($kempu->main->reused_count ?? 0),
+                'condition'       => $kempu->main->condition ?? 'OK',
+                'notes'           => "Masa higienis Cuci Kempu kadaluarsa ({$timing['h_label']}, cuci terakhir {$timing['cuci_date']}). Status dikembalikan ke QC_PRE_CUCI_PENDING untuk pengecekan ulang oleh Tim QC (cuci ulang tidak menambah Reused).",
+                'metadata'        => [
+                    'is_expired_cuci_rewash' => true,
+                    'auto_schedule'          => $fromScheduler,
+                    'previous_status'        => $currentStatus,
+                    'cuci_date'              => $timing['cuci_date'] ?? null,
+                    'diff_days'              => $timing['diff_days'] ?? null,
+                ],
+                'created_by'      => Auth::id(),
+            ]);
+        });
+
+        $kempu->main->refresh();
+        return true;
     }
 
     /**
@@ -463,6 +597,12 @@ class KempuProduksiController extends Controller
             return ['valid' => false, 'message' => 'Tipe proses Produksi tidak valid.'];
         }
 
+        // Jika kempu berstatus PROD_CUCI_KEMPU dan sudah > H+3, otomatis alihkan ke QC_PRE_CUCI_PENDING
+        $justExpired     = self::syncExpiredCuciStatus($kempu);
+        $currentStatus   = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
+        $currentLocation = trim($kempu->main?->current_location ?? $kempu->current_location ?? '');
+        $isExpiredRewash = $justExpired || self::isExpiredCuciRewash($kempu);
+
         $card = $cards[$cardKey];
         $allowedStatuses = $card['target_statuses'];
 
@@ -481,6 +621,63 @@ class KempuProduksiController extends Controller
             }
         }
 
+        // Khusus Filling Kempu: jika kempu kadaluarsa (> H+3) dan belum selesai proses cek QC Pre Cuci + cuci ulang,
+        // selalu tampilkan notifikasi expired yang jelas agar Produksi mengarahkannya ke Tim QC Pre Cuci dulu.
+        if ($cardKey === 'scan-1-filling-kempu' && $isExpiredRewash) {
+            if (in_array(strtoupper($currentStatus), [
+                MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING,
+                MasterKempuModel::STATUS_QC_PRE_CUCI_HOLD,
+                'QC_PRE_CUCI_PENDING',
+                'QC_PRE_CUCI_HOLD',
+            ])) {
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3). Status kempu telah dikembalikan ke QC_PRE_CUCI_PENDING — wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.',
+                ];
+            }
+
+            if (in_array(strtoupper($currentStatus), [
+                MasterKempuModel::STATUS_QC_PRE_CUCI_RELEASE,
+                MasterKempuModel::STATUS_QC_PRE_CUCI_PASSED,
+                'QC_PRE_CUCI_RELEASE',
+                'QC_PRE_CUCI_PASSED',
+            ])) {
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Kempu pasca kadaluarsa (> H+3) sudah lolos QC Pre Cuci. Silakan lakukan scan Cuci Kempu ulang terlebih dahulu (tidak menambah Reused) sebelum proses Filling.',
+                ];
+            }
+        }
+
+        // Khusus Cuci Kempu:
+        // - Jika masih PROD_CUCI_KEMPU (H+0 s/d H+3): tolak karena duplikat (masa higienis masih berlaku).
+        // - Jika sudah expired (> H+3) dan dikembalikan ke QC_PRE_CUCI_PENDING: wajib dicek QC Pre Cuci dulu.
+        if ($cardKey === 'cuci-kempu') {
+            if (self::isCuciKempuStatus($currentStatus)) {
+                $timing      = self::getCuciKempuTiming($kempu);
+                $hLabel      = $timing['h_label'] ?? "H+{$timing['diff_days']}";
+                $cuciDateStr = $timing['cuci_date'] ?? '-';
+                $maxDate     = $timing['max_date'] ?? '-';
+
+                return [
+                    'valid'   => false,
+                    'message' => "Flow Salah! Kempu sudah dicuci pada {$cuciDateStr} ({$hLabel}), masa higienis masih berlaku hingga {$maxDate}.",
+                ];
+            }
+
+            if ($isExpiredRewash && in_array(strtoupper($currentStatus), [
+                MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING,
+                MasterKempuModel::STATUS_QC_PRE_CUCI_HOLD,
+                'QC_PRE_CUCI_PENDING',
+                'QC_PRE_CUCI_HOLD',
+            ])) {
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3). Kempu wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dapat dicuci ulang.',
+                ];
+            }
+        }
+
         if (!$isMatch) {
             $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
             if ($flowMsg) {
@@ -494,43 +691,6 @@ class KempuProduksiController extends Controller
                 'valid'   => false,
                 'message' => "Flow Salah! Kempu belum scan {$card['title']} oleh Tim terkait.",
             ];
-        }
-
-        // Pengecekan Khusus untuk Cuci Kempu:
-        // Jika kempu sudah berstatus Cuci Kempu, HANYA boleh dicuci ulang jika sudah lewat batas waktu (> H+3 / Kadaluarsa).
-        // Jika masih dalam rentang masa berlaku higienis (H+0 s/d H+3), maka ditolak karena DUPLIKAT.
-        if ($cardKey === 'cuci-kempu') {
-            $cuciStatuses = [
-                MasterKempuModel::STATUS_PROD_CUCI_KEMPU,
-                MasterKempuModel::STATUS_CUCI_KEMPU_COMPLETED,
-                'PROD_CUCI_KEMPU',
-                'CUCI_KEMPU_COMPLETED',
-                'Cuci Kempu Selesai',
-            ];
-
-            $isAlreadyCuci = false;
-            foreach ($cuciStatuses as $cs) {
-                if (strcasecmp($currentStatus, $cs) === 0) {
-                    $isAlreadyCuci = true;
-                    break;
-                }
-            }
-
-            if ($isAlreadyCuci) {
-                $timing = self::getCuciKempuTiming($kempu);
-                // Jika masih dalam masa berlaku (H+0 s/d H+3), tolak karena duplikat
-                if ($timing['has_cuci'] && $timing['diff_days'] !== null && $timing['diff_days'] <= 3) {
-                    $hLabel      = $timing['h_label'] ?? "H+{$timing['diff_days']}";
-                    $cuciDateStr = $timing['cuci_date'] ?? '-';
-                    $maxDate     = $timing['max_date'] ?? '-';
-
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Kempu sudah dicuci pada {$cuciDateStr} ({$hLabel}), masa higienis masih berlaku hingga {$maxDate}.",
-                    ];
-                }
-                // Jika $timing['diff_days'] > 3 (sudah kadaluarsa > H+3), lolos validasi untuk cuci ulang
-            }
         }
 
         // Pengecekan Waktu Khusus untuk Scan Filling Kempu (Wajib H+1 s/d H+3 dari Cuci Kempu)
@@ -690,6 +850,9 @@ class KempuProduksiController extends Controller
         $fa3 = $sourceCycle?->foto_after_3 ?: ($kempu->main?->foto_after_3);
         $fa4 = $sourceCycle?->foto_after_4 ?: ($kempu->main?->foto_after_4);
 
+        $isExpiredRewash = self::isExpiredCuciRewash($kempu);
+        $willIncrementReused = ($flowValidation['valid'] && $cardKey === 'cuci-kempu' && !$isExpiredRewash);
+
         return response()->json([
             'status' => true,
             'data'   => [
@@ -699,8 +862,9 @@ class KempuProduksiController extends Controller
                 'current_location'      => $kempu->main->current_location ?? 'PRODUKSI',
                 'current_status'        => $kempu->main->current_status ?? '-',
                 'reused_count'          => $currentReusedCount,
-                'target_reused_count'   => ($cardKey === 'cuci-kempu') ? min(21, $currentReusedCount + 1) : $currentReusedCount,
-                'will_increment_reused' => ($flowValidation['valid'] && $cardKey === 'cuci-kempu'),
+                'target_reused_count'   => $willIncrementReused ? min(21, $currentReusedCount + 1) : $currentReusedCount,
+                'will_increment_reused' => $willIncrementReused,
+                'is_expired_rewash'     => $isExpiredRewash,
                 'max_reused'            => (int)($kempu->main->max_reused ?? 21),
                 'no_po'                 => $cycleNoPo,
                 'cycle_photos'          => [
@@ -920,13 +1084,24 @@ class KempuProduksiController extends Controller
                 $resultMessage = "Data Filling Kempu (PO: {$noPo}) berhasil disimpan sementara (Draft). Kempu dapat discan ulang setelah pengisian selesai untuk melengkapi foto.";
             }
         } elseif ($cardKey === 'cuci-kempu') {
-            // Reused siklus bertambah +1 di Cuci Kempu Produksi
-            $currentReused = min(21, $currentReused + 1);
-            $nextStatus    = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
-            $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-            $condition     = 'OK';
-            $actionResult  = 'OK';
-            $resultMessage = "Cuci Kempu berhasil diselesaikan (Siklus Reused bertambah: {$currentReused}/21x). Kempu siap untuk proses Scan 1 Filling.";
+            $isExpiredRewash = self::isExpiredCuciRewash($kempu);
+            if ($isExpiredRewash) {
+                // Cuci ulang pasca kadaluarsa (> H+3) setelah lolos QC Pre Cuci: TIDAK menambah siklus Reused
+                $nextStatus    = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
+                $toLocation    = MasterKempuModel::LOC_PRODUKSI;
+                $condition     = 'OK';
+                $actionResult  = 'OK';
+                $actionTitle   = 'Cuci Kempu Ulang (Expired > H+3)';
+                $resultMessage = "Cuci Kempu ulang (pasca kadaluarsa > H+3) berhasil diselesaikan. Siklus Reused tetap {$currentReused}/21x (tidak bertambah). Kempu siap untuk proses Filling pada H+1 s/d H+3.";
+            } else {
+                // Siklus cuci normal: Reused siklus bertambah +1 di Cuci Kempu Produksi
+                $currentReused = min(21, $currentReused + 1);
+                $nextStatus    = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
+                $toLocation    = MasterKempuModel::LOC_PRODUKSI;
+                $condition     = 'OK';
+                $actionResult  = 'OK';
+                $resultMessage = "Cuci Kempu berhasil diselesaikan (Siklus Reused bertambah: {$currentReused}/21x). Kempu siap untuk proses Scan 1 Filling.";
+            }
         } elseif ($cardKey === 'create-ba-scrap') {
             $nextStatus    = MasterKempuModel::STATUS_SCRAPPED;
             $toLocation    = MasterKempuModel::LOC_SCRAP;

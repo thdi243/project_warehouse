@@ -879,12 +879,14 @@
                     $('#btnModalConfirm').prop('disabled', false).removeClass('disabled');
 
                     if (CARD_KEY === 'cuci-kempu') {
-                        let targetReused = Math.min(21, (k.reused_count || 0) + 1);
-                        let noteText =
-                            `Kempu telah lolos <strong>Cek Incoming & Pre Cuci</strong>. Pada konfirmasi Cuci Kempu ini, <strong>Siklus Reused otomatis bertambah (+1)</strong> menjadi <strong>${targetReused}/21x</strong>.`;
-                        if (k.current_status && k.current_status.toUpperCase().includes('CUCI')) {
+                        let noteText = '';
+                        if (k.is_expired_rewash || k.will_increment_reused === false) {
                             noteText =
-                                `Kempu dicuci ulang karena melewati batas waktu (> H+3). Siklus Reused akan bertambah (+1) menjadi <strong>${targetReused}/21x</strong>.`;
+                                `Kempu ini merupakan <strong>Cuci Kempu Ulang</strong> pasca kadaluarsa (&gt; H+3) yang telah lolos cek ulang <strong>QC Pre Cuci</strong>. Siklus Reused <strong>tetap ${k.reused_count}/21x (tidak bertambah)</strong>.`;
+                        } else {
+                            let targetReused = Math.min(21, (k.reused_count || 0) + 1);
+                            noteText =
+                                `Kempu telah lolos <strong>Cek Incoming & Pre Cuci</strong>. Pada konfirmasi Cuci Kempu ini, <strong>Siklus Reused otomatis bertambah (+1)</strong> menjadi <strong>${targetReused}/21x</strong>.`;
                         }
                         $('#alertReusedNotice').html(`
                             <div class="d-flex align-items-center gap-2">

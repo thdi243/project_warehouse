@@ -2191,6 +2191,7 @@
                     'TRANSFERRED': { cls: 'st-pill-transit', icon: 'ri-truck-line', label: 'TRANSFERRED' },
                     'REGISTERED': { cls: 'st-pill-pending', icon: 'ri-file-add-line', label: 'REGISTERED' },
                     'HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', label: 'HOLD' },
+                    'EXPIRED_CUCI': { cls: 'st-pill-hold', icon: 'ri-time-line', label: 'EXPIRED > H+3' },
                     'REPRO': { cls: 'st-pill-repro', icon: 'ri-loop-left-line', label: 'REPRO' },
                     'REPRO_COMPLETED': { cls: 'st-pill-cuci', icon: 'ri-checkbox-multiple-line', label: 'REPRO SELESAI' },
                     'BISA_REPAIR': { cls: 'st-pill-repair', icon: 'ri-tools-line', label: 'BISA REPAIR' },
@@ -2231,6 +2232,10 @@
                     // 1. Draft / Simpan Sementara
                     if (act.includes('DRAFT') || act.includes('SIMPAN SEMENTARA') || res === 'DRAFT') {
                         return { cls: 'st-pill-draft', icon: 'ri-draft-line', dot: '#d97706' };
+                    }
+                    // 1b. Expired Cuci (> H+3)
+                    if (act.includes('EXPIRED') || act.includes('KADALUARSA') || res === 'EXPIRED_CUCI') {
+                        return { cls: 'st-pill-hold', icon: 'ri-time-line', dot: '#ea580c' };
                     }
                     // 2. Scrap / Nonaktif / Repair Gagal
                     if (
@@ -2311,7 +2316,7 @@
                     const code = (actionResult || '').toString().toUpperCase().trim();
                     if (['OK', 'RELEASE', 'PASSED', 'SUCCESS', 'RESTORED', 'REPRO_COMPLETED'].includes(code)) return 'bullet-ok';
                     if (['DRAFT', 'BISA_REPAIR'].includes(code)) return 'bullet-warn';
-                    if (code === 'HOLD') return 'bullet-hold';
+                    if (['HOLD', 'EXPIRED_CUCI'].includes(code)) return 'bullet-hold';
                     if (code === 'REPRO') return 'bullet-repro';
                     if (['TRANSFERRED', 'RECEIVED'].includes(code)) return 'bullet-info';
                     if (['REGISTERED'].includes(code)) return 'bullet-neutral';
