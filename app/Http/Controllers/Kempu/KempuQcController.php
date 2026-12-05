@@ -1404,19 +1404,24 @@ class KempuQcController extends Controller
             }
         }
 
-        // Ambil foto dokumentasi pengisian (filling) untuk verifikasi QC After Filling
+        // Ambil foto dokumentasi pengisian (filling) HANYA untuk QC After Filling & QC Retur
+        $shouldIncludeFillingPhotos = in_array($qcType, ['qc-after-filling', 'qc-retur'], true);
         $activeCycle = $cycleFilling ?: $latestFilledCycle;
-        $cyclePhotos = $activeCycle?->photo_urls ?: ($kempu->main?->photo_urls ?: []);
+        $cyclePhotos = [];
 
-        // Jika foto di cycleFilling / main kosong, coba cari di tracking history proses filling terakhir
-        if (empty(array_filter($cyclePhotos))) {
-            $lastFillingTracking = KempuTrackingHistoryModel::where('kempu_master_id', $kempu->id)
-                ->where('action', 'like', '%Filling%')
-                ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.photos')) IS NOT NULL")
-                ->latest('id')
-                ->first();
-            if ($lastFillingTracking && !empty($lastFillingTracking->photo_urls)) {
-                $cyclePhotos = $lastFillingTracking->photo_urls;
+        if ($shouldIncludeFillingPhotos) {
+            $cyclePhotos = $activeCycle?->photo_urls ?: ($kempu->main?->photo_urls ?: []);
+
+            // Jika foto di cycleFilling / main kosong, coba cari di tracking history proses filling terakhir
+            if (empty(array_filter($cyclePhotos))) {
+                $lastFillingTracking = KempuTrackingHistoryModel::where('kempu_master_id', $kempu->id)
+                    ->where('action', 'like', '%Filling%')
+                    ->whereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.photos')) IS NOT NULL")
+                    ->latest('id')
+                    ->first();
+                if ($lastFillingTracking && !empty($lastFillingTracking->photo_urls)) {
+                    $cyclePhotos = $lastFillingTracking->photo_urls;
+                }
             }
         }
 

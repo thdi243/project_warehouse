@@ -1163,12 +1163,12 @@
                                 );
                             }
 
-                            // Tampilkan foto dokumentasi filling jika ada / khusus qc-after-filling
+                            // Tampilkan foto dokumentasi filling HANYA pada menu Cek After Filling & Cek Retur
                             const photos = k.cycle_photos || k.photo_urls || k.photos || {};
                             const cleanKeys = getCleanPhotoKeys(photos);
-                            const isAfterFillingContext = (QC_TYPE === 'qc-after-filling') || (k.qc_stage_context === 'after_filling');
+                            const shouldShowFillingPhotos = (QC_TYPE === 'qc-after-filling' || QC_TYPE === 'qc-retur');
 
-                            if (isAfterFillingContext || cleanKeys.length > 0) {
+                            if (shouldShowFillingPhotos) {
                                 $('#sectionQcFillingPhotos').removeClass('d-none');
                                 $('#badgeTotalQcPhotos').text(`${cleanKeys.length} Foto`);
 
@@ -1269,6 +1269,7 @@
                                 }
                             } else {
                                 $('#sectionQcFillingPhotos').addClass('d-none');
+                                $('#bodyQcFillingPhotos').empty();
                             }
 
                             decisionModal.show();
