@@ -22,7 +22,7 @@ class AutoExpireCuciKempu extends Command
      *
      * @var string
      */
-    protected $description = 'Auto kembalikan status kempu PROD_CUCI_KEMPU yang kadaluarsa (> H+3) ke QC_PRE_CUCI_PENDING untuk cek ulang QC Pre Cuci tanpa menambah Reused';
+    protected $description = 'Auto kembalikan status kempu Prod Cuci Kempu yang kadaluarsa (> H+3) ke QC Pre Cuci Pending untuk cek ulang QC Pre Cuci tanpa menambah Reused';
 
     /**
      * Execute the console command.
@@ -30,8 +30,10 @@ class AutoExpireCuciKempu extends Command
     public function handle()
     {
         $isDryRun = (bool) $this->option('dry-run');
+        $targetStatusLabel = MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING);
+        $sourceStatusLabel = MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_PROD_CUCI_KEMPU);
 
-        $this->info('=== Auto Expire Cuci Kempu (> H+3) -> QC_PRE_CUCI_PENDING ===');
+        $this->info("=== Auto Expire Cuci Kempu (> H+3) -> {$targetStatusLabel} ===");
         if ($isDryRun) {
             $this->warn('[DRY RUN MODE] Tidak ada perubahan yang akan disimpan ke database.');
         }
@@ -62,23 +64,23 @@ class AutoExpireCuciKempu extends Command
 
         $total = count($expiredList);
         if ($total === 0) {
-            $this->info('Tidak ada kempu PROD_CUCI_KEMPU yang kadaluarsa (> H+3) saat ini.');
+            $this->info("Tidak ada kempu {$sourceStatusLabel} yang kadaluarsa (> H+3) saat ini.");
             return Command::SUCCESS;
         }
 
-        $this->line("Ditemukan {$total} kempu kadaluarsa (> H+3) untuk dikembalikan ke QC_PRE_CUCI_PENDING.");
+        $this->line("Ditemukan {$total} kempu kadaluarsa (> H+3) untuk dikembalikan ke {$targetStatusLabel}.");
 
         if ($isDryRun) {
-            $rows = array_map(function ($entry) {
+            $rows = array_map(function ($entry) use ($targetStatusLabel) {
                 $k = $entry['kempu'];
                 $t = $entry['timing'];
                 return [
                     'ID Kempu'    => $k->id_kempu,
-                    'Status Asal' => $k->main?->current_status ?? '-',
+                    'Status Asal' => MasterKempuModel::formatStatusLabel($k->main?->current_status ?? '-'),
                     'Reused'      => ($k->main?->reused_count ?? 0) . '/21x',
                     'Waktu Cuci'  => $t['cuci_date'] ?? '-',
                     'Usia Cuci'   => $t['h_label'] ?? '-',
-                    'Status Baru' => MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING,
+                    'Status Baru' => $targetStatusLabel,
                 ];
             }, $expiredList);
 
@@ -94,7 +96,7 @@ class AutoExpireCuciKempu extends Command
             try {
                 if (KempuProduksiController::syncExpiredCuciStatus($kempu, true)) {
                     $success++;
-                    $this->line(" - [BERHASIL] Kempu {$kempu->id_kempu} dikembalikan ke " . MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING);
+                    $this->line(" - [BERHASIL] Kempu {$kempu->id_kempu} dikembalikan ke {$targetStatusLabel}");
                 }
             } catch (\Throwable $e) {
                 $failed++;

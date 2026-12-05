@@ -620,7 +620,7 @@ class WpmKempuController extends Controller
                 'id_kempu'        => $kempu->id_kempu,
                 'stage'           => $card['stage'],
                 'action'          => $card['title'],
-                'action_result'   => 'SUCCESS',
+                'action_result'   => ($cardKey === 'transfer-out-to-produksi') ? 'TRANSFERRED' : 'SUCCESS',
                 'from_location'   => $card['from_loc'],
                 'to_location'     => $card['to_loc'],
                 'reused_count'    => $currentReused,

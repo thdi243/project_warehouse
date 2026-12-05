@@ -812,7 +812,7 @@ class WfgKempuController extends Controller
                 'id_kempu'        => $kempu->id_kempu,
                 'stage'           => $card['stage'],
                 'action'          => $actionTitle,
-                'action_result'   => 'SUCCESS',
+                'action_result'   => ($cardKey === 'transfer-out-to-pas') ? 'TRANSFERRED' : 'SUCCESS',
                 'from_location'   => $card['from_loc'],
                 'to_location'     => $toLocation,
                 'reused_count'    => $targetReused,
