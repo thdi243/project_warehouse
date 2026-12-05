@@ -534,7 +534,7 @@ class KempuProduksiController extends Controller
                 'kempu_master_id' => $kempu->id,
                 'id_kempu'        => $kempu->id_kempu,
                 'stage'           => 'PRODUKSI',
-                'action'          => 'Expired Cuci Kempu (> H+3) - Kembali ke QC Pre Cuci',
+                'action'          => 'Expired Cuci Kempu (> H+3) - QC Pre Cuci',
                 'action_result'   => 'EXPIRED_CUCI',
                 'from_location'   => MasterKempuModel::LOC_PRODUKSI,
                 'to_location'     => MasterKempuModel::LOC_QC_PROSES,
