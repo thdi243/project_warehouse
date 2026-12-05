@@ -2162,7 +2162,7 @@
 
                 function renderStatusBadge(statusCode, statusLabel) {
                     const code = (statusCode || '').toString().toUpperCase().trim();
-                    const text = statusLabel || statusCode || '-';
+                    const text = statusLabel || normalizeKempuStatus(statusCode) || '-';
                     let cfg = STATUS_BADGE_MAP[code];
                     if (!cfg) {
                         if (code.includes('DRAFT')) cfg = { cls: 'st-pill-draft', icon: 'ri-draft-line' };

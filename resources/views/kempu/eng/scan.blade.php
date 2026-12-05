@@ -615,7 +615,7 @@
                             Swal.fire({
                                 icon: decision === 'BISA_REPAIR' ? 'success' : 'warning',
                                 title: `Hasil: ${label}`,
-                                html: `Kempu <b>${currentKempu.id_kempu}</b> berhasil diperbarui ke status:<br><span class="badge bg-${badgeColor} fs-13 mt-2 px-3 py-2">${res.data.new_status}</span><br><div class="fs-12 text-muted mt-2">${res.message}</div>`,
+                                html: `Kempu <b>${currentKempu.id_kempu}</b> berhasil diperbarui ke status:<br><span class="badge bg-${badgeColor} fs-13 mt-2 px-3 py-2">${normalizeKempuStatus(res.data.new_status)}</span><br><div class="fs-12 text-muted mt-2">${res.message}</div>`,
                                 timer: 2500,
                                 timerProgressBar: true,
                                 showConfirmButton: false

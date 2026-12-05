@@ -409,7 +409,7 @@ class KempuProduksiController extends Controller
                 'max_date'       => $maxDate,
                 'status'         => 'EXPIRED',
                 'is_valid_time'  => false,
-                'message'        => "Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3, dicuci {$cuciDateStr}). Kempu dialihkan ke QC_PRE_CUCI_PENDING dan wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.",
+                'message'        => "Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3, dicuci {$cuciDateStr}). Kempu dialihkan ke " . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . " dan wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.",
             ];
         } else {
             // H+1, H+2, H+3 (Memenuhi syarat)
@@ -540,7 +540,7 @@ class KempuProduksiController extends Controller
                 'to_location'     => MasterKempuModel::LOC_QC_PROSES,
                 'reused_count'    => (int)($kempu->main->reused_count ?? 0),
                 'condition'       => $kempu->main->condition ?? 'OK',
-                'notes'           => "Masa higienis Cuci Kempu kadaluarsa ({$timing['h_label']}, cuci terakhir {$timing['cuci_date']}). Status dikembalikan ke QC_PRE_CUCI_PENDING untuk pengecekan ulang oleh Tim QC (cuci ulang tidak menambah Reused).",
+                'notes'           => "Masa higienis Cuci Kempu kadaluarsa ({$timing['h_label']}, cuci terakhir {$timing['cuci_date']}). Status dikembalikan ke " . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . " untuk pengecekan ulang oleh Tim QC (cuci ulang tidak menambah Reused).",
                 'metadata'        => [
                     'is_expired_cuci_rewash' => true,
                     'auto_schedule'          => $fromScheduler,
@@ -632,7 +632,7 @@ class KempuProduksiController extends Controller
             ])) {
                 return [
                     'valid'   => false,
-                    'message' => 'Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3). Status kempu telah dikembalikan ke QC_PRE_CUCI_PENDING — wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.',
+                    'message' => 'Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3). Status kempu telah dikembalikan ke ' . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . ' — wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.',
                 ];
             }
 

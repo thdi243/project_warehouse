@@ -834,7 +834,8 @@ class WfgKempuController extends Controller
             if ($cardKey === 'retur-from-pas') {
                 $successMsg = "Kempu {$kempu->id_kempu} berhasil diterima sebagai Retur dari PAS di WFG dan siap untuk diperiksa oleh QC (Cek Retur).";
             } else {
-                $successMsg = "Kempu {$kempu->id_kempu} berhasil dikonfirmasi ke status '{$targetStatus}'";
+                $targetStatusLabel = MasterKempuModel::formatStatusLabel($targetStatus);
+                $successMsg = "Kempu {$kempu->id_kempu} berhasil dikonfirmasi ke status '{$targetStatusLabel}'";
                 if ($targetReused > $currentReused) {
                     $successMsg .= " (Siklus Reused otomatis bertambah: {$currentReused}x → {$targetReused}/21x).";
                 } else {

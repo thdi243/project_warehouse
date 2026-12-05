@@ -608,10 +608,11 @@ class WpmKempuController extends Controller
                 'is_manual'    => $isManual,
             ];
             if (!empty($flowValidation['is_supervisi'])) {
+                $prevStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 $trackingMetadata['is_supervisi'] = true;
                 $trackingMetadata['supervisi_permission'] = 'wpm-kempu-supervisi';
                 $trackingMetadata['previous_status'] = $currentStatus;
-                $trackingMetadata['bypass_reason'] = "Full Bypass status {$currentStatus} ke WPM";
+                $trackingMetadata['bypass_reason'] = "Full Bypass status {$prevStatusLabel} ke WPM";
             }
 
             KempuTrackingHistoryModel::create([

@@ -1468,7 +1468,7 @@
                                                 QC_TYPE)) {
                                             badgeColor = (res.data.new_status === 'SCRAPPED' ? 'dark' :
                                                 'primary');
-                                            label = 'FORCE SCAN: ' + (res.data.new_status || 'Berhasil');
+                                            label = 'FORCE SCAN: ' + (res.data.new_status ? normalizeKempuStatus(res.data.new_status) : 'Berhasil');
                                             iconType = (res.data.new_status === 'SCRAPPED' ? 'warning' :
                                                 'success');
                                         } else if (decision === 'SCRAP') {
@@ -1503,7 +1503,7 @@
                                         Swal.fire({
                                             icon: iconType,
                                             title: `Hasil QC: ${label}`,
-                                            html: `Kempu <b>${currentKempu.id_kempu}</b> berhasil diperbarui ke status:<br><span class="badge bg-${badgeColor} fs-13 mt-2 px-3 py-2">${res.data.new_status}</span>${infoReused}`,
+                                            html: `Kempu <b>${currentKempu.id_kempu}</b> berhasil diperbarui ke status:<br><span class="badge bg-${badgeColor} fs-13 mt-2 px-3 py-2">${normalizeKempuStatus(res.data.new_status)}</span>${infoReused}`,
                                             timer: 2500,
                                             timerProgressBar: true,
                                             showConfirmButton: false
@@ -1590,7 +1590,7 @@
                         $('#btnDecisionScrapPreCuci').on('click', function() {
                             Swal.fire({
                                 title: 'Konfirmasi Scrap Kempu?',
-                                html: `Kempu <b>${currentKempu.id_kempu}</b> telah mencapai batas maksimal pemakaian (21x).<br><br>Status kempu akan dialihkan menjadi <b>SCRAPPED</b>.`,
+                                html: `Kempu <b>${currentKempu.id_kempu}</b> telah mencapai batas maksimal pemakaian (21x).<br><br>Status kempu akan dialihkan menjadi <b>Scrapped</b>.`,
                                 icon: 'warning',
                                 showCancelButton: true,
                                 confirmButtonColor: '#212529',

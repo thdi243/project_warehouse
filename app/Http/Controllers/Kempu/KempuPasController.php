@@ -480,7 +480,8 @@ class KempuPasController extends Controller
             if ($cardKey === 'transfer-out-to-bas' && $kondisiMuatan === 'isi') {
                 $successMsg = "Kempu {$kempu->id_kempu} berhasil di-Transfer Out dari PAS (Kondisi: Ada isinya) menuju Warehouse WFG (Retur).";
             } else {
-                $successMsg = "Kempu {$kempu->id_kempu} berhasil dikonfirmasi ke status '{$targetStatus}' (Reused: {$targetReused}/21x).";
+                $targetStatusLabel = MasterKempuModel::formatStatusLabel($targetStatus);
+                $successMsg = "Kempu {$kempu->id_kempu} berhasil dikonfirmasi ke status '{$targetStatusLabel}' (Reused: {$targetReused}/21x).";
             }
 
             return response()->json([

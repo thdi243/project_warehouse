@@ -1033,10 +1033,12 @@ class KempuQcController extends Controller
                     }
 
                     if (!$isInternalQcPm) {
+                        $requiredStatusLabel = MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS);
+                        $currentStatusLabel  = MasterKempuModel::formatStatusLabel($currentStatus);
                         return [
                             'valid'          => false,
                             'is_pas_blocked' => true,
-                            'message'        => "Flow Salah! Kempu retur dari PAS harus berstatus 'WPM_TRANSFER_IN_FROM_PAS' (harus sudah di-Transfer In di WPM). Status kempu saat ini: '{$currentStatus}'. Kempu tidak boleh di-bypass.",
+                            'message'        => "Flow Salah! Kempu retur dari PAS harus berstatus '{$requiredStatusLabel}' (harus sudah di-Transfer In di WPM). Status kempu saat ini: '{$currentStatusLabel}'. Kempu tidak boleh di-bypass.",
                         ];
                     }
                 }
@@ -1093,9 +1095,10 @@ class KempuQcController extends Controller
                 str_contains($cleanStatus, 'WFG') ||
                 $cleanLoc === strtoupper(MasterKempuModel::LOC_WFG)
             ) {
+                $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap Cek Incoming & Pre Cuci (Status saat ini: '{$currentStatus}').",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap Cek Incoming & Pre Cuci (Status saat ini: '{$currentStatusLabel}').",
                 ];
             }
         }
@@ -1137,9 +1140,10 @@ class KempuQcController extends Controller
                 str_contains($cleanStatus, 'WFG') ||
                 $cleanLoc === strtoupper(MasterKempuModel::LOC_WFG)
             ) {
+                $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC After Filling (Status saat ini: '{$currentStatus}').",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC After Filling (Status saat ini: '{$currentStatusLabel}').",
                 ];
             }
         }
@@ -1173,9 +1177,10 @@ class KempuQcController extends Controller
                 ]) ||
                 $cleanLoc === strtoupper(MasterKempuModel::LOC_PRODUKSI)
             ) {
+                $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC PM (Status saat ini: '{$currentStatus}').",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC PM (Status saat ini: '{$currentStatusLabel}').",
                 ];
             }
         }
@@ -1754,9 +1759,10 @@ class KempuQcController extends Controller
                             MasterKempuModel::STATUS_GR_COMPLETED,
                             MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS,
                         ]) || in_array($fromLocation, [MasterKempuModel::LOC_WPM, MasterKempuModel::LOC_QC_PM])) {
+                            $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                             return response()->json([
                                 'status'  => false,
-                                'message' => "Alur Wajib: Kempu {$idKempu} saat ini berstatus '{$currentStatus}' (Lokasi: {$fromLocation}). Kempu reject incoming / dari WPM wajib menyelesaikan verifikasi QC PM, Transfer Out WPM, dan di-Transfer In oleh bagian Produksi terlebih dahulu sebelum dapat diproses Pre Cuci. Status tidak boleh di-force.",
+                                'message' => "Alur Wajib: Kempu {$idKempu} saat ini berstatus '{$currentStatusLabel}' (Lokasi: {$fromLocation}). Kempu reject incoming / dari WPM wajib menyelesaikan verifikasi QC PM, Transfer Out WPM, dan di-Transfer In oleh bagian Produksi terlebih dahulu sebelum dapat diproses Pre Cuci. Status tidak boleh di-force.",
                             ], 422);
                         }
 
@@ -1948,9 +1954,10 @@ class KempuQcController extends Controller
             );
 
             if ($isSameStatus || $isLastSameForce) {
+                $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 return response()->json([
                     'status'  => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} saat ini sudah berstatus '{$currentStatus}' ({$actionTitle}). Force Scan dengan status yang sama ditolak (duplikat).",
+                    'message' => "Flow Salah! Kempu {$idKempu} saat ini sudah berstatus '{$currentStatusLabel}' ({$actionTitle}). Force Scan dengan status yang sama ditolak (duplikat).",
                 ], 422);
             }
         }

@@ -973,7 +973,7 @@
                         Swal.fire({
                             icon: 'success',
                             title: 'Status Berhasil Diperbarui!',
-                            html: `Kempu <b>${res.data.id_kempu}</b> berhasil diubah ke status:<br><span class="badge bg-primary fs-14 mt-2 px-3 py-2">${res.data.new_status}</span>`,
+                            html: `Kempu <b>${res.data.id_kempu}</b> berhasil diubah ke status:<br><span class="badge bg-primary fs-14 mt-2 px-3 py-2">${normalizeKempuStatus(res.data.new_status)}</span>`,
                             timer: 2000,
                             timerProgressBar: true,
                             showConfirmButton: false
