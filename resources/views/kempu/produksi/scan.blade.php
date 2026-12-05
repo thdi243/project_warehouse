@@ -794,13 +794,19 @@
                             currentKempu = res.data;
                             currentKempu.is_manual = isManual;
 
-                            // Cek Validasi Alur
+                            // Cek Validasi Alur / Waktu Higienis
                             if (res.data.is_flow_valid === false) {
                                 // playBeep('error');
+                                const alertType = res.data.flow_alert_type || 'error';
+                                const alertTitle = res.data.flow_alert_title || 'Flow Salah!';
+                                let alertHtml = res.data.flow_error || '';
+                                if (alertTitle === 'Flow Salah!') {
+                                    alertHtml = alertHtml.replace(/^Flow Salah!\s*/i, '');
+                                }
                                 Swal.fire({
-                                    icon: 'error',
-                                    title: 'Flow Salah!',
-                                    html: res.data.flow_error,
+                                    icon: alertType,
+                                    title: alertTitle,
+                                    html: alertHtml,
                                     confirmButtonText: 'Tutup & Scan Lain'
                                 }).then(() => {
                                     resumeScanner();
@@ -852,27 +858,29 @@
                 $('#alertFlowErrorBox').hide().empty();
                 $('#alertReusedNotice').hide().empty();
 
-                // Validasi Alur
+                // Validasi Alur / Waktu Higienis
                 if (!k.is_flow_valid) {
                     // playBeep('error');
-                    let iconClass = 'ri-alert-line text-danger';
-                    let titleText = 'Peringatan Alur Kempu:';
-                    if (CARD_KEY === 'scan-1-filling-kempu') {
-                        iconClass = 'ri-time-line text-danger';
+                    const isWarning = (k.flow_alert_type === 'warning');
+                    const toneColor = isWarning ? 'text-warning' : 'text-danger';
+                    let iconClass = isWarning ? 'ri-time-line text-warning' : 'ri-alert-line text-danger';
+                    let titleText = k.flow_alert_title || 'Peringatan Alur Kempu:';
+                    if (CARD_KEY === 'scan-1-filling-kempu' && !k.flow_alert_title) {
+                        iconClass = `ri-time-line ${toneColor}`;
                         titleText = 'Syarat Waktu Cuci & Filling:';
                     } else if (CARD_KEY === 'cuci-kempu' && k.flow_error && k.flow_error.includes('Duplikat')) {
-                        iconClass = 'ri-error-warning-line text-danger';
+                        iconClass = `ri-error-warning-line ${toneColor}`;
                         titleText = 'Duplikat Scan (Sudah Dicuci):';
                     }
                     $('#alertFlowErrorBox').html(`
                         <div class="d-flex align-items-start gap-2">
                             <i class="${iconClass} fs-20 mt-1 flex-shrink-0"></i>
                             <div>
-                                <div class="fw-bold fs-13 text-danger mb-1">${titleText}</div>
+                                <div class="fw-bold fs-13 ${toneColor} mb-1">${titleText}</div>
                                 <div class="fs-12 text-dark lh-base">${k.flow_error}</div>
                             </div>
                         </div>
-                    `).removeClass('alert-warning').addClass('alert-danger').show();
+                    `).removeClass('alert-warning alert-danger').addClass(isWarning ? 'alert-warning' : 'alert-danger').show();
                     $('#btnModalConfirm').prop('disabled', true).addClass('disabled');
                 } else {
                     // playBeep('success');

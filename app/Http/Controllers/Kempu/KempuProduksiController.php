@@ -395,7 +395,9 @@ class KempuProduksiController extends Controller
                 'max_date'       => $maxDate,
                 'status'         => 'TOO_EARLY',
                 'is_valid_time'  => false,
-                'message'        => "Flow Salah! Kempu baru dicuci hari ini (Wajib H+1, mulai besok {$earliestDate}).",
+                'alert_type'     => 'warning',
+                'alert_title'    => 'Belum Waktunya Filling',
+                'message'        => "Kempu baru dicuci hari ini ({$cuciDateStr}). Filling baru dapat dilakukan mulai besok {$earliestDate} (Wajib H+1 s/d H+3).",
             ];
         } elseif ($diffDays > 3) {
             // > H+3 (Sudah lebih dari 3 hari, kadaluarsa -> kembali ke QC Pre Cuci Pending)
@@ -409,7 +411,9 @@ class KempuProduksiController extends Controller
                 'max_date'       => $maxDate,
                 'status'         => 'EXPIRED',
                 'is_valid_time'  => false,
-                'message'        => "Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3, dicuci {$cuciDateStr}). Kempu dialihkan ke " . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . " dan wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.",
+                'alert_type'     => 'warning',
+                'alert_title'    => 'Masa Higienis Kadaluarsa (> H+3)',
+                'message'        => "Masa higienis Cuci Kempu kadaluarsa (> H+3, dicuci {$cuciDateStr}). Kempu dialihkan ke " . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . " dan wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.",
             ];
         } else {
             // H+1, H+2, H+3 (Memenuhi syarat)
@@ -631,8 +635,10 @@ class KempuProduksiController extends Controller
                 'QC_PRE_CUCI_HOLD',
             ])) {
                 return [
-                    'valid'   => false,
-                    'message' => 'Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3). Status kempu telah dikembalikan ke ' . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . ' — wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.',
+                    'valid'       => false,
+                    'alert_type'  => 'warning',
+                    'alert_title' => 'Masa Higienis Kadaluarsa (> H+3)',
+                    'message'     => 'Masa higienis Cuci Kempu kadaluarsa (> H+3). Status kempu telah dikembalikan ke ' . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . ' — wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.',
                 ];
             }
 
@@ -643,8 +649,10 @@ class KempuProduksiController extends Controller
                 'QC_PRE_CUCI_PASSED',
             ])) {
                 return [
-                    'valid'   => false,
-                    'message' => 'Flow Salah! Kempu pasca kadaluarsa (> H+3) sudah lolos QC Pre Cuci. Silakan lakukan scan Cuci Kempu ulang terlebih dahulu (tidak menambah Reused) sebelum proses Filling.',
+                    'valid'       => false,
+                    'alert_type'  => 'warning',
+                    'alert_title' => 'Perlu Cuci Ulang Terlebih Dahulu',
+                    'message'     => 'Kempu pasca kadaluarsa (> H+3) sudah lolos QC Pre Cuci. Silakan lakukan scan Cuci Kempu ulang terlebih dahulu (tidak menambah Reused) sebelum proses Filling.',
                 ];
             }
         }
@@ -660,8 +668,10 @@ class KempuProduksiController extends Controller
                 $maxDate     = $timing['max_date'] ?? '-';
 
                 return [
-                    'valid'   => false,
-                    'message' => "Flow Salah! Kempu sudah dicuci pada {$cuciDateStr} ({$hLabel}), masa higienis masih berlaku hingga {$maxDate}.",
+                    'valid'       => false,
+                    'alert_type'  => 'warning',
+                    'alert_title' => 'Kempu Sudah Dicuci',
+                    'message'     => "Kempu sudah dicuci pada {$cuciDateStr} ({$hLabel}), masa higienis masih berlaku hingga {$maxDate}.",
                 ];
             }
 
@@ -672,8 +682,10 @@ class KempuProduksiController extends Controller
                 'QC_PRE_CUCI_HOLD',
             ])) {
                 return [
-                    'valid'   => false,
-                    'message' => 'Flow Salah! Masa higienis Cuci Kempu kadaluarsa (> H+3). Kempu wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dapat dicuci ulang.',
+                    'valid'       => false,
+                    'alert_type'  => 'warning',
+                    'alert_title' => 'Masa Higienis Kadaluarsa (> H+3)',
+                    'message'     => 'Masa higienis Cuci Kempu kadaluarsa (> H+3). Kempu wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dapat dicuci ulang.',
                 ];
             }
         }
@@ -706,8 +718,10 @@ class KempuProduksiController extends Controller
                 $timing = self::getCuciKempuTiming($kempu);
                 if (!$timing['is_valid_time']) {
                     return [
-                        'valid'   => false,
-                        'message' => $timing['message'],
+                        'valid'       => false,
+                        'alert_type'  => $timing['alert_type'] ?? 'warning',
+                        'alert_title' => $timing['alert_title'] ?? 'Belum Waktunya Filling',
+                        'message'     => $timing['message'],
                     ];
                 }
             }
@@ -909,6 +923,8 @@ class KempuProduksiController extends Controller
                 'is_force_scan'         => false,
                 'is_flow_valid'         => $flowValidation['valid'],
                 'flow_error'            => $flowValidation['message'],
+                'flow_alert_type'       => $flowValidation['alert_type'] ?? 'error',
+                'flow_alert_title'      => $flowValidation['alert_title'] ?? 'Flow Salah!',
                 'cuci_info'             => in_array($cardKey, ['scan-1-filling-kempu', 'cuci-kempu']) ? self::getCuciKempuTiming($kempu) : null,
             ],
         ]);
