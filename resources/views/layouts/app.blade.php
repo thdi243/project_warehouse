@@ -69,6 +69,26 @@
 
         <script src="https://cdnjs.cloudflare.com/ajax/libs/pusher/8.3.0/pusher.min.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/laravel-echo@1.16.1/dist/echo.iife.js"></script>
+        <script>
+            // Helper terpusat: normalisasi tampilan status Kempu di seluruh modul (Warehouse, Produksi, QC, Report)
+            // Contoh: PROD_CUCI_KEMPU -> Prod Cuci Kempu, WPM_TRANSFER_OUT_TO_PROD -> WPM Transfer Out To Prod
+            window.normalizeKempuStatus = function(status) {
+                if (status === null || status === undefined) return '-';
+                const raw = String(status).trim();
+                if (!raw || raw === '-') return '-';
+
+                const titled = raw
+                    .replace(/[_\-\s]+/g, ' ')
+                    .toLowerCase()
+                    .replace(/\b([a-z])/g, function(_, ch) {
+                        return ch.toUpperCase();
+                    });
+
+                return titled.replace(/\b(Qc|Pm|Wpm|Wfg|Pas|Bas|Eng|Gr|Ba|Nti|Po|Fg)\b/g, function(m) {
+                    return m.toUpperCase();
+                });
+            };
+        </script>
     </head>
 
     <body class="dark">
@@ -140,9 +160,9 @@
                 },
                 reverb: {
                     key: "{{ config('broadcasting.connections.reverb.key') }}",
-                    wsHost: "{{ env('VITE_REVERB_HOST', env('REVERB_HOST')) }}" || window.location.hostname,
-                    wsPort: {{ env('VITE_REVERB_PORT', env('REVERB_PORT', 8080)) }},
-                    wssPort: {{ env('VITE_REVERB_PORT', env('REVERB_PORT', 8080)) }},
+                    wsHost: "{{ config('broadcasting.connections.reverb.options.host') ?: env('VITE_REVERB_HOST', env('REVERB_HOST')) }}" || window.location.hostname,
+                    wsPort: {{ (int) (config('broadcasting.connections.reverb.options.port') ?: env('VITE_REVERB_PORT') ?: env('REVERB_PORT') ?: 8080) }},
+                    wssPort: {{ (int) (config('broadcasting.connections.reverb.options.port') ?: env('VITE_REVERB_PORT') ?: env('REVERB_PORT') ?: 8080) }},
                     forceTLS: {{ config('broadcasting.connections.reverb.options.scheme', 'http') === 'https' ? 'true' : 'false' }}
                 },
                 csrfToken: "{{ csrf_token() }}",

@@ -1,3 +1,25 @@
+if (typeof window.normalizeKempuStatus !== "function") {
+    window.normalizeKempuStatus = function (status) {
+        if (status === null || status === undefined) return "-";
+        const raw = String(status).trim();
+        if (!raw || raw === "-") return "-";
+
+        const titled = raw
+            .replace(/[_\-\s]+/g, " ")
+            .toLowerCase()
+            .replace(/\b([a-z])/g, function (_, ch) {
+                return ch.toUpperCase();
+            });
+
+        return titled.replace(
+            /\b(Qc|Pm|Wpm|Wfg|Pas|Bas|Eng|Gr|Ba|Nti|Po|Fg)\b/g,
+            function (m) {
+                return m.toUpperCase();
+            },
+        );
+    };
+}
+
 $(document).ready(function () {
     // Initialize AOS
     AOS.init({
