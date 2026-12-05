@@ -44,4 +44,8 @@ return [
         'connect_timeout' => (int)env('FONNTE_CONNECT_TIMEOUT', 10),
     ],
 
+    'production' => [
+        'url' => env('PRODUCTION_URL', 'http://10.11.10.130:8095'),
+    ],
+
 ];

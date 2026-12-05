@@ -44,8 +44,9 @@ class KempuTrackingHistoryModel extends Model
         $photos = $this->metadata['photos'] ?? [];
         if (is_array($photos)) {
             foreach ($photos as $key => $path) {
-                if ($path) {
-                    $urls[$key] = asset('storage/' . $path);
+                $resolved = MasterKempuModel::resolvePhotoUrl(is_string($path) ? $path : null);
+                if ($resolved) {
+                    $urls[$key] = $resolved;
                 }
             }
         }

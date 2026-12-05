@@ -886,18 +886,18 @@ class KempuProduksiController extends Controller
                 'max_reused'            => (int)($kempu->main->max_reused ?? 21),
                 'no_po'                 => $cycleNoPo,
                 'cycle_photos'          => [
-                    'foto_before_1' => $fb1 ? asset('storage/' . $fb1) : null,
-                    'foto_before_2' => $fb2 ? asset('storage/' . $fb2) : null,
-                    'foto_before_3' => $fb3 ? asset('storage/' . $fb3) : null,
-                    'foto_before_4' => $fb4 ? asset('storage/' . $fb4) : null,
-                    'foto_after_1'  => $fa1 ? asset('storage/' . $fa1) : null,
-                    'foto_after_2'  => $fa2 ? asset('storage/' . $fa2) : null,
-                    'foto_after_3'  => $fa3 ? asset('storage/' . $fa3) : null,
-                    'foto_after_4'  => $fa4 ? asset('storage/' . $fa4) : null,
-                    'foto_1'        => $fb1 ? asset('storage/' . $fb1) : null,
-                    'foto_2'        => $fb2 ? asset('storage/' . $fb2) : null,
-                    'foto_3'        => $fb3 ? asset('storage/' . $fb3) : null,
-                    'foto_4'        => $fb4 ? asset('storage/' . $fb4) : null,
+                    'foto_before_1' => MasterKempuModel::resolvePhotoUrl($fb1),
+                    'foto_before_2' => MasterKempuModel::resolvePhotoUrl($fb2),
+                    'foto_before_3' => MasterKempuModel::resolvePhotoUrl($fb3),
+                    'foto_before_4' => MasterKempuModel::resolvePhotoUrl($fb4),
+                    'foto_after_1'  => MasterKempuModel::resolvePhotoUrl($fa1),
+                    'foto_after_2'  => MasterKempuModel::resolvePhotoUrl($fa2),
+                    'foto_after_3'  => MasterKempuModel::resolvePhotoUrl($fa3),
+                    'foto_after_4'  => MasterKempuModel::resolvePhotoUrl($fa4),
+                    'foto_1'        => MasterKempuModel::resolvePhotoUrl($fb1),
+                    'foto_2'        => MasterKempuModel::resolvePhotoUrl($fb2),
+                    'foto_3'        => MasterKempuModel::resolvePhotoUrl($fb3),
+                    'foto_4'        => MasterKempuModel::resolvePhotoUrl($fb4),
                 ],
                 'is_filling_draft'      => $isFillingDraft,
                 'draft_no_po'           => $isFillingDraft ? ($currentCycleFilling?->no_po ?: ($kempu->main?->no_po ?: '')) : '',
@@ -1044,18 +1044,53 @@ class KempuProduksiController extends Controller
                 }
             }
 
-            // Simpan foto yang baru diunggah
+            // Simpan foto yang baru diunggah:
+            // - Prioritas 1: path foto eksternal yang sudah disimpan fisik di storage repo production (photo_paths)
+            // - Prioritas 2: file upload langsung ke server Warehouse (fallback / upload langsung dari web Warehouse)
             $uploadedPhotos = [];
+            $incomingPhotoPaths = $request->input('photo_paths', []);
+            if (!is_array($incomingPhotoPaths)) {
+                $incomingPhotoPaths = [];
+            }
+
+            $sanitizeExternalPath = static function ($value): ?string {
+                if (!is_string($value)) {
+                    return null;
+                }
+                $val = trim($value);
+                if ($val === '' || str_contains($val, '..') || str_contains($val, '\\')) {
+                    return null;
+                }
+                return $val;
+            };
+
             foreach ($photoKeys as $pKey) {
                 if ($request->hasFile($pKey)) {
                     $uploadedPhotos[$pKey] = $request->file($pKey)->store('kempu/filling', 'public');
+                } elseif (isset($incomingPhotoPaths[$pKey])) {
+                    $cleanPath = $sanitizeExternalPath($incomingPhotoPaths[$pKey]);
+                    if ($cleanPath !== null) {
+                        $uploadedPhotos[$pKey] = $cleanPath;
+                    }
+                } elseif (is_string($request->input($pKey))) {
+                    $cleanPath = $sanitizeExternalPath($request->input($pKey));
+                    if ($cleanPath !== null) {
+                        $uploadedPhotos[$pKey] = $cleanPath;
+                    }
                 }
             }
 
             // Kompatibilitas mundur: jika foto dikirim dengan key foto_1..4
             for ($i = 1; $i <= 4; $i++) {
-                if (!isset($uploadedPhotos["foto_before_{$i}"]) && $request->hasFile("foto_{$i}")) {
-                    $uploadedPhotos["foto_before_{$i}"] = $request->file("foto_{$i}")->store('kempu/filling', 'public');
+                if (!isset($uploadedPhotos["foto_before_{$i}"])) {
+                    if ($request->hasFile("foto_{$i}")) {
+                        $uploadedPhotos["foto_before_{$i}"] = $request->file("foto_{$i}")->store('kempu/filling', 'public');
+                    } elseif (isset($incomingPhotoPaths["foto_{$i}"])) {
+                        $cleanPath = $sanitizeExternalPath($incomingPhotoPaths["foto_{$i}"]);
+                        if ($cleanPath !== null) {
+                            $uploadedPhotos["foto_before_{$i}"] = $cleanPath;
+                        }
+                    }
                 }
             }
 

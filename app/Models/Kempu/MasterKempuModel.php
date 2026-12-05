@@ -720,4 +720,42 @@ class MasterKempuModel extends Model
 
         return null;
     }
+
+    /**
+     * Resolusi URL foto Filling Kempu dari path tersimpan di DB.
+     * - Prefix "production:" -> file fisik disimpan di storage public repo production (PRODUCTION_URL/storage/...)
+     * - Full URL http(s)://  -> langsung dikembalikan apa adanya
+     * - Path relatif legacy  -> file fisik disimpan di storage public Warehouse (asset('storage/...'))
+     */
+    public static function resolvePhotoUrl(?string $path): ?string
+    {
+        $path = trim((string) $path);
+        if ($path === '') {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $path)) {
+            return $path;
+        }
+
+        if (str_starts_with($path, 'production:')) {
+            $relative = ltrim(substr($path, strlen('production:')), '/');
+            if ($relative === '') {
+                return null;
+            }
+            if (str_starts_with($relative, 'storage/')) {
+                $relative = substr($relative, strlen('storage/'));
+            }
+
+            $prodBase = rtrim((string) config('services.production.url', env('PRODUCTION_URL', 'http://10.11.10.130:8095')), '/');
+            return $prodBase . '/storage/' . $relative;
+        }
+
+        $relative = ltrim($path, '/');
+        if (str_starts_with($relative, 'storage/')) {
+            return asset($relative);
+        }
+
+        return asset('storage/' . $relative);
+    }
 }

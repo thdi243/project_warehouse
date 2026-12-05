@@ -111,8 +111,8 @@ class KempuDashboardController extends Controller
             $aPath = $cycleOrMain?->{"foto_after_{$i}"}
                 ?: $fallbackMain?->{"foto_after_{$i}"};
 
-            $before["foto_before_{$i}"] = $bPath ? asset('storage/' . $bPath) : null;
-            $after["foto_after_{$i}"]   = $aPath ? asset('storage/' . $aPath) : null;
+            $before["foto_before_{$i}"] = MasterKempuModel::resolvePhotoUrl($bPath);
+            $after["foto_after_{$i}"]   = MasterKempuModel::resolvePhotoUrl($aPath);
         }
 
         $beforeCount = count(array_filter($before));
