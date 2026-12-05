@@ -262,15 +262,16 @@ class WfgKempuController extends Controller
     public static function validateStatusFlow($kempu, string $cardKey, $user = null): array
     {
         $user = $user ?? Auth::user();
-        $currentStatus = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
-        $idKempu = $kempu->id_kempu;
+        $currentStatus   = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
+        $currentLocation = trim($kempu->main?->current_location ?? $kempu->current_location ?? '');
+        $statusLabel     = MasterKempuModel::formatStatusLabel($currentStatus);
 
         // 1. Cek jika kempu berstatus SCRAP
-        if (strcasecmp($currentStatus, MasterKempuModel::STATUS_SCRAPPED) === 0) {
+        if (strcasecmp($currentStatus, MasterKempuModel::STATUS_SCRAPPED) === 0 || strcasecmp($kempu->status ?? '', 'nonaktif') === 0) {
             return [
                 'valid'     => false,
                 'is_bypass' => false,
-                'message'   => "Flow Salah! Kempu berstatus SCRAP dan tidak dapat diproses.",
+                'message'   => "Flow Salah! Kempu sudah berstatus SCRAP / Nonaktif dan tidak dapat diproses lagi.",
             ];
         }
 
@@ -279,7 +280,7 @@ class WfgKempuController extends Controller
             return [
                 'valid'     => false,
                 'is_bypass' => false,
-                'message'   => "Flow Salah! Status kempu saat ini REPAIR, perlu di-scan oleh Tim QC PM.",
+                'message'   => "Flow Salah! Kempu belum scan Repair oleh Tim Engineering.",
             ];
         }
 
@@ -293,7 +294,8 @@ class WfgKempuController extends Controller
             return [
                 'valid'     => false,
                 'is_bypass' => false,
-                'message'   => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim QC After Filling.",
+                'message'   => MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation)
+                    ?? "Flow Salah! Kempu belum scan Repro Kempu oleh Tim Produksi.",
             ];
         }
 
@@ -307,7 +309,8 @@ class WfgKempuController extends Controller
             return [
                 'valid'     => false,
                 'is_bypass' => false,
-                'message'   => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim QC.",
+                'message'   => MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation)
+                    ?? "Flow Salah! Kempu masih ditahan (HOLD) oleh Tim QC.",
             ];
         }
 
@@ -344,10 +347,11 @@ class WfgKempuController extends Controller
                 if (!$isNormalValid) {
                     // Status bukan PROD_TRANSFER_OUT_TO_WFG -> Memerlukan wfg-kempu-supervisi untuk bypass
                     if (!self::canSupervisi($user)) {
+                        $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
                         return [
                             'valid'     => false,
                             'is_bypass' => false,
-                            'message'   => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim Produksi. Anda tidak memiliki permission 'wfg-kempu-supervisi' untuk melakukan bypass step.",
+                            'message'   => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to WFG oleh Tim Produksi.",
                         ];
                     }
 
@@ -355,7 +359,7 @@ class WfgKempuController extends Controller
                     return [
                         'valid'     => true,
                         'is_bypass' => true,
-                        'message'   => "Mode Supervisi: Kempu diproses dengan Bypass Alur (Status sebelumnya: {$currentStatus}).",
+                        'message'   => "Mode Supervisi: Kempu diproses dengan Bypass Alur (Status sebelumnya: {$statusLabel}).",
                     ];
                 }
                 break;
@@ -391,10 +395,11 @@ class WfgKempuController extends Controller
                 if (!$isNormalValid) {
                     // Status bukan STATUS_WFG_TRANSFER_IN_PROD -> Memerlukan wfg-kempu-supervisi untuk bypass
                     if (!self::canSupervisi($user)) {
+                        $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
                         return [
                             'valid'     => false,
                             'is_bypass' => false,
-                            'message'   => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan Transfer In oleh Tim WFG. Anda tidak memiliki permission 'wfg-kempu-supervisi' untuk melakukan bypass step.",
+                            'message'   => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer In From Produksi oleh Tim WFG.",
                         ];
                     }
 
@@ -402,7 +407,7 @@ class WfgKempuController extends Controller
                     return [
                         'valid'     => true,
                         'is_bypass' => true,
-                        'message'   => "Mode Supervisi: Kempu diproses dengan Bypass Alur.",
+                        'message'   => "Mode Supervisi: Kempu diproses dengan Bypass Alur (Status sebelumnya: {$statusLabel}).",
                     ];
                 }
                 break;
@@ -431,18 +436,18 @@ class WfgKempuController extends Controller
                 ];
                 if (!in_array(strtolower($currentStatus), $allowedPrev)) {
                     if (!self::canSupervisi($user)) {
-                        $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus);
+                        $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
                         return [
                             'valid'     => false,
                             'is_bypass' => false,
-                            'message'   => $flowMsg ?? "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan Transfer Out oleh Tim PAS. Anda tidak memiliki permission 'wfg-kempu-supervisi' untuk melakukan bypass step.",
+                            'message'   => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out Retur oleh Tim PAS.",
                         ];
                     }
 
                     return [
                         'valid'     => true,
                         'is_bypass' => true,
-                        'message'   => "Mode Supervisi: Kempu diproses dengan Bypass Alur.",
+                        'message'   => "Mode Supervisi: Kempu diproses dengan Bypass Alur (Status sebelumnya: {$statusLabel}).",
                     ];
                 }
                 break;
@@ -582,6 +587,7 @@ class WfgKempuController extends Controller
                 'no_po'                  => $cycleNoPo,
                 'current_location'       => $kempu->current_location ?? 'WFG',
                 'current_status'         => $currentStatus ?: 'REGISTERED',
+                'current_status_label'   => MasterKempuModel::formatStatusLabel($currentStatus ?: 'REGISTERED'),
                 'reused_count'           => $reusedCount,
                 'target_reused_count'    => $targetReused,
                 'will_increment_reused'  => $willIncrementReused,

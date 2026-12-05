@@ -165,15 +165,16 @@ class WpmKempuController extends Controller
     public static function validateStatusFlow($kempu, string $cardKey, $user = null): array
     {
         $user = $user ?? Auth::user();
-        $isSupervisi = false;
-        $currentStatus = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
-        $idKempu = $kempu->id_kempu;
+        $isSupervisi     = false;
+        $currentStatus   = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
+        $currentLocation = trim($kempu->main?->current_location ?? $kempu->current_location ?? '');
+        $idKempu         = $kempu->id_kempu;
 
-        // Cek jika kempu berstatus SCRAP
-        if (strcasecmp($currentStatus, MasterKempuModel::STATUS_SCRAPPED) === 0) {
+        // Cek jika kempu berstatus SCRAP / Nonaktif
+        if (strcasecmp($currentStatus, MasterKempuModel::STATUS_SCRAPPED) === 0 || strcasecmp($kempu->status ?? '', 'nonaktif') === 0) {
             return [
                 'valid'   => false,
-                'message' => "Flow Salah! Kempu berstatus SCRAP dan tidak dapat diproses.",
+                'message' => "Flow Salah! Kempu sudah berstatus SCRAP / Nonaktif dan tidak dapat diproses lagi.",
             ];
         }
 
@@ -186,105 +187,23 @@ class WpmKempuController extends Controller
                 ) {
                     return [
                         'valid'   => false,
-                        'message' => "Flow Salah! Kempu sudah scan Transfer In From PAS. Silakan lanjutkan ke tahap QC PM.",
+                        'message' => "Flow Salah! Kempu sudah scan Transfer In From PAS. Silakan lanjutkan scan QC PM oleh Tim QC.",
                     ];
                 }
 
-                // 2. Cek jika kempu sudah berstatus QC_PM_RELEASE / QC_PM_PASSED
-                // Kempu yang sudah lolos QC PM wajib melanjutkan ke 'Transfer Out To Produksi', tidak boleh scan Transfer In From PAS!
-                $qcPmReleaseStatuses = [
-                    strtolower(MasterKempuModel::STATUS_QC_PM_RELEASE),
-                    strtolower(MasterKempuModel::STATUS_QC_PM_PASSED),
-                    'qc_pm_release',
-                    'qc pm release',
-                    'qc pm passed',
-                    'qc pm lolos (ok)',
-                ];
-                if (in_array(strtolower($currentStatus), $qcPmReleaseStatuses)) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini sudah Lolos QC PM. Silakan scan Transfer Out to Produksi.",
-                    ];
-                }
-
-                // 3. Cek jika kempu sedang dalam antrean/pemeriksaan QC PM (QC_PM_PENDING / QC_PM_HOLD)
-                $qcPmPendingStatuses = [
-                    strtolower(MasterKempuModel::STATUS_QC_PM_PENDING),
-                    strtolower(MasterKempuModel::STATUS_QC_PM_HOLD),
-                    'qc_pm_pending',
-                    'qc_pm_hold',
-                ];
-                if (in_array(strtolower($currentStatus), $qcPmPendingStatuses)) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini sedang dalam antrian QC PM, perlu di-scan oleh Tim QC PM.",
-                    ];
-                }
-
-                // 4. Cek jika kempu berstatus REPAIR di Workshop Engineering
-                if (
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_ENG_REPAIR) === 0 ||
-                    strcasecmp($currentStatus, 'ENG_REPAIR') === 0
-                ) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini REPAIR, perlu di-scan oleh Tim QC PM.",
-                    ];
-                }
-
-                // 5. Cek kempu baru dan reused count masih 0 (hanya boleh Transfer Out To Produksi)
+                // 2. Cek kempu baru dengan reused 0x (hanya boleh Transfer Out To Produksi setelah QC PM)
                 $isOldKempu  = MasterKempuModel::isOldKempu($idKempu);
                 $reusedCount = (int)($kempu->main?->reused_count ?? $kempu->reused_count ?? 0);
 
                 if (!$isOldKempu && $reusedCount <= 0) {
+                    $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
                     return [
                         'valid'   => false,
-                        'message' => "Flow Salah! Kempu baru (Reused: 0x), hanya dapat diproses pada tahap 'Transfer Out to Produksi'.",
+                        'message' => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to Produksi oleh Tim WPM.",
                     ];
                 }
 
-                // 6. Khusus kempu baru: Cek jika status masih awal (REGISTERED, QC_PM_PENDING, QC_PM_RELEASE, GR_COMPLETED) dan belum pernah melewati siklus WFG/PAS
-                $initialStatuses = [
-                    'registered',
-                    strtolower(MasterKempuModel::STATUS_REGISTERED),
-                    strtolower(MasterKempuModel::STATUS_QC_PM_PENDING),
-                    strtolower(MasterKempuModel::STATUS_QC_PM_RELEASE),
-                    strtolower(MasterKempuModel::STATUS_QC_PM_PASSED),
-                    strtolower(MasterKempuModel::STATUS_GR_COMPLETED),
-                ];
-                if (!$isOldKempu && in_array(strtolower($currentStatus), $initialStatuses) && !$kempu->hasPassedWfg()) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}'. Kempu baru harus melalui 'Transfer Out to Produksi'.",
-                    ];
-                }
-
-                // 7. Cek jika kempu masih dalam perjalanan ke PAS (Transfer Out to PAS dari WFG)
-                if (
-                    strcasecmp($currentStatus, 'Transfer Out to PAS') === 0 ||
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_WFG_TRANSFER_OUT_PAS) === 0 ||
-                    strcasecmp($currentStatus, 'WFG_TRANSFER_OUT_TO_PAS') === 0 ||
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_IN_TRANSIT_PAS) === 0
-                ) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim PAS.",
-                    ];
-                }
-
-                // 8. Cek jika masih di area WFG
-                if (in_array(strtolower($currentStatus), [
-                    'transfer in from produksi',
-                    strtolower(MasterKempuModel::STATUS_WFG_TRANSFER_IN_PROD),
-                    strtolower(MasterKempuModel::STATUS_WFG_RECEIVED),
-                ])) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', masih berada di area Tim WFG.",
-                    ];
-                }
-
-                // 9. Cek jika kempu masih berada di Warehouse PT PAS (belum di-Transfer Out dari PAS)
+                // 3. Cek jika kempu masih berada di Warehouse PT PAS (belum di-Transfer Out dari PAS)
                 $isPasReceived = in_array(strtolower($currentStatus), [
                     'transfer in from bas',
                     'pas_transfer_in_from_bas',
@@ -293,47 +212,7 @@ class WpmKempuController extends Controller
                     strtolower(MasterKempuModel::STATUS_PAS_RECEIVED),
                 ]);
 
-                // if ($isPasReceived) {
-                //     if (!self::canSupervisi($user)) {
-                //         return [
-                //             'valid'   => false,
-                //             'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan Transfer Out oleh Tim PAS. Anda tidak memiliki permission 'wpm-kempu-supervisi' untuk melakukan bypass step.",
-                //         ];
-                //     }
-                // }
-
-                // 10. Cek jika masih di status Transfer Out To Produksi atau area Produksi
-                if (
-                    strcasecmp($currentStatus, 'Transfer Out To Produksi') === 0 ||
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_WPM_TRANSFER_OUT_PROD) === 0 ||
-                    strcasecmp($currentStatus, 'IN_TRANSIT_PRODUKSI') === 0
-                ) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu menyelesaikan pengiriman ke Tim PAS.",
-                    ];
-                }
-
-                if (in_array(strtolower($currentStatus), [
-                    strtolower(MasterKempuModel::STATUS_PROD_TRANSFER_IN_WPM),
-                    'prod_transfer_in_from_wpm',
-                    'transfer in from wpm',
-                    strtolower(MasterKempuModel::STATUS_PROD_CUCI_KEMPU),
-                    'prod_cuci_kempu',
-                    strtolower(MasterKempuModel::STATUS_PROD_FILLING_KEMPU),
-                    'prod_filling_kempu',
-                    strtolower(MasterKempuModel::STATUS_PROD_TRANSFER_OUT_WFG),
-                    'prod_transfer_out_to_wfg',
-                    strtolower(MasterKempuModel::STATUS_PROD_REPRO_KEMPU),
-                    'prod_repro_kempu',
-                ])) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', masih berada di area Tim Produksi.",
-                    ];
-                }
-
-                // 11. Whitelist: HANYA kempu yang sudah di-Transfer Out dari PAS yang sah untuk di-Transfer In ke WPM
+                // 4. Whitelist: HANYA kempu yang sudah di-Transfer Out dari PAS (atau sudah diterima di PAS) yang sah untuk di-Transfer In ke WPM
                 $allowedFromPas = [
                     'transfer out to bas',
                     strtolower(MasterKempuModel::STATUS_PAS_TRANSFER_OUT_BAS),
@@ -343,10 +222,7 @@ class WpmKempuController extends Controller
 
                 $isFromPas = in_array(strtolower($currentStatus), $allowedFromPas);
 
-                // Pengecualian khusus Kempu Lama:
-                // HANYA kempu lama yang baru didaftarkan di sistem (status awal REGISTERED / GR_COMPLETED) dan siklus reused masih 0
-                // yang diizinkan untuk diinput reused manual pertama kali di 'Transfer In From PAS'.
-                // Jika kempu sudah memiliki siklus reused (> 0) atau statusnya sudah melewati registrasi awal (seperti QC_PM_RELEASE), kempu WAJIB mengikuti alur normal dari PAS ($isFromPas).
+                // Pengecualian khusus Kempu Lama registrasi awal (REGISTERED / GR_COMPLETED, reused 0)
                 $isInitialRegistration = in_array(strtolower($currentStatus), [
                     'registered',
                     strtolower(MasterKempuModel::STATUS_REGISTERED),
@@ -355,19 +231,27 @@ class WpmKempuController extends Controller
                 ]);
                 $isOldKempuInitialAllowed = ($isOldKempu && $isInitialRegistration && $reusedCount <= 0 && !$kempu->hasPassedWfg());
 
-                // Pengecualian Supervisi: User dengan permission 'wpm-kempu-supervisi' dapat melewatkan validasi alur PAS
-                // Di-comment pengecekan canSupervisi agar pengawas tanpa permission wpm-kempu-supervisi tetap bisa scan jika dari PAS belum scan out
-                // $isSupervisiAllowed = ($isPasReceived && self::canSupervisi($user));
                 $isSupervisiAllowed = $isPasReceived;
 
                 if (!$isFromPas && !$isOldKempuInitialAllowed && !$isSupervisiAllowed) {
-                    if (!self::canSupervisi($user)) {
-                        $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus);
+                    $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
+
+                    // Tolak langsung jika status berada di luar alur PAS (REPAIR, HOLD, QC PM, Produksi, WFG)
+                    if (
+                        strcasecmp($currentStatus, MasterKempuModel::STATUS_ENG_REPAIR) === 0 ||
+                        str_contains(strtoupper($currentStatus), 'REPAIR') ||
+                        str_contains(strtoupper($currentStatus), 'HOLD') ||
+                        str_contains(strtoupper($currentStatus), 'QC_PM') ||
+                        str_contains(strtoupper($currentStatus), 'PROD') ||
+                        str_contains(strtoupper($currentStatus), 'WFG') ||
+                        !self::canSupervisi($user)
+                    ) {
                         return [
                             'valid'   => false,
-                            'message' => $flowMsg ?? "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim PAS. Anda tidak memiliki permission 'wpm-kempu-supervisi' untuk melakukan bypass step.",
+                            'message' => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to BAS oleh Tim PAS.",
                         ];
                     }
+
                     $isSupervisiAllowed = true;
                 }
 
@@ -390,92 +274,7 @@ class WpmKempuController extends Controller
                     ];
                 }
 
-                // 2. Cek urutan WPM: Jika kempu baru kembali dari PAS, wajib scan Transfer In From PAS dulu
-                if (
-                    strcasecmp($currentStatus, 'Transfer Out to PAS') === 0 ||
-                    strcasecmp($currentStatus, 'Transfer Out to BAS') === 0 ||
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_PAS_TRANSFER_OUT_BAS) === 0
-                ) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan Transfer In oleh Tim WPM.",
-                    ];
-                }
-
-                // 3. Cek jika kempu baru selesai di-Transfer In From PAS (belum diperiksa & disetujui oleh QC PM)
-                if (
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS) === 0 ||
-                    strcasecmp($currentStatus, 'WPM_TRANSFER_IN_PAS') === 0 ||
-                    strcasecmp($currentStatus, 'WPM_TRANSFER_IN_FROM_PAS') === 0 ||
-                    strcasecmp($currentStatus, 'Transfer In From PAS') === 0 ||
-                    strcasecmp($currentStatus, 'Transfer in From PAS') === 0
-                ) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim QC PM.",
-                    ];
-                }
-
-                // 4. Cek jika kempu baru masih berstatus awal pendaftaran / GR (belum diperiksa oleh QC PM)
-                if (
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_REGISTERED) === 0 ||
-                    strcasecmp($currentStatus, 'REGISTERED') === 0 ||
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_GR_COMPLETED) === 0 ||
-                    strcasecmp($currentStatus, 'GR_COMPLETED') === 0 ||
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_QC_PM_PENDING) === 0 ||
-                    strcasecmp($currentStatus, 'QC_PM_PENDING') === 0
-                ) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim QC PM.",
-                    ];
-                }
-
-                // 5. Cek jika masih berada di area WFG
-                if (in_array(strtolower($currentStatus), [
-                    'transfer in from produksi',
-                    strtolower(MasterKempuModel::STATUS_WFG_TRANSFER_IN_PROD),
-                    'wfg_transfer_in_from_prod',
-                ])) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', masih berada di area Tim WFG.",
-                    ];
-                }
-
-                // 6. Cek jika masih berada di area Produksi
-                if (in_array(strtolower($currentStatus), [
-                    strtolower(MasterKempuModel::STATUS_PROD_TRANSFER_IN_WPM),
-                    'prod_transfer_in_from_wpm',
-                    'transfer in from wpm',
-                    strtolower(MasterKempuModel::STATUS_PROD_CUCI_KEMPU),
-                    'prod_cuci_kempu',
-                    strtolower(MasterKempuModel::STATUS_PROD_FILLING_KEMPU),
-                    'prod_filling_kempu',
-                    strtolower(MasterKempuModel::STATUS_PROD_TRANSFER_OUT_WFG),
-                    'prod_transfer_out_to_wfg',
-                    strtolower(MasterKempuModel::STATUS_PROD_REPRO_KEMPU),
-                    'prod_repro_kempu',
-                ])) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', masih berada di area Tim Produksi.",
-                    ];
-                }
-
-                // 7. Cek jika kempu berstatus Reject / Menunggu Perbaikan
-                if (
-                    strcasecmp($currentStatus, MasterKempuModel::STATUS_ENG_REPAIR) === 0 ||
-                    strcasecmp($currentStatus, 'ENG_REPAIR') === 0 ||
-                    strcasecmp($currentStatus, 'QC_PM_REJECT') === 0
-                ) {
-                    return [
-                        'valid'   => false,
-                        'message' => "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu perbaikan oleh Tim Engineering.",
-                    ];
-                }
-
-                // 8. Seluruh kempu (baik baru maupun lama yang datang dari PAS) WAJIB dinyatakan Lolos (Release) oleh QC PM
+                // 2. Seluruh kempu WAJIB dinyatakan Lolos (Release) oleh QC PM sebelum Transfer Out ke Produksi
                 $passedQcPmStatuses = [
                     MasterKempuModel::STATUS_QC_PM_RELEASE,
                     MasterKempuModel::STATUS_QC_PM_PASSED,
@@ -496,16 +295,30 @@ class WpmKempuController extends Controller
                 }
 
                 if (!$isQcPmReleased) {
-                    if (!self::canSupervisi($user)) {
-                        $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus);
+                    $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
+
+                    // Status yang wajib melalui tim terkait (belum boleh bypass supervisi)
+                    if (
+                        strcasecmp($currentStatus, MasterKempuModel::STATUS_ENG_REPAIR) === 0 ||
+                        str_contains(strtoupper($currentStatus), 'REPAIR') ||
+                        str_contains(strtoupper($currentStatus), 'HOLD') ||
+                        str_contains(strtoupper($currentStatus), 'QC_PM_PENDING') ||
+                        str_contains(strtoupper($currentStatus), 'WPM_TRANSFER_IN') ||
+                        str_contains(strtoupper($currentStatus), 'REGISTER') ||
+                        str_contains(strtoupper($currentStatus), 'GR_COMPLETED') ||
+                        str_contains(strtoupper($currentStatus), 'PROD') ||
+                        str_contains(strtoupper($currentStatus), 'WFG') ||
+                        str_contains(strtoupper($currentStatus), 'PAS') ||
+                        !self::canSupervisi($user)
+                    ) {
                         return [
                             'valid'   => false,
-                            'message' => $flowMsg ?? "Flow Salah! Status kempu saat ini: '{$currentStatus}', perlu di-scan oleh Tim QC PM. Anda tidak memiliki permission 'wpm-kempu-supervisi' untuk melakukan bypass step.",
+                            'message' => $flowMsg ?? "Flow Salah! Kempu belum scan QC PM oleh Tim QC.",
                         ];
                     }
+
                     $isSupervisi = true;
                 }
-                break;
                 break;
         }
 
@@ -624,8 +437,9 @@ class WpmKempuController extends Controller
                 'is_new_kempu'     => !$isOldKempu,
                 'rfid'             => $kempu->rfid ?? '-',
                 'no_po'            => $cycleNoPo ?? '-',
-                'current_location' => $kempu->current_location ?? 'WPM',
-                'current_status'   => $kempu->current_status ?? 'REGISTERED',
+                'current_location'     => $kempu->current_location ?? 'WPM',
+                'current_status'       => $kempu->current_status ?? 'REGISTERED',
+                'current_status_label' => MasterKempuModel::formatStatusLabel($kempu->current_status ?? 'REGISTERED'),
                 'reused_count'     => $reusedCount,
                 'max_reused'       => $kempu->max_reused ?? 21,
                 'has_reused'       => $hasReused,

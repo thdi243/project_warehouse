@@ -235,8 +235,8 @@ class KempuQcController extends Controller
             'qc-proses' => [
                 'key'         => 'qc-pre-cuci',
                 'title'       => 'Cek Incoming & Pre Cuci',
-                'subtitle'    => 'Pemeriksaan Masuk & Pre-Cuci (+1 Reused)',
-                'description' => 'Pemeriksaan kempu masuk dari WPM sekaligus inspeksi kelayakan pre-cuci. Keputusan OK akan menambahkan siklus pemakaian (+1 Reused).',
+                'subtitle'    => 'Pemeriksaan Masuk & Pre-Cuci',
+                'description' => 'Pemeriksaan kempu masuk dari WPM sekaligus inspeksi kelayakan pre-cuci sebelum proses Cuci Kempu di Produksi.',
                 'icon'        => 'ri-shield-check-line',
                 'badge_color' => 'primary',
                 'stage'       => 'QC_PROSES',
@@ -513,8 +513,8 @@ class KempuQcController extends Controller
             'qc-pre-cuci' => [
                 'key'         => 'qc-pre-cuci',
                 'title'       => 'Cek Incoming & Pre Cuci',
-                'subtitle'    => 'Pemeriksaan Masuk & Pre-Cuci (+1 Reused)',
-                'description' => 'Pemeriksaan kempu masuk (Incoming dari WPM) sekaligus verifikasi kelayakan Pre-Cuci. Keputusan OK akan menambah +1 siklus pemakaian (Reused).',
+                'subtitle'    => 'Pemeriksaan Masuk & Pre-Cuci',
+                'description' => 'Pemeriksaan kempu masuk (Incoming dari WPM) sekaligus verifikasi kelayakan Pre-Cuci sebelum proses Cuci Kempu di Produksi.',
                 'icon'        => 'ri-shield-check-line',
                 'badge_color' => 'primary',
                 'route'       => route('kempu.qc.scan', 'qc-pre-cuci'),
@@ -1630,7 +1630,7 @@ class KempuQcController extends Controller
                     $actionTitle   = 'Cek Pre Cuci Lolos (Manual Reused)';
                     $notes         = $notes ?: "Lolos Cek Pre Cuci (Release) - Nilai Reused diubah manual menjadi {$currentReused}/21 (sebelumnya {$oldReused}/21) oleh Otoritas QC";
                 } else {
-                    // Siklus reused tidak ditambah di QC Pre Cuci (Reused +1 dilakukan saat Cuci Kempu di Produksi)
+                    // Siklus reused tidak ditambah di QC Pre Cuci (Reused +1 dilakukan saat Filling Kempu di Produksi)
                     $actionTitle  = 'Cek Incoming & Pre Cuci Lolos (Release)';
                     $notes        = $notes ?: "Lolos Cek Incoming & Pre Cuci (Release) - Siap Cuci Kempu (Siklus Reused: {$currentReused}/21x)";
                 }

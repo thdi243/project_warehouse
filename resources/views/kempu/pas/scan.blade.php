@@ -120,7 +120,7 @@
                             <p class="mb-0 text-muted fs-12">
                                 Status yang akan diterapkan:
                                 <span class="badge bg-{{ $card['badge_color'] }} px-2 py-1 fs-12">
-                                    {{ $card['status_name'] }}
+                                    {{ \App\Models\Kempu\MasterKempuModel::formatStatusLabel($card['status_name']) }}
                                 </span>
                             </p>
                         </div>
@@ -283,7 +283,7 @@
                         <i class="ri-arrow-right-circle-line fs-24 text-info flex-shrink-0"></i>
                         <div>
                             <div class="fs-11 text-muted text-uppercase fw-semibold">Status Baru yang Akan Disimpan:</div>
-                            <div class="fs-15 fw-bold text-info" id="targetStatusName">{{ $card['status_name'] }}</div>
+                            <div class="fs-15 fw-bold text-info" id="targetStatusName">{{ \App\Models\Kempu\MasterKempuModel::formatStatusLabel($card['status_name']) }}</div>
                         </div>
                     </div>
 
@@ -550,7 +550,7 @@
                 $('#modalKempuId').text(k.id_kempu);
                 $('#modalKempuRfid').text(k.rfid || '-');
                 $('#modalKempuNoPo').text(k.no_po || '-');
-                $('#modalKempuStatus').text(k.current_status);
+                $('#modalKempuStatus').text(normalizeKempuStatus(k.current_status));
                 $('#modalKempuReused').text(`${k.reused_count} / ${k.max_reused}x`);
                 $('#modalKempuCondition').text(k.condition);
                 $('#modalInputNotes').val('');
@@ -603,7 +603,7 @@
                         })
                         .html(`<i class="ri-forbid-line me-1"></i> Alur Tidak Sesuai`);
                 } else {
-                    $('#targetStatusName').text("{{ $card['status_name'] }}");
+                    $('#targetStatusName').text(normalizeKempuStatus("{{ $card['status_name'] }}"));
                     $('#modalKondisiMuatan').val('kosong');
                     $('#btnModalConfirm')
                         .prop('disabled', false)
@@ -620,9 +620,9 @@
 
             $('#modalKondisiMuatan').on('change', function() {
                 if ($(this).val() === 'isi') {
-                    $('#targetStatusName').text('PAS_RETUR_TO_WFG (Retur Berisi ke WFG)');
+                    $('#targetStatusName').text('PAS Retur To WFG (Retur Berisi ke WFG)');
                 } else {
-                    $('#targetStatusName').text("{{ $card['status_name'] }}");
+                    $('#targetStatusName').text(normalizeKempuStatus("{{ $card['status_name'] }}"));
                 }
             });
 

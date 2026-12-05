@@ -768,15 +768,15 @@
                     return '<span class="badge bg-danger text-white"><i class="ri-delete-bin-line me-1"></i>SCRAP / AFKIR</span>';
                 }
                 if (status.includes('PENDING')) {
-                    return `<span class="badge bg-warning text-dark"><i class="ri-time-line me-1"></i>${status.replace(/_/g, ' ')}</span>`;
+                    return `<span class="badge bg-warning text-dark"><i class="ri-time-line me-1"></i>${normalizeKempuStatus(status)}</span>`;
                 }
                 if (status.includes('RELEASE') || status.includes('PASSED') || status.includes('OK') || status.includes('FILLED')) {
-                    return `<span class="badge bg-success"><i class="ri-check-double-line me-1"></i>${status.replace(/_/g, ' ')}</span>`;
+                    return `<span class="badge bg-success"><i class="ri-check-double-line me-1"></i>${normalizeKempuStatus(status)}</span>`;
                 }
                 if (status.includes('TRANSFER') || status.includes('IN_TRANSIT')) {
-                    return `<span class="badge bg-primary"><i class="ri-truck-line me-1"></i>${status.replace(/_/g, ' ')}</span>`;
+                    return `<span class="badge bg-primary"><i class="ri-truck-line me-1"></i>${normalizeKempuStatus(status)}</span>`;
                 }
-                return `<span class="badge bg-info text-dark">${status.replace(/_/g, ' ')}</span>`;
+                return `<span class="badge bg-info text-dark">${normalizeKempuStatus(status)}</span>`;
             }
 
             function formatDate(dt) {

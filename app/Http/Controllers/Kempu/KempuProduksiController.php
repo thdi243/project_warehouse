@@ -793,6 +793,18 @@ class KempuProduksiController extends Controller
         }
 
         $currentReusedCount = (int)($kempu->main->reused_count ?? 0);
+        $rawCurrentStatus   = trim($kempu->main?->current_status ?? '');
+
+        $isFillingDraft = (
+            strcasecmp($rawCurrentStatus, MasterKempuModel::STATUS_PROD_FILLING_DRAFT) === 0 ||
+            str_contains(strtoupper($rawCurrentStatus), 'FILLING_DRAFT')
+        );
+        $isQcAfterFillingHold = (
+            strcasecmp($rawCurrentStatus, MasterKempuModel::STATUS_QC_AFTER_FILLING_HOLD) === 0 ||
+            str_contains(strtoupper($rawCurrentStatus), 'AFTER_FILLING_HOLD')
+        );
+        $isContinuingFilling = ($isFillingDraft || $isQcAfterFillingHold);
+
         $currentCycleFilling = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
             ->where('reused_count', $currentReusedCount)
             ->first();
@@ -815,12 +827,6 @@ class KempuProduksiController extends Controller
             ->latest('id')
             ->first();
 
-        $isFillingDraft = (
-            strcasecmp($kempu->main?->current_status ?? '', MasterKempuModel::STATUS_PROD_FILLING_DRAFT) === 0 ||
-            str_contains(strtoupper($kempu->main?->current_status ?? ''), 'FILLING_DRAFT') ||
-            (bool)($currentCycleFilling?->is_draft ?? false)
-        );
-
         // Nomor PO/SPB tetap tampil di area WPM, Retur WFG, Pre Cuci, hingga Cuci, dan baru di-reset saat Filling Kempu
         $cycleNoPo = $currentCycleFilling?->no_po
             ?: ($cycleFilling?->no_po
@@ -838,20 +844,30 @@ class KempuProduksiController extends Controller
             }
         }
 
-        // Resolusi foto-foto siklus filling saat ini
-        $sourceCycle = $currentCycleFilling ?? $cycleFilling;
-        $fb1 = $sourceCycle?->foto_before_1 ?: ($sourceCycle?->foto_1 ?: ($kempu->main?->foto_before_1 ?: $kempu->main?->foto_1));
-        $fb2 = $sourceCycle?->foto_before_2 ?: ($sourceCycle?->foto_2 ?: ($kempu->main?->foto_before_2 ?: $kempu->main?->foto_2));
-        $fb3 = $sourceCycle?->foto_before_3 ?: ($sourceCycle?->foto_3 ?: ($kempu->main?->foto_before_3 ?: $kempu->main?->foto_3));
-        $fb4 = $sourceCycle?->foto_before_4 ?: ($sourceCycle?->foto_4 ?: ($kempu->main?->foto_before_4 ?: $kempu->main?->foto_4));
+        // Resolusi foto-foto siklus filling saat ini:
+        // Jika scan Filling baru (dari PROD_CUCI_KEMPU, bukan melanjutkan Draft / pasca QC Hold),
+        // mulai slot foto dari kosong agar foto siklus sebelumnya tidak terbawa ke siklus baru (+1 Reused).
+        $isNewFillingCycle = ($cardKey === 'scan-1-filling-kempu' && !$isContinuingFilling);
+        if ($isNewFillingCycle) {
+            $sourceCycle = null;
+            $fb1 = $fb2 = $fb3 = $fb4 = null;
+            $fa1 = $fa2 = $fa3 = $fa4 = null;
+        } else {
+            $sourceCycle = $currentCycleFilling ?? $cycleFilling;
+            $fb1 = $sourceCycle?->foto_before_1 ?: ($sourceCycle?->foto_1 ?: ($kempu->main?->foto_before_1 ?: $kempu->main?->foto_1));
+            $fb2 = $sourceCycle?->foto_before_2 ?: ($sourceCycle?->foto_2 ?: ($kempu->main?->foto_before_2 ?: $kempu->main?->foto_2));
+            $fb3 = $sourceCycle?->foto_before_3 ?: ($sourceCycle?->foto_3 ?: ($kempu->main?->foto_before_3 ?: $kempu->main?->foto_3));
+            $fb4 = $sourceCycle?->foto_before_4 ?: ($sourceCycle?->foto_4 ?: ($kempu->main?->foto_before_4 ?: $kempu->main?->foto_4));
 
-        $fa1 = $sourceCycle?->foto_after_1 ?: ($kempu->main?->foto_after_1);
-        $fa2 = $sourceCycle?->foto_after_2 ?: ($kempu->main?->foto_after_2);
-        $fa3 = $sourceCycle?->foto_after_3 ?: ($kempu->main?->foto_after_3);
-        $fa4 = $sourceCycle?->foto_after_4 ?: ($kempu->main?->foto_after_4);
+            $fa1 = $sourceCycle?->foto_after_1 ?: ($kempu->main?->foto_after_1);
+            $fa2 = $sourceCycle?->foto_after_2 ?: ($kempu->main?->foto_after_2);
+            $fa3 = $sourceCycle?->foto_after_3 ?: ($kempu->main?->foto_after_3);
+            $fa4 = $sourceCycle?->foto_after_4 ?: ($kempu->main?->foto_after_4);
+        }
 
-        $isExpiredRewash = self::isExpiredCuciRewash($kempu);
-        $willIncrementReused = ($flowValidation['valid'] && $cardKey === 'cuci-kempu' && !$isExpiredRewash);
+        $isExpiredRewash     = self::isExpiredCuciRewash($kempu);
+        // Penambahan +1 Reused dilakukan saat Filling Kempu siklus baru (bukan saat Cuci Kempu, dan tidak dobel saat melanjutkan Draft/QC Hold)
+        $willIncrementReused = ($flowValidation['valid'] && $cardKey === 'scan-1-filling-kempu' && !$isContinuingFilling);
 
         return response()->json([
             'status' => true,
@@ -861,9 +877,11 @@ class KempuProduksiController extends Controller
                 'rfid'                  => $kempu->rfid ?? '-',
                 'current_location'      => $kempu->main->current_location ?? 'PRODUKSI',
                 'current_status'        => $kempu->main->current_status ?? '-',
+                'current_status_label'  => MasterKempuModel::formatStatusLabel($kempu->main->current_status ?? '-'),
                 'reused_count'          => $currentReusedCount,
                 'target_reused_count'   => $willIncrementReused ? min(21, $currentReusedCount + 1) : $currentReusedCount,
                 'will_increment_reused' => $willIncrementReused,
+                'is_continuing_filling' => $isContinuingFilling,
                 'is_expired_rewash'     => $isExpiredRewash,
                 'max_reused'            => (int)($kempu->main->max_reused ?? 21),
                 'no_po'                 => $cycleNoPo,
@@ -990,6 +1008,19 @@ class KempuProduksiController extends Controller
                 ], 422);
             }
 
+            // Cek apakah ini kelanjutan Draft Filling / revisi foto pasca QC After Filling Hold
+            $isContinuingFilling = (
+                strcasecmp($currentStatus, MasterKempuModel::STATUS_PROD_FILLING_DRAFT) === 0 ||
+                str_contains(strtoupper($currentStatus), 'FILLING_DRAFT') ||
+                strcasecmp($currentStatus, MasterKempuModel::STATUS_QC_AFTER_FILLING_HOLD) === 0 ||
+                str_contains(strtoupper($currentStatus), 'AFTER_FILLING_HOLD')
+            );
+
+            // Penambahan +1 Reused terjadi di Filling Kempu (hanya sekali pada awal siklus filling baru, tidak dobel saat lanjut Draft/QC Hold)
+            if (!$isContinuingFilling) {
+                $currentReused = min(21, $currentReused + 1);
+            }
+
             $existingCycle = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
                 ->where('reused_count', $currentReused)
                 ->first();
@@ -1028,18 +1059,20 @@ class KempuProduksiController extends Controller
                 }
             }
 
-            // Susun status foto akhir (gabungan foto baru dan arsip foto sebelumnya)
+            // Susun status foto akhir (gabungan foto baru dan arsip foto sebelumnya jika melanjutkan siklus yang sama)
             $finalPhotos = [];
             foreach ($photoKeys as $pKey) {
                 if (isset($uploadedPhotos[$pKey])) {
                     $finalPhotos[$pKey] = $uploadedPhotos[$pKey];
-                } else {
+                } elseif ($isContinuingFilling) {
                     $prevPhoto = $existingCycle?->{$pKey} ?? $kempu->main?->{$pKey};
                     if (!$prevPhoto && str_starts_with($pKey, 'foto_before_')) {
                         $idx = substr($pKey, -1);
                         $prevPhoto = $existingCycle?->{"foto_{$idx}"} ?? $kempu->main?->{"foto_{$idx}"};
                     }
                     $finalPhotos[$pKey] = $prevPhoto;
+                } else {
+                    $finalPhotos[$pKey] = null;
                 }
             }
 
@@ -1073,7 +1106,10 @@ class KempuProduksiController extends Controller
                 $condition     = 'OK';
                 $actionResult  = 'OK';
                 $actionTitle   = 'Filling Kempu';
-                $resultMessage = "Scan Filling Kempu (PO: {$noPo}) selesai. Seluruh 8 foto Before & After telah lengkap. Kempu siap untuk pemeriksaan QC After Filling.";
+                $reusedInfo    = !$isContinuingFilling
+                    ? "Siklus Reused bertambah menjadi {$currentReused}/21x."
+                    : "Siklus Reused: {$currentReused}/21x.";
+                $resultMessage = "Scan Filling Kempu (PO: {$noPo}) selesai. Seluruh 8 foto Before & After telah lengkap. {$reusedInfo} Kempu siap untuk pemeriksaan QC After Filling.";
             } else {
                 // Simpan Sementara / Draft Filling
                 $nextStatus    = MasterKempuModel::STATUS_PROD_FILLING_DRAFT;
@@ -1081,26 +1117,23 @@ class KempuProduksiController extends Controller
                 $condition     = 'OK';
                 $actionResult  = 'DRAFT';
                 $actionTitle   = 'Filling Kempu (Simpan Sementara / Draft)';
-                $resultMessage = "Data Filling Kempu (PO: {$noPo}) berhasil disimpan sementara (Draft). Kempu dapat discan ulang setelah pengisian selesai untuk melengkapi foto.";
+                $reusedInfo    = !$isContinuingFilling
+                    ? "Siklus Reused bertambah menjadi {$currentReused}/21x."
+                    : "Siklus Reused tetap {$currentReused}/21x.";
+                $resultMessage = "Data Filling Kempu (PO: {$noPo}) berhasil disimpan sementara (Draft). {$reusedInfo} Kempu dapat discan ulang setelah pengisian selesai untuk melengkapi foto.";
             }
         } elseif ($cardKey === 'cuci-kempu') {
             $isExpiredRewash = self::isExpiredCuciRewash($kempu);
+            // Cuci Kempu TIDAK menambah siklus Reused (+1 Reused dilakukan saat scan Filling Kempu)
+            $nextStatus   = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
+            $toLocation   = MasterKempuModel::LOC_PRODUKSI;
+            $condition    = 'OK';
+            $actionResult = 'OK';
             if ($isExpiredRewash) {
-                // Cuci ulang pasca kadaluarsa (> H+3) setelah lolos QC Pre Cuci: TIDAK menambah siklus Reused
-                $nextStatus    = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
-                $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-                $condition     = 'OK';
-                $actionResult  = 'OK';
                 $actionTitle   = 'Cuci Kempu Ulang (Expired > H+3)';
-                $resultMessage = "Cuci Kempu ulang (pasca kadaluarsa > H+3) berhasil diselesaikan. Siklus Reused tetap {$currentReused}/21x (tidak bertambah). Kempu siap untuk proses Filling pada H+1 s/d H+3.";
+                $resultMessage = "Cuci Kempu ulang (pasca kadaluarsa > H+3) berhasil diselesaikan. Siklus Reused tetap {$currentReused}/21x. Kempu siap untuk proses Filling pada H+1 s/d H+3.";
             } else {
-                // Siklus cuci normal: Reused siklus bertambah +1 di Cuci Kempu Produksi
-                $currentReused = min(21, $currentReused + 1);
-                $nextStatus    = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
-                $toLocation    = MasterKempuModel::LOC_PRODUKSI;
-                $condition     = 'OK';
-                $actionResult  = 'OK';
-                $resultMessage = "Cuci Kempu berhasil diselesaikan (Siklus Reused bertambah: {$currentReused}/21x). Kempu siap untuk proses Scan 1 Filling.";
+                $resultMessage = "Cuci Kempu berhasil diselesaikan (Siklus Reused saat ini: {$currentReused}/21x). Kempu siap untuk proses Filling pada H+1 s/d H+3 (+1 Reused saat Filling).";
             }
         } elseif ($cardKey === 'create-ba-scrap') {
             $nextStatus    = MasterKempuModel::STATUS_SCRAPPED;
@@ -1880,7 +1913,7 @@ class KempuProduksiController extends Controller
                         $item->rfid ?: '-',
                         $item->no_spb ?: '-',
                         $main?->current_location ?? 'WPM',
-                        $main?->current_status ?? '-',
+                        MasterKempuModel::formatStatusLabel($main?->current_status ?? '-'),
                         $main?->no_po ?: ($item->latestCycleFilling?->no_po ?: '-'),
                         $hasPhotos,
                         ($main?->reused_count ?? 0) . '/21',
@@ -1961,7 +1994,7 @@ class KempuProduksiController extends Controller
                         $no++,
                         $item->id_kempu,
                         $item->rfid ?: '-',
-                        $main?->current_status ?? '-',
+                        MasterKempuModel::formatStatusLabel($main?->current_status ?? '-'),
                         $main?->current_location ?? 'PRODUKSI',
                         $main?->no_po ?: ($item->latestCycleFilling?->no_po ?: '-'),
                         $hasPhotos,

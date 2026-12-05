@@ -50,7 +50,13 @@ class KempuMainModel extends Model
 
     protected $appends = [
         'photo_urls',
+        'status_label',
     ];
+
+    public function getStatusLabelAttribute(): string
+    {
+        return MasterKempuModel::formatStatusLabel($this->current_status);
+    }
 
     public function getPhotoUrlsAttribute(): array
     {

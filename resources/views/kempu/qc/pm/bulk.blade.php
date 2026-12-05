@@ -665,7 +665,7 @@
                                 <span class="text-muted font-monospace fs-12">${item.rfid || '-'}</span>
                             </td>
                             <td>
-                                <span class="badge ${statusBadgeClass} rounded-pill px-2 py-1 fs-11">${item.current_status}</span>
+                                <span class="badge ${statusBadgeClass} rounded-pill px-2 py-1 fs-11">${normalizeKempuStatus(item.current_status)}</span>
                             </td>
                             <td>
                                 <span class="badge bg-light text-body border px-2 py-1 fs-11">${item.reused_count}/21x</span>

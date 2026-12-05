@@ -844,7 +844,7 @@
                     $('#modalKempuNoPo').text(k.no_po || '-');
                 }
                 $('#modalKempuLoc').text(k.current_location);
-                $('#modalKempuStatus').text(k.current_status);
+                $('#modalKempuStatus').text(normalizeKempuStatus(k.current_status));
                 $('#modalKempuReused').text(`${k.reused_count} / ${k.max_reused}x`);
                 $('#modalInputNotes').val('');
 
@@ -880,13 +880,12 @@
 
                     if (CARD_KEY === 'cuci-kempu') {
                         let noteText = '';
-                        if (k.is_expired_rewash || k.will_increment_reused === false) {
+                        if (k.is_expired_rewash) {
                             noteText =
-                                `Kempu ini merupakan <strong>Cuci Kempu Ulang</strong> pasca kadaluarsa (&gt; H+3) yang telah lolos cek ulang <strong>QC Pre Cuci</strong>. Siklus Reused <strong>tetap ${k.reused_count}/21x (tidak bertambah)</strong>.`;
+                                `Kempu ini merupakan <strong>Cuci Kempu Ulang</strong> pasca kadaluarsa (&gt; H+3) yang telah lolos cek ulang <strong>QC Pre Cuci</strong>. Siklus Reused <strong>tetap ${k.reused_count}/21x</strong>.`;
                         } else {
-                            let targetReused = Math.min(21, (k.reused_count || 0) + 1);
                             noteText =
-                                `Kempu telah lolos <strong>Cek Incoming & Pre Cuci</strong>. Pada konfirmasi Cuci Kempu ini, <strong>Siklus Reused otomatis bertambah (+1)</strong> menjadi <strong>${targetReused}/21x</strong>.`;
+                                `Kempu telah lolos <strong>Cek Incoming &amp; Pre Cuci</strong>. Siklus Reused saat ini tetap <strong>${k.reused_count}/21x</strong> (penambahan <strong>+1 Reused</strong> dilakukan pada tahap <strong>Filling Kempu</strong>).`;
                         }
                         $('#alertReusedNotice').html(`
                             <div class="d-flex align-items-center gap-2">
@@ -935,12 +934,24 @@
                                 </div>
                             `;
                         }
+                        let reusedFillMsg = '';
+                        if (k.will_increment_reused) {
+                            const targetVal = k.target_reused_count || Math.min(21, (k.reused_count || 0) + 1);
+                            $('#modalKempuReused').html(
+                                `<span class="text-muted text-decoration-line-through">${k.reused_count}</span> <span class="text-success fw-bold">&rarr; ${targetVal}</span> / ${k.max_reused}x`
+                            );
+                            reusedFillMsg =
+                                `Kempu siap untuk proses <strong>Filling</strong>. Pada konfirmasi Filling ini, <strong>Siklus Reused otomatis bertambah (+1)</strong> menjadi <strong>${targetVal}/${k.max_reused}x</strong>. Silakan isi Nomor PO dan lampirkan foto dokumentasi kempu.`;
+                        } else {
+                            reusedFillMsg =
+                                `Melanjutkan proses <strong>Filling Kempu</strong> (Draft / Kelengkapan Foto). Siklus Reused tetap <strong>${k.reused_count}/${k.max_reused}x</strong> (tidak bertambah lagi).`;
+                        }
                         $('#alertReusedNotice').html(`
                             <div>
                                 ${cuciBadge}
                                 <div class="d-flex align-items-center gap-2">
                                     <i class="ri-checkbox-circle-line fs-18 text-success flex-shrink-0"></i>
-                                    <div>Kempu siap untuk proses <strong>Filling</strong>. Siklus pemakaian kempu: <strong>${k.reused_count}/21 Reused</strong>. Silakan isi Nomor PO dan lampirkan foto dokumentasi kempu.</div>
+                                    <div>${reusedFillMsg}</div>
                                 </div>
                             </div>
                         `).removeClass('alert-danger alert-warning').addClass('alert-success').show();

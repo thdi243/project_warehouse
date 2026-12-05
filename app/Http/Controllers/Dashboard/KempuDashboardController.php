@@ -91,7 +91,7 @@ class KempuDashboardController extends Controller
             MasterKempuModel::STATUS_PAS_TRANSFER_OUT_BAS     => 'Transit PT PAS → BAS',
         ];
 
-        return $map[$status] ?? str_replace('_', ' ', $status);
+        return $map[$status] ?? MasterKempuModel::formatStatusLabel($status);
     }
 
     /**

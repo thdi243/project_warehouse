@@ -120,7 +120,7 @@
                             <p class="mb-0 text-muted fs-12">
                                 Status yang akan diterapkan:
                                 <span class="badge bg-{{ $card['badge_color'] }} px-2 py-1 fs-12">
-                                    {{ $card['status_name'] }}
+                                    {{ \App\Models\Kempu\MasterKempuModel::formatStatusLabel($card['status_name']) }}
                                 </span>
                             </p>
                         </div>
@@ -300,7 +300,7 @@
                         <i class="ri-arrow-right-circle-line fs-24 text-info flex-shrink-0"></i>
                         <div>
                             <div class="fs-11 text-muted text-uppercase fw-semibold">Status Baru yang Akan Disimpan:</div>
-                            <div class="fs-15 fw-bold text-info">{{ $card['status_name'] }}</div>
+                            <div class="fs-15 fw-bold text-info">{{ \App\Models\Kempu\MasterKempuModel::formatStatusLabel($card['status_name']) }}</div>
                         </div>
                     </div>
 
@@ -674,7 +674,7 @@
                 $('#modalKempuId').text(k.id_kempu);
                 $('#modalKempuRfid').text(k.rfid || '-');
                 $('#modalKempuNoPo').text(k.no_po || '-');
-                $('#modalKempuStatus').text(k.current_status);
+                $('#modalKempuStatus').text(normalizeKempuStatus(k.current_status));
                 $('#modalKempuReused').text(`${k.reused_count} / ${k.max_reused}x`);
                 $('#modalKempuCondition').text(k.condition);
                 $('#modalInputNotes').val('');
@@ -785,7 +785,7 @@
                                     <i class="ri-shield-user-fill fs-20 text-warning flex-shrink-0 mt-1"></i>
                                     <div>
                                         <div class="fw-bold fs-13 text-warning">Otoritas Supervisi Aktif</div>
-                                        <div class="fs-12 text-dark">Validasi alur PT PAS dilewati dengan wewenang permission <strong>wpm-kempu-supervisi</strong> (Status kempu: <em>${k.current_status}</em>).</div>
+                                        <div class="fs-12 text-dark">Validasi alur PT PAS dilewati dengan wewenang permission <strong>wpm-kempu-supervisi</strong> (Status kempu: <em>${normalizeKempuStatus(k.current_status)}</em>).</div>
                                     </div>
                                 </div>
                             `).show();

@@ -823,7 +823,7 @@
                                     </td>
                                     <td>
                                         <span class="badge bg-soft-primary text-primary border border-primary-subtle px-2 py-1 fs-11">
-                                            ${main.current_status || 'PAS_TRANSFER_IN_FROM_BAS'}
+                                            ${normalizeKempuStatus(main.current_status || 'PAS_TRANSFER_IN_FROM_BAS')}
                                         </span>
                                     </td>
                                     <td>

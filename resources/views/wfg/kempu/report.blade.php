@@ -941,7 +941,7 @@
                                     </td>
                                     <td>
                                         <span class="badge bg-soft-teal text-teal border border-teal-subtle px-2 py-1 fs-11" style="background:#ccfbf1; color:#0f766e;">
-                                            ${main.current_status || 'WFG_TRANSFER_IN_FROM_PROD'}
+                                            ${normalizeKempuStatus(main.current_status || 'WFG_TRANSFER_IN_FROM_PROD')}
                                         </span>
                                     </td>
                                     <td>

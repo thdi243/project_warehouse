@@ -943,7 +943,7 @@
                                     </td>
                                     <td>
                                         <span class="badge bg-soft-primary text-primary border border-primary-subtle px-2 py-1 fs-11">
-                                            ${main.current_status || 'WPM_TRANSFER_IN_FROM_PAS'}
+                                            ${normalizeKempuStatus(main.current_status || 'WPM_TRANSFER_IN_FROM_PAS')}
                                         </span>
                                     </td>
                                     <td>

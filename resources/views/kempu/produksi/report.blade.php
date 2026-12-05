@@ -637,7 +637,7 @@
                                 <td class="text-center fw-medium">${rowNo}</td>
                                 <td><span class="fw-bold font-monospace text-primary">${item.id_kempu}</span></td>
                                 <td><span class="font-monospace text-muted">${item.rfid ?? '-'}</span></td>
-                                <td><span class="badge bg-soft-primary text-primary px-2 py-1">${main.current_status ?? '-'}</span></td>
+                                <td><span class="badge bg-soft-primary text-primary px-2 py-1">${normalizeKempuStatus(main.current_status)}</span></td>
                                 <td><span class="badge bg-light text-dark border">${main.current_location ?? 'PRODUKSI'}</span></td>
                                 <td>
                                     <span class="fw-bold">${reused}/21</span>
@@ -799,7 +799,7 @@
                         const main = kempu.main || {};
 
                         $('#kempuDetailLoc').text(main.current_location || '-');
-                        $('#kempuDetailStatus').text(main.current_status || '-');
+                        $('#kempuDetailStatus').text(normalizeKempuStatus(main.current_status));
                         $('#kempuDetailReused').text(`${main.reused_count ?? 0}/21`);
                         $('#kempuDetailCond').text(main.condition || 'OK').removeClass('bg-soft-danger text-danger bg-soft-success text-success').addClass(main.condition === 'NOT_OK' ? 'bg-soft-danger text-danger' : 'bg-soft-success text-success');
 

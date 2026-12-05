@@ -120,7 +120,7 @@
                             <p class="mb-0 text-muted fs-12">
                                 Status yang akan diterapkan:
                                 <span class="badge bg-{{ $card['badge_color'] }} px-2 py-1 fs-12">
-                                    {{ $card['status_name'] }}
+                                    {{ \App\Models\Kempu\MasterKempuModel::formatStatusLabel($card['status_name']) }}
                                 </span>
                             </p>
                         </div>
@@ -306,7 +306,7 @@
                         <i class="ri-arrow-right-circle-line fs-24 text-info flex-shrink-0"></i>
                         <div>
                             <div class="fs-11 text-muted text-uppercase fw-semibold">Status Baru yang Akan Disimpan:</div>
-                            <div class="fs-15 fw-bold text-info" id="modalTargetStatusText">{{ $card['status_name'] }}
+                            <div class="fs-15 fw-bold text-info" id="modalTargetStatusText">{{ \App\Models\Kempu\MasterKempuModel::formatStatusLabel($card['status_name']) }}
                             </div>
                         </div>
                     </div>
@@ -646,7 +646,7 @@
                 $('#modalKempuRfid').text(k.rfid || '-');
                 $('#modalKempuNoPo').text(k.no_po || '-');
                 $('#modalKempuLoc').text(k.current_location);
-                $('#modalKempuStatus').text(k.current_status);
+                $('#modalKempuStatus').text(normalizeKempuStatus(k.current_status));
                 $('#modalKempuCondition').text(k.condition);
                 $('#modalInputNotes').val('');
 
@@ -742,7 +742,7 @@
                     }
                 } else {
                     $('#targetStatusBox').removeClass('d-none').addClass('d-flex');
-                    $('#modalTargetStatusText').text(k.target_status || "{{ $card['status_name'] }}");
+                    $('#modalTargetStatusText').text(normalizeKempuStatus(k.target_status || "{{ $card['status_name'] }}"));
                     $('#physicalChecklistCard').show();
                     $('#notesBox').show();
 

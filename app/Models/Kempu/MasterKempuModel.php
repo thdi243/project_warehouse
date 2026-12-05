@@ -483,6 +483,30 @@ class MasterKempuModel extends Model
     }
 
     /**
+     * Normalisasi kode status kempu untuk tampilan yang rapi dan konsisten di seluruh modul
+     * (Warehouse, Produksi, QC, Report, Export).
+     * Contoh: 'PROD_CUCI_KEMPU' -> 'Prod Cuci Kempu', 'WPM_TRANSFER_OUT_TO_PROD' -> 'WPM Transfer Out To Prod'.
+     */
+    public static function formatStatusLabel(?string $status): string
+    {
+        $raw = trim((string) $status);
+        if ($raw === '' || $raw === '-') {
+            return '-';
+        }
+
+        $cleaned = preg_replace('/[_\-\s]+/', ' ', $raw);
+        $titled  = ucwords(strtolower($cleaned));
+
+        // Pertahankan akronim departemen & istilah baku agar tetap rapi
+        $acronyms = ['Qc', 'Pm', 'Wpm', 'Wfg', 'Pas', 'Bas', 'Eng', 'Gr', 'Ba', 'Nti', 'Po', 'Fg'];
+        foreach ($acronyms as $acr) {
+            $titled = preg_replace('/\b' . $acr . '\b/', strtoupper($acr), $titled);
+        }
+
+        return $titled;
+    }
+
+    /**
      * Cek apakah user berhak mengetik ID kempu secara manual.
      * Hanya mengecek user->jabatan: jika user->jabatan adalah operator maka false, selain itu true (tanpa pengecekan role).
      */
@@ -516,7 +540,12 @@ class MasterKempuModel extends Model
 
         $clean = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '_', $status));
 
-        // 1. Scrap / Afkir / Nonaktif
+        // 1. Engineering Scrap Produksi (Menunggu Create BA Scrap di Produksi — cek sebelum SCRAP final)
+        if (in_array($clean, ['ENG_SCRAP_PRODUKSI', 'NTI_PRODUKSI', 'ENG_REPAIR_SCRAP'])) {
+            return "Flow Salah! Kempu belum scan Create BA Scrap oleh Tim Produksi.";
+        }
+
+        // 2. Scrap / Afkir / Nonaktif (Final)
         if (
             in_array($clean, ['SCRAPPED', 'SCRAP', 'NONAKTIF', 'AFKIR', 'DAMAGED']) ||
             str_contains($clean, 'SCRAP') ||
@@ -526,9 +555,9 @@ class MasterKempuModel extends Model
             return "Flow Salah! Kempu sudah berstatus SCRAP / Nonaktif dan tidak dapat diproses lagi.";
         }
 
-        // 2. Engineering Workshop / Perbaikan / Reject
+        // 2b. Engineering Workshop / Perbaikan / Reject
         if (
-            in_array($clean, ['ENG_REPAIR', 'ENG_SCRAP_PRODUKSI', 'REPAIR', 'MAINTENANCE', 'QC_PM_REJECT', 'QC_PROSES_REJECT', 'NOT_OK']) ||
+            in_array($clean, ['ENG_REPAIR', 'REPAIR', 'MAINTENANCE', 'QC_PM_REJECT', 'QC_PROSES_REJECT', 'NOT_OK']) ||
             str_contains($clean, 'REPAIR') ||
             str_contains($clean, 'MAINTENANCE') ||
             $location === strtoupper(self::LOC_ENG) ||
