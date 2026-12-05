@@ -141,11 +141,15 @@ class WpmKempuController extends Controller
 
         if (method_exists($user, 'hasRole')) {
             try {
-                if ($user->hasRole('super-admin')) {
+                if ($user->hasRole('super-admin') || $user->hasRole('admin')) {
                     return true;
                 }
             } catch (\Throwable $e) {
             }
+        }
+
+        if (!empty($user->is_admin)) {
+            return true;
         }
 
         // Fallback pengecekan kolom atribut user
@@ -180,7 +184,7 @@ class WpmKempuController extends Controller
 
         switch ($cardKey) {
             case 'transfer-in-from-pas':
-                // 1. Cek duplikat scan
+                // 1. Cek duplikat scan (mencegah scan dobel pada status yang sama)
                 if (
                     strcasecmp($currentStatus, MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS) === 0 ||
                     strcasecmp($currentStatus, 'Transfer In From PAS') === 0
@@ -191,19 +195,19 @@ class WpmKempuController extends Controller
                     ];
                 }
 
-                // 2. Cek kempu baru dengan reused 0x (hanya boleh Transfer Out To Produksi setelah QC PM)
                 $isOldKempu  = MasterKempuModel::isOldKempu($idKempu);
                 $reusedCount = (int)($kempu->main?->reused_count ?? $kempu->reused_count ?? 0);
+                $hasSupervisiAuth = self::canSupervisi($user);
 
-                if (!$isOldKempu && $reusedCount <= 0) {
-                    $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
-                    return [
-                        'valid'   => false,
-                        'message' => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to Produksi oleh Tim WPM.",
-                    ];
-                }
+                // 2. Cek apakah status sesuai alur normal dari PAS (atau sudah diterima di PAS)
+                $allowedFromPas = [
+                    'transfer out to bas',
+                    strtolower(MasterKempuModel::STATUS_PAS_TRANSFER_OUT_BAS),
+                    'pas_transfer_out_to_bas',
+                    strtolower(MasterKempuModel::STATUS_IN_TRANSIT_WPM),
+                ];
+                $isFromPas = in_array(strtolower($currentStatus), $allowedFromPas);
 
-                // 3. Cek jika kempu masih berada di Warehouse PT PAS (belum di-Transfer Out dari PAS)
                 $isPasReceived = in_array(strtolower($currentStatus), [
                     'transfer in from bas',
                     'pas_transfer_in_from_bas',
@@ -211,16 +215,6 @@ class WpmKempuController extends Controller
                     strtolower(MasterKempuModel::STATUS_PAS_TRANSFER_IN_BAS),
                     strtolower(MasterKempuModel::STATUS_PAS_RECEIVED),
                 ]);
-
-                // 4. Whitelist: HANYA kempu yang sudah di-Transfer Out dari PAS (atau sudah diterima di PAS) yang sah untuk di-Transfer In ke WPM
-                $allowedFromPas = [
-                    'transfer out to bas',
-                    strtolower(MasterKempuModel::STATUS_PAS_TRANSFER_OUT_BAS),
-                    'pas_transfer_out_to_bas',
-                    strtolower(MasterKempuModel::STATUS_IN_TRANSIT_WPM),
-                ];
-
-                $isFromPas = in_array(strtolower($currentStatus), $allowedFromPas);
 
                 // Pengecualian khusus Kempu Lama registrasi awal (REGISTERED / GR_COMPLETED, reused 0)
                 $isInitialRegistration = in_array(strtolower($currentStatus), [
@@ -231,32 +225,28 @@ class WpmKempuController extends Controller
                 ]);
                 $isOldKempuInitialAllowed = ($isOldKempu && $isInitialRegistration && $reusedCount <= 0 && !$kempu->hasPassedWfg());
 
-                $isSupervisiAllowed = $isPasReceived;
-
-                if (!$isFromPas && !$isOldKempuInitialAllowed && !$isSupervisiAllowed) {
-                    $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
-
-                    // Tolak langsung jika status berada di luar alur PAS (REPAIR, HOLD, QC PM, Produksi, WFG)
-                    if (
-                        strcasecmp($currentStatus, MasterKempuModel::STATUS_ENG_REPAIR) === 0 ||
-                        str_contains(strtoupper($currentStatus), 'REPAIR') ||
-                        str_contains(strtoupper($currentStatus), 'HOLD') ||
-                        str_contains(strtoupper($currentStatus), 'QC_PM') ||
-                        str_contains(strtoupper($currentStatus), 'PROD') ||
-                        str_contains(strtoupper($currentStatus), 'WFG') ||
-                        !self::canSupervisi($user)
-                    ) {
+                // 3. Jika status bukan alur normal:
+                // - Admin & pemilik permission 'wpm-kempu-supervisi' dapat melakukan FULL BYPASS dari status mana pun (Produksi, QC, WFG, PAS, Repair, Hold, dll.)
+                // - User biasa ditolak dan diarahkan ke tim terkait.
+                if (!$isFromPas && !$isOldKempuInitialAllowed) {
+                    if ($hasSupervisiAuth) {
+                        $isSupervisi = true;
+                    } elseif ($isPasReceived && ($isOldKempu || $reusedCount > 0)) {
+                        // Tetap izinkan terima dari PAS_TRANSFER_IN_FROM_BAS jika PAS belum scan Transfer Out
+                        $isSupervisi = false;
+                    } else {
+                        $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
                         return [
                             'valid'   => false,
                             'message' => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to BAS oleh Tim PAS.",
                         ];
                     }
-
-                    $isSupervisiAllowed = true;
-                }
-
-                if ($isSupervisiAllowed) {
-                    $isSupervisi = true;
+                } elseif (!$isOldKempu && $reusedCount <= 0 && !$hasSupervisiAuth) {
+                    $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
+                    return [
+                        'valid'   => false,
+                        'message' => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to Produksi oleh Tim WPM.",
+                    ];
                 }
                 break;
 
@@ -563,7 +553,8 @@ class WpmKempuController extends Controller
             $finalNotes .= ' [Input Manual]';
         }
         if (!empty($flowValidation['is_supervisi'])) {
-            $finalNotes .= ' [Supervisi: Bypass Alur Status PAS]';
+            $prevStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
+            $finalNotes .= " [Full Bypass Supervisi: dari status '{$prevStatusLabel}' ke WPM]";
         }
 
         DB::beginTransaction();
@@ -619,7 +610,8 @@ class WpmKempuController extends Controller
             if (!empty($flowValidation['is_supervisi'])) {
                 $trackingMetadata['is_supervisi'] = true;
                 $trackingMetadata['supervisi_permission'] = 'wpm-kempu-supervisi';
-                $trackingMetadata['bypass_reason'] = "Bypass status {$currentStatus} dari PT PAS ke WPM";
+                $trackingMetadata['previous_status'] = $currentStatus;
+                $trackingMetadata['bypass_reason'] = "Full Bypass status {$currentStatus} ke WPM";
             }
 
             KempuTrackingHistoryModel::create([
@@ -639,9 +631,10 @@ class WpmKempuController extends Controller
 
             DB::commit();
 
+            $targetStatusLabel = MasterKempuModel::formatStatusLabel($card['status_name']);
             return response()->json([
                 'status'  => true,
-                'message' => "Kempu {$kempu->id_kempu} berhasil dikonfirmasi ke status '{$card['status_name']}' (Reused: {$currentReused}/21x).",
+                'message' => "Kempu {$kempu->id_kempu} berhasil dikonfirmasi ke status '{$targetStatusLabel}' (Reused: {$currentReused}/21x).",
                 'data'    => [
                     'id_kempu'        => $kempu->id_kempu,
                     'rfid'            => $kempu->rfid ?? '-',
