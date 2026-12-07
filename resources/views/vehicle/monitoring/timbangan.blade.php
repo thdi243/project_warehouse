@@ -59,6 +59,53 @@
             color: #f06548 !important;
             background-color: transparent !important;
         }
+
+        .timbangan-table-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .timbangan-filter-wrap {
+            min-width: 175px;
+        }
+
+        .timbangan-search-wrap {
+            width: 240px;
+            max-width: 100%;
+        }
+
+        @media (max-width: 767.98px) {
+            .timbangan-table-controls {
+                width: 100%;
+            }
+
+            .timbangan-filter-wrap {
+                flex: 1 1 160px;
+                min-width: 0;
+            }
+
+            .timbangan-search-wrap {
+                flex: 1 1 200px;
+                width: 100%;
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .timbangan-table-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .timbangan-filter-wrap,
+            .timbangan-search-wrap {
+                width: 100% !important;
+                min-width: 0 !important;
+                flex: 1 1 100%;
+            }
+        }
     </style>
 @endsection
 
@@ -233,7 +280,7 @@
                 <div class="col-md-12">
                     <div class="card shadow-sm border-0">
                         <div class="card-header align-items-center d-flex flex-wrap gap-2 border-0 bg-transparent py-3">
-                            <div class="d-flex align-items-center gap-2 flex-grow-1">
+                            <div class="d-flex align-items-center flex-wrap gap-2 flex-grow-1">
                                 <h4 class="card-title mb-0"><i
                                         class="ri-table-line me-2 align-middle text-success"></i>Data Kendaraan Aktif
                                 </h4>
@@ -245,8 +292,8 @@
                                         id="countReadyCheckout">0</strong>
                                 </span>
                             </div>
-                            <div class="d-flex align-items-center gap-2 flex-wrap flex-shrink-0">
-                                <div style="min-width: 175px;">
+                            <div class="timbangan-table-controls">
+                                <div class="timbangan-filter-wrap">
                                     <select class="form-select form-select-sm" id="filter_status">
                                         <option value="">Semua Status</option>
                                         <option value="siap_checkout">⚡ Siap Check-Out</option>
@@ -259,9 +306,12 @@
                                         <option value="smu">SMU Area</option>
                                     </select>
                                 </div>
-                                <div style="width: 240px;">
-                                    <input type="text" class="form-control form-control-sm" id="search_table"
-                                        placeholder="Cari No. Polisi / Vendor...">
+                                <div class="timbangan-search-wrap">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-light text-muted"><i class="ri-search-line"></i></span>
+                                        <input type="text" class="form-control" id="search_table"
+                                            placeholder="Cari No. Polisi / Vendor...">
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -286,7 +336,7 @@
                                     </tbody>
                                 </table>
                             </div>
-                            <div class="d-flex justify-content-between align-items-center mt-3">
+                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
                                 <div class="text-muted small" id="paginationInfo">
                                     Showing 0 to 0 of 0 entries
                                 </div>
