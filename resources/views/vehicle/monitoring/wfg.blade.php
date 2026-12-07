@@ -5,6 +5,11 @@
 @php
     $canPengawasWfg = auth()->user()->can('permission', 'vms-pengawas-wfg') || auth()->user()->hasRole('super-admin');
     $canAdminWfg = auth()->user()->can('permission', 'vms-admin-wfg') || auth()->user()->hasRole('super-admin');
+    $isPengawasOnlyWfg =
+        auth()->user()->hasPermission('vms-pengawas-wfg') &&
+        !auth()->user()->hasPermission('vms-admin-wfg') &&
+        !auth()->user()->hasRole('super-admin') &&
+        !auth()->user()->hasPermission('super-admin');
     $canUpdateForeman =
         auth()->user()->hasPermission('vehicle-update-foreman') ||
         auth()->user()->can('permission', 'vehicle-update-foreman') ||
@@ -351,6 +356,7 @@
         $(document).ready(function() {
             const canPengawasWfg = {{ $canPengawasWfg ? 'true' : 'false' }};
             const canAdminWfg = {{ $canAdminWfg ? 'true' : 'false' }};
+            const isPengawasOnlyWfg = {{ $isPengawasOnlyWfg ? 'true' : 'false' }};
             const canUpdateForeman = {{ $canUpdateForeman ? 'true' : 'false' }};
             const totalCols = canAdminWfg ? 7 : 6;
 
@@ -506,7 +512,8 @@
                         let actionBtn = '';
                         const canOperateWfg = canPengawasWfg || canAdminWfg;
                         const hasQueue = tx.no_antrian ? true : false;
-                        const waTitle = hasQueue ?
+                        const isDirectDockCall = hasQueue || isPengawasOnlyWfg;
+                        const waTitle = isDirectDockCall ?
                             'Kirim Notifikasi Panggilan WhatsApp Masuk Dock ke Nomor Pribadi Supir' :
                             'Kirim Pengingat WhatsApp Segera Serahkan Dokumen ke Admin WFG';
                         const waBtn = `<button type="button" class="btn btn-sm btn-push-wa text-white" 
@@ -973,12 +980,13 @@
                     this).data('has-queue') === true;
                 const antrian = $(this).data('antrian') || '';
 
-                const modalTitle = hasQueue ? 'Panggil Supir Masuk Dock via WhatsApp?' :
+                const isDirectDockCall = hasQueue || isPengawasOnlyWfg;
+                const modalTitle = isDirectDockCall ? 'Panggil Supir Masuk Dock via WhatsApp?' :
                     'Kirim Pengingat Serah Dokumen via WhatsApp?';
-                const actionDesc = hasQueue ?
-                    `Kirim notifikasi panggilan ke <b>Nomor WhatsApp Pribadi Supir</b> untuk truk <strong>${nopol}</strong> (Antrian <strong>#${antrian}</strong>) agar segera merapat ke Loading Dock ${area}?` :
+                const actionDesc = isDirectDockCall ?
+                    `Kirim notifikasi panggilan ke <b>Nomor WhatsApp Pribadi Supir</b> untuk truk <strong>${nopol}</strong>${hasQueue ? ` (Antrian <strong>#${antrian}</strong>)` : ''} agar segera merapat ke Loading Dock ${area}?` :
                     `Truk <strong>${nopol}</strong> saat ini <b>belum memiliki nomor antrian</b>.<br>Kirim pesan via WhatsApp agar supir <b>segera menyerahkan dokumen / surat jalan ke Admin WFG</b>?`;
-                const btnConfirmText = hasQueue ?
+                const btnConfirmText = isDirectDockCall ?
                     '<i class="ri-whatsapp-line me-1"></i> Ya, Panggil Supir!' :
                     '<i class="ri-file-text-line me-1"></i> Ya, Kirim Pengingat Dokumen!';
 

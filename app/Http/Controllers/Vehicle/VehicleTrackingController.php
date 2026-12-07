@@ -5821,6 +5821,20 @@ class VehicleTrackingController extends Controller
             $isWfgOrSmu = in_array($areaUpper, ['WFG', 'SMU']);
             $hasQueue = !empty($transaction->no_antrian);
 
+            // Bedakan Pengawas vs Admin pada WFG & SMU ketika truk belum antri:
+            // - Pengawas (vms-pengawas-wfg / vms-pengawas-smu, tanpa permission admin area) -> tetap kirim panggilan masuk dock seperti biasa.
+            // - Admin (vms-admin-wfg / vms-admin-smu / super-admin) -> kirim pengingat serah dokumen.
+            $currentUser = Auth::user();
+            $isPengawasDirectCall = false;
+            if ($currentUser && $isWfgOrSmu && !$currentUser->hasRole('super-admin') && !$currentUser->hasPermission('super-admin')) {
+                if ($areaUpper === 'WFG') {
+                    $isPengawasDirectCall = $currentUser->hasPermission('vms-pengawas-wfg') && !$currentUser->hasPermission('vms-admin-wfg');
+                } elseif ($areaUpper === 'SMU') {
+                    $isPengawasDirectCall = $currentUser->hasPermission('vms-pengawas-smu') && !$currentUser->hasPermission('vms-admin-smu');
+                }
+            }
+            $isSubmitDocumentReminder = ($isWfgOrSmu && !$hasQueue && !$isPengawasDirectCall);
+
             // Cek apakah panggilan manual ini adalah panggilan ulang (ke-2 kali atau lebih)
             $sendCountKey = "wa_manual_send_count_{$transaction->id}";
             $sendCount = (int) Cache::get($sendCountKey, 0);
@@ -5831,7 +5845,7 @@ class VehicleTrackingController extends Controller
 
             if ($isRepeat) {
                 // Pengiriman ke-2 kali atau lebih: format santai, nuansa "ngingetin lagi"
-                if ($isWfgOrSmu && !$hasQueue) {
+                if ($isSubmitDocumentReminder) {
                     $actionType = 'submit_document';
                     $footer = $this->dynamicMessageFooter('DOKUMEN');
                     $adminTarget = ($areaUpper === 'SMU') ? '{admin SMU / WFG|admin WFG}' : 'admin WFG';
@@ -5850,7 +5864,7 @@ class VehicleTrackingController extends Controller
                 }
             } else {
                 // Pengiriman pertama kali: tetap santai, sedikit lebih lengkap
-                if ($isWfgOrSmu && !$hasQueue) {
+                if ($isSubmitDocumentReminder) {
                     $actionType = 'submit_document';
                     $footer = $this->dynamicMessageFooter('DOKUMEN');
                     $adminTarget = ($areaUpper === 'SMU') ? '{Admin SMU / WFG|Admin WFG}' : '{Admin WFG|loket Admin WFG}';
