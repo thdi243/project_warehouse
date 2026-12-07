@@ -79,7 +79,86 @@
 
         @media (max-width: 991.98px) {
             #kempuReader {
-                min-height: 380px;
+                min-height: 300px;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .kempu-scanner-page {
+                padding-left: 4px;
+                padding-right: 4px;
+            }
+
+            .kempu-top-bar .card-body {
+                padding: 0.75rem 0.9rem !important;
+            }
+
+            .kempu-top-bar h5 {
+                font-size: 0.95rem;
+            }
+
+            .kempu-scanner-card .card-body {
+                padding: 0.85rem !important;
+            }
+
+            .kempu-camera-actions .btn {
+                padding: 0.3rem 0.55rem;
+                font-size: 0.75rem;
+                white-space: nowrap;
+            }
+
+            #kempuReader {
+                min-height: 230px;
+                max-height: 290px;
+                border-radius: 10px;
+            }
+
+            #kempuReader video {
+                max-height: 290px !important;
+                border-radius: 10px;
+            }
+
+            .scan-target-frame {
+                width: min(82%, 250px);
+                height: min(70%, 185px);
+                border-radius: 12px;
+            }
+
+            .kempu-manual-box {
+                margin-top: 0.9rem !important;
+                padding-top: 0.75rem !important;
+            }
+
+            .kempu-manual-box .form-label {
+                font-size: 0.8rem !important;
+            }
+
+            .kempu-manual-box .input-group .input-group-text {
+                padding: 0.45rem 0.65rem;
+                font-size: 0.9rem;
+            }
+
+            .kempu-manual-box #inputManualId {
+                font-size: 0.875rem;
+                padding: 0.45rem 0.65rem;
+            }
+
+            .kempu-manual-box #btnLookupManual {
+                width: 100%;
+                padding: 0.5rem 0.85rem;
+                font-size: 0.85rem;
+            }
+
+            #modalKempuConfirm .modal-body {
+                padding: 1rem !important;
+            }
+
+            #modalKempuConfirm #modalKempuId {
+                font-size: 1.05rem !important;
+            }
+
+            #modalKempuConfirm .physical-card .fw-bold {
+                font-size: 0.72rem !important;
             }
         }
     </style>
@@ -87,7 +166,7 @@
 
 @section('content')
     <div class="page-content">
-        <div class="container-fluid">
+        <div class="container-fluid kempu-scanner-page">
 
             <!-- Breadcrumb Header -->
             <div class="row mb-2">
@@ -106,9 +185,9 @@
             </div>
 
             <!-- Top Action Bar -->
-            <div class="card shadow-sm mb-4">
-                <div class="card-body py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
-                    <div class="d-flex align-items-center gap-3">
+            <div class="card shadow-sm mb-3 mb-md-4 kempu-top-bar">
+                <div class="card-body py-3 px-4 d-flex align-items-center justify-content-between flex-wrap gap-2 gap-md-3">
+                    <div class="d-flex align-items-center gap-2 gap-md-3">
                         <div class="avatar-sm flex-shrink-0">
                             <span
                                 class="avatar-title rounded-circle fs-20 bg-soft-{{ $card['badge_color'] }} text-{{ $card['badge_color'] }}">
@@ -136,21 +215,21 @@
             <!-- Centered Scanner Card -->
             <div class="row justify-content-center">
                 <div class="col-xl-7 col-lg-9 col-md-11">
-                    <div class="card shadow-sm mb-4">
-                        <div class="card-body p-4">
-                            <div class="d-flex align-items-center justify-content-between mb-3">
+                    <div class="card shadow-sm mb-4 kempu-scanner-card">
+                        <div class="card-body p-3 p-md-4">
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                                 <div>
                                     <span class="fw-bold text-body fs-14">
                                         <i class="ri-camera-lens-line text-primary me-1"></i> Pemindai Kamera WPM
                                     </span>
                                     <div class="text-muted fs-12">Arahkan kamera tepat ke kode barcode/QR Kempu</div>
                                 </div>
-                                <div class="d-flex align-items-center gap-2">
-                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnSwitchCamera"
+                                <div class="d-flex align-items-center gap-2 kempu-camera-actions">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary text-nowrap" id="btnSwitchCamera"
                                         title="Ganti Kamera Depan/Belakang">
                                         <i class="ri-camera-switch-line me-1"></i> Ganti Kamera
                                     </button>
-                                    <button type="button" class="btn btn-sm btn-outline-primary" id="btnRestartCamera"
+                                    <button type="button" class="btn btn-sm btn-outline-primary text-nowrap" id="btnRestartCamera"
                                         title="Reset Scanner">
                                         <i class="ri-refresh-line me-1"></i> Reset
                                     </button>
@@ -167,25 +246,27 @@
                             </div>
 
                             <!-- Manual Input Box -->
-                            <div class="mt-4 pt-2 border-top">
+                            <div class="mt-3 mt-md-4 pt-2 border-top kempu-manual-box">
                                 @php
                                     $canManualInput =
                                         $canManualInput ?? \App\Models\Kempu\MasterKempuModel::canManualInput();
                                 @endphp
                                 @if ($canManualInput)
-                                    <label
-                                        class="form-label fs-13 fw-semibold text-body mb-2 d-flex align-items-center justify-content-between">
+                                    <label for="inputManualId"
+                                        class="form-label fs-13 fw-semibold text-body mb-2 d-flex flex-wrap align-items-center justify-content-between gap-1">
                                         <span><i class="ri-keyboard-line text-muted me-1"></i> Masukkan ID Kempu
                                             Manual:</span>
                                         <span class="badge bg-info-subtle text-info fs-11"><i
                                                 class="ri-shield-user-line me-1"></i> Otoritas Khusus Aktif</span>
                                     </label>
-                                    <div class="input-group input-group-lg">
-                                        <span class="input-group-text bg-light text-muted"><i
-                                                class="ri-barcode-line"></i></span>
-                                        <input type="text" id="inputManualId" class="form-control font-monospace"
-                                            placeholder="Contoh: KMP-001 lalu tekan Enter..." autocomplete="off">
-                                        <button class="btn btn-primary px-4 fw-semibold" type="button"
+                                    <div class="d-flex flex-column flex-sm-row gap-2">
+                                        <div class="input-group flex-grow-1">
+                                            <span class="input-group-text bg-light text-muted"><i
+                                                    class="ri-barcode-line"></i></span>
+                                            <input type="text" id="inputManualId" class="form-control font-monospace"
+                                                placeholder="Contoh: KMP-001 lalu tekan Enter..." autocomplete="off">
+                                        </div>
+                                        <button class="btn btn-primary px-4 fw-semibold flex-shrink-0 text-nowrap" type="button"
                                             id="btnLookupManual">
                                             <i class="ri-search-line me-1"></i> Cari Kempu
                                         </button>
