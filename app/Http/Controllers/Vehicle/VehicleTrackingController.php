@@ -4724,8 +4724,18 @@ class VehicleTrackingController extends Controller
 
             $waitingAheadCount = $waitingAheadQuery->count();
 
-            // Truk hanya boleh langsung dipanggil masuk dock jika slot dock tersedia DAN tidak ada antrian di depannya yang mengantri slot tersebut
-            $isDockAvailable = ($availableSlots > 0) && ($waitingAheadCount < $availableSlots);
+            // Hitung posisi efektif truk terhadap kuota dock:
+            // - Khusus Slipsheet (kuota display 2, namun aktual diproses 1 per 1):
+            //   * 0/2 dan tidak ada antrian di depan ($activeOccupancy === 0 && $waitingAheadCount === 0) -> LANGSUNG SURUH MASUK DOCK
+            //   * 1/2 (atau sudah ada 1 truk di depan: $activeOccupancy + $waitingAheadCount === 1)     -> PESAN SIAP-SIAP AJA
+            //   * >= 2 truk aktif/antri di depan                                                         -> STANDBY PARKIR BIASA
+            // - Kategori lain (Curah, Bongkaran, SMU): langsung masuk dock jika masih ada slot kosong & tidak ada antrian melebihi sisa slot
+            $isSlipsheet = ($category === 'slipsheet');
+            $totalAhead = $activeOccupancy + $waitingAheadCount;
+            $isSlipsheetPrepareOnly = ($isSlipsheet && $totalAhead === 1);
+            $isDockAvailable = $isSlipsheet
+                ? ($totalAhead === 0)
+                : (($availableSlots > 0) && ($waitingAheadCount < $availableSlots));
 
             $categoryLabel = match ($category) {
                 'slipsheet' => 'Slipsheet',
@@ -4743,15 +4753,24 @@ class VehicleTrackingController extends Controller
             $footer = $this->dynamicMessageFooter('ANTRIAN');
 
             if ($isDockAvailable) {
-                // Dock masih ada slot kosong dan tidak ada antrian menunggu di depan, langsung panggil masuk dock!
+                // Dock 0/2 (Slipsheet) atau slot tersedia (Curah/Bongkaran/SMU) dan tidak ada antrian di depan -> langsung panggil masuk dock!
                 $rawMessage = "{$greeting},\n"
                     . "{kendaraan|truk|mobil} *{$noPol}* antriannya {sudah keluar|sudah terbit|sudah jadi} ya pak, nomor *#{$antrian}* ({$categoryLabel}) 👍\n"
                     . "{Kebetulan|Pas banget|Kabar baik,} dock *{$areaUpper}* {lagi kosong|lagi ada slot|sudah ready}, jadi {bisa langsung merapat|mohon langsung merapat|silakan langsung masuk|bisa langsung masuk} ke dock untuk {proses {$actionLabel}|{$actionLabel}} {ya pakk|ya pak|yaa pak}.\n"
                     . "{Kalau telat merapat slotnya bisa dialihkan ke truk lain ya pak|Tolong jangan kelamaan ya pak, takut slotnya keisi truk lain|Mohon segera ya pak biar slotnya ga keambil antrian lain}, dan {$confirm}. 🙏"
                     . $footer;
                 $message = $this->parseSpintax($rawMessage);
+            } elseif ($isSlipsheetPrepareOnly) {
+                // Khusus WFG Slipsheet posisi ke-2 (1/2): jangan suruh masuk dock langsung, cukup siap-siap dulu!
+                $footer = $this->dynamicMessageFooter('PERSIAPAN');
+                $rawMessage = "{$greeting},\n"
+                    . "{kendaraan|truk|mobil} *{$noPol}* antriannya {sudah keluar|sudah terbit|sudah jadi} ya pak, nomor *#{$antrian}* ({$categoryLabel}) 👍\n"
+                    . "Saat ini muat *{$categoryLabel}* di dock *{$areaUpper}* masih proses antrian pertama, jadi {mohon siap-siap dulu|tolong bersiap-siap dulu|silakan standby dan siap-siap dulu} {ya pakk|ya pak|yaa pak}. {Jangan langsung masuk ke dock dulu|Tunggu sebentar dulu ya pak}, sambil {menunggu panggilan / arahan langsung dari pengawas dock|menunggu aba-aba masuk dock dari pengawas WFG}.\n"
+                    . "{Jangan jauh-jauh dulu ya pak biar pas dipanggil bisa langsung merapat|Mohon tetap standby ya pak biar pas gilirannya bisa langsung jalan}, dan {$confirm}. 🙏"
+                    . $footer;
+                $message = $this->parseSpintax($rawMessage);
             } else {
-                // Dock sedang penuh terisi ATAU sisa slot kosong sudah menjadi hak antrian-antrian di depan
+                // Dock sedang penuh terisi ATAU sisa slot kosong sudah menjadi hak antrian-antrian di depan (termasuk antrian #3 dst. Slipsheet)
                 $dockState = ($activeOccupancy >= $quota)
                     ? "{lagi penuh|masih penuh|masih dipakai semua} ({$activeOccupancy}/{$quota})"
                     : "{masih ada yang proses|lagi terisi} ({$activeOccupancy}/{$quota})";
@@ -4771,18 +4790,31 @@ class VehicleTrackingController extends Controller
 
             if (!empty($res['status'])) {
                 $updateData = ['notif_queue_taken_at' => Carbon::now()];
-                if ($isDockAvailable) {
+                if ($isDockAvailable || $isSlipsheetPrepareOnly) {
                     $updateData['notif_prepare_at'] = Carbon::now();
                 }
                 $transaction->update($updateData);
-                Log::info("[VehicleTracking] Info antrian #{$antrian} (" . ($isDockAvailable ? "Langsung Masuk Dock" : "Standby Parkir") . ") berhasil dijadwalkan ke supir {$noPol} ({$cleanPhone})");
+                if ($isSlipsheetPrepareOnly) {
+                    Cache::put("driver_prepare_notif_{$transaction->id}", true, 86400 * 2);
+                } elseif ($isDockAvailable) {
+                    Cache::put("driver_dock_called_{$transaction->id}", true, 86400 * 2);
+                }
+
+                $logMode = $isDockAvailable
+                    ? 'Langsung Masuk Dock'
+                    : ($isSlipsheetPrepareOnly ? 'Siap-Siap Slipsheet (1/2)' : 'Standby Parkir');
+                Log::info("[VehicleTracking] Info antrian #{$antrian} ({$logMode}) berhasil dijadwalkan ke supir {$noPol} ({$cleanPhone})");
 
                 event(new VehicleStatusUpdated([
-                    'type' => $isDockAvailable ? 'dock_call' : 'queue_assigned',
+                    'type' => $isDockAvailable ? 'dock_call' : ($isSlipsheetPrepareOnly ? 'queue_prepare' : 'queue_assigned'),
                     'transaction_id' => $transaction->id,
                     'no_pol' => $noPol,
                     'no_antrian' => $antrian,
-                    'message' => $isDockAvailable ? "Panggilan Masuk Dock: Truk {$noPol} (Antrian #{$antrian})" : "Antrian Diterbitkan: Truk {$noPol} (Antrian #{$antrian})"
+                    'message' => $isDockAvailable
+                        ? "Panggilan Masuk Dock: Truk {$noPol} (Antrian #{$antrian})"
+                        : ($isSlipsheetPrepareOnly
+                            ? "Siap-Siap Slipsheet: Truk {$noPol} (Antrian #{$antrian})"
+                            : "Antrian Diterbitkan: Truk {$noPol} (Antrian #{$antrian})")
                 ]));
             }
 
@@ -4927,10 +4959,18 @@ class VehicleTrackingController extends Controller
             $confirm = $this->casualConfirm();
             $footer = $this->dynamicMessageFooter('PERSIAPAN');
 
-            $rawMessage = "{$greeting},\n"
-                . "{kendaraan|truk|mobil} *{$nextNoPol}* (antrian *#{$nextTx->no_antrian}* {$areaUpper}{$jenisLabel}) {siap-siap ya pak|tolong mulai siap-siap ya pak|bersiap ya pak}, {truk di depan|mobil sebelumnya|antrian sebelum bapak} (*{$currentNoPol}*) {sudah mulai|lagi proses} {$actionLabel} di dock *{$areaUpper}* 🚛\n"
-                . "{Mohon mulai mendekat ke area dock|Bisa mulai merapat dekat dock|Tolong standby dekat dock} {ya pakk|ya pak|yaa pak}, {biar pas dipanggil langsung masuk|supaya pas giliran ga telat|jadi begitu truk depan selesai bisa langsung masuk}. {Kalau pas dipanggil belum siap, giliran bisa digeser ke antrian berikutnya ya pak|Jangan jauh-jauh ya pak, takut kelewat gilirannya}, dan {$confirm}. 🙏"
-                . $footer;
+            if ($currentCategory === 'slipsheet') {
+                // Khusus WFG Slipsheet: tekankan untuk siap-siap & tunggu arahan pengawas (jangan langsung masuk dock)
+                $rawMessage = "{$greeting},\n"
+                    . "{kendaraan|truk|mobil} *{$nextNoPol}* (antrian *#{$nextTx->no_antrian}* {$areaUpper}{$jenisLabel}) {siap-siap ya pak|tolong mulai siap-siap ya pak|bersiap-siap ya pak}, {truk di depan|mobil sebelumnya|antrian sebelum bapak} (*{$currentNoPol}*) {sudah mulai|lagi proses} {$actionLabel} di dock *{$areaUpper}* 🚛\n"
+                    . "{Mohon tetap standby dan siap-siap dulu|Tolong bersiap-siap dulu di area tunggu} {ya pakk|ya pak|yaa pak}, {jangan langsung masuk ke dock dulu|tunggu arahan masuk dock dulu} sampai ada {panggilan / arahan langsung dari pengawas dock|info masuk dock dari pengawas WFG}. {Jangan jauh-jauh ya pak biar pas diarahkan bisa langsung jalan|Mohon tetap standby ya pak biar gilirannya tidak terlewat}, dan {$confirm}. 🙏"
+                    . $footer;
+            } else {
+                $rawMessage = "{$greeting},\n"
+                    . "{kendaraan|truk|mobil} *{$nextNoPol}* (antrian *#{$nextTx->no_antrian}* {$areaUpper}{$jenisLabel}) {siap-siap ya pak|tolong mulai siap-siap ya pak|bersiap ya pak}, {truk di depan|mobil sebelumnya|antrian sebelum bapak} (*{$currentNoPol}*) {sudah mulai|lagi proses} {$actionLabel} di dock *{$areaUpper}* 🚛\n"
+                    . "{Mohon mulai mendekat ke area dock|Bisa mulai merapat dekat dock|Tolong standby dekat dock} {ya pakk|ya pak|yaa pak}, {biar pas dipanggil langsung masuk|supaya pas giliran ga telat|jadi begitu truk depan selesai bisa langsung masuk}. {Kalau pas dipanggil belum siap, giliran bisa digeser ke antrian berikutnya ya pak|Jangan jauh-jauh ya pak, takut kelewat gilirannya}, dan {$confirm}. 🙏"
+                    . $footer;
+            }
             $message = $this->parseSpintax($rawMessage);
 
             $cleanPhone = preg_replace('/[^0-9]/', '', $nextDriver['phone']);
@@ -5246,10 +5286,22 @@ class VehicleTrackingController extends Controller
                 return ['status' => false, 'message' => "Dilewati: Truk {$nextNoPol} berstatus QC Rejected."];
             }
 
-            // Anti-spam / Duplicate Lock: jangan panggil supir yang sama jika sudah pernah dipanggil masuk dock
-            if (Cache::has("driver_dock_called_{$nextTx->id}")) {
-                Log::info("[VehicleTracking] Truk {$nextNoPol} sudah pernah dipanggil masuk dock sebelumnya. Skip duplicate WA.");
-                return ['status' => false, 'message' => "Truk {$nextNoPol} baru saja dipanggil sebelumnya."];
+            // Khusus WFG Slipsheet:
+            // - Jika dock sekarang 0/2 ($activeOccupancy === 0) -> panggil antrian terkecil LANGSUNG MASUK DOCK.
+            // - Jika dock sekarang 1/2 ($activeOccupancy > 0)   -> cukup beri notif SIAP-SIAP (jangan suruh masuk dock dulu), tanpa mengunci driver_dock_called agar saat 0/2 tetap bisa dipanggil masuk dock.
+            $isSlipsheetPrepareOnly = ($category === 'slipsheet' && $activeOccupancy > 0);
+
+            // Anti-spam / Duplicate Lock
+            if ($isSlipsheetPrepareOnly) {
+                if (!empty($nextTx->notif_prepare_at) || Cache::has("driver_prepare_notif_{$nextTx->id}") || Cache::has("driver_dock_called_{$nextTx->id}")) {
+                    Log::info("[VehicleTracking] Truk {$nextNoPol} sudah pernah mendapat notif siap-siap / dipanggil dock sebelumnya. Skip duplicate WA.");
+                    return ['status' => false, 'message' => "Truk {$nextNoPol} sudah pernah mendapat notifikasi sebelumnya."];
+                }
+            } else {
+                if (Cache::has("driver_dock_called_{$nextTx->id}")) {
+                    Log::info("[VehicleTracking] Truk {$nextNoPol} sudah pernah dipanggil masuk dock sebelumnya. Skip duplicate WA.");
+                    return ['status' => false, 'message' => "Truk {$nextNoPol} baru saja dipanggil sebelumnya."];
+                }
             }
 
             $driver = $this->resolveDriverInfo($nextTx->nama_driver, $nextTx->no_hp_driver);
@@ -5276,28 +5328,46 @@ class VehicleTrackingController extends Controller
             $antrianNote = !empty($nextTx->no_antrian) ? " (Antrian #{$nextTx->no_antrian})" : "";
             $slotLabel = $categoryLabel ? " {$categoryLabel}" : "";
 
-            $rawMessage = "{$casualGreeting},\n"
-                . "{kendaraan|truk|mobil} *{$nextNoPol}*{$antrianNote} {sekarang giliran bapak ya|sudah giliran ya pak|sudah dapat giliran ya pak} 👍 slot dock *{$targetAreaUpper}{$slotLabel}* {sudah siap|sudah kosong|sudah ready}, {mohon segera merapat|bisa langsung merapat dan masuk|tolong segera menuju|bisa segera memposisikan mobil} ke dock untuk {proses {$actionLabel}|{$actionLabel}} {ya pakk|ya pak|yaa pak}, dan {$confirm}. 🙏"
-                . $footer;
+            if ($isSlipsheetPrepareOnly) {
+                // Dock Slipsheet masih 1/2 (masih ada 1 truk sedang proses): beri info siap-siap aja, jangan langsung masuk dock
+                $footer = $this->dynamicMessageFooter('PERSIAPAN');
+                $rawMessage = "{$casualGreeting},\n"
+                    . "{kendaraan|truk|mobil} *{$nextNoPol}*{$antrianNote} {siap-siap ya pak|bersiap-siap ya pak|tolong mulai bersiap ya pak} 👍 antrian *{$targetAreaUpper}{$slotLabel}* sudah semakin dekat (saat ini masih ada 1 truk sedang proses {$actionLabel}).\n"
+                    . "{Mohon siap-siap dan standby dulu|Silakan bersiap-siap dulu di area tunggu} {ya pakk|ya pak|yaa pak}, {jangan langsung masuk ke dock dulu|tunggu sebentar dulu} sambil {menunggu panggilan masuk dock / arahan pengawas|menunggu truk yang di dock selesai dan panggilan dari kami}. {Jangan jauh-jauh ya pak biar pas dipanggil bisa langsung merapat|Biar pas giliran masuk bisa langsung jalan ya pak}, dan {$confirm}. 🙏"
+                    . $footer;
+                $queueContext = "Siap-siap Slipsheet {$targetAreaUpper} Truk {$nextNoPol}";
+            } else {
+                // Dock Slipsheet 0/2 (kosong) atau kategori lain yang tersedia slot -> langsung panggil masuk dock!
+                $rawMessage = "{$casualGreeting},\n"
+                    . "{kendaraan|truk|mobil} *{$nextNoPol}*{$antrianNote} {sekarang giliran bapak ya|sudah giliran ya pak|sudah dapat giliran ya pak} 👍 slot dock *{$targetAreaUpper}{$slotLabel}* {sudah siap|sudah kosong|sudah ready}, {mohon segera merapat|bisa langsung merapat dan masuk|tolong segera menuju|bisa segera memposisikan mobil} ke dock untuk {proses {$actionLabel}|{$actionLabel}} {ya pakk|ya pak|yaa pak}, dan {$confirm}. 🙏"
+                    . $footer;
+                $queueContext = "Panggilan Masuk Dock {$targetAreaUpper} Truk {$nextNoPol}";
+            }
             $message = $this->parseSpintax($rawMessage);
 
             $cleanPhone = preg_replace('/[^0-9]/', '', $driver['phone']);
             $fonnte = app(FonnteService::class);
-            $res = $fonnte->queueMessage($cleanPhone, $message, 120, [], "Panggilan Masuk Dock {$targetAreaUpper} Truk {$nextNoPol}");
+            $res = $fonnte->queueMessage($cleanPhone, $message, 120, [], $queueContext);
 
             if (!empty($res['status'])) {
                 $nextTx->update(['notif_prepare_at' => Carbon::now()]);
-                Cache::put("driver_dock_called_{$nextTx->id}", true, 86400 * 2);
-                Log::info("[VehicleTracking] Panggilan otomatis masuk dock {$targetAreaUpper} ({$category}) berhasil dijadwalkan ke supir {$nextNoPol} ({$cleanPhone})");
+                if ($isSlipsheetPrepareOnly) {
+                    Cache::put("driver_prepare_notif_{$nextTx->id}", true, 86400 * 2);
+                } else {
+                    Cache::put("driver_dock_called_{$nextTx->id}", true, 86400 * 2);
+                }
+                Log::info("[VehicleTracking] " . ($isSlipsheetPrepareOnly ? "Notif siap-siap otomatis (1/2)" : "Panggilan otomatis masuk dock") . " {$targetAreaUpper} ({$category}) berhasil dijadwalkan ke supir {$nextNoPol} ({$cleanPhone})");
 
                 event(new VehicleStatusUpdated([
-                    'type' => 'dock_call',
-                    'action' => 'dock_call',
+                    'type' => $isSlipsheetPrepareOnly ? 'queue_prepare' : 'dock_call',
+                    'action' => $isSlipsheetPrepareOnly ? 'queue_prepare' : 'dock_call',
                     'transaction_id' => $nextTx->id,
                     'no_pol' => $nextNoPol,
                     'no_antrian' => $nextTx->no_antrian,
                     'target_area' => $targetAreaUpper,
-                    'message' => "Panggilan Masuk Dock {$targetAreaUpper}: Truk {$nextNoPol} (Antrian #{$nextTx->no_antrian})"
+                    'message' => $isSlipsheetPrepareOnly
+                        ? "Notif Siap-Siap Slipsheet {$targetAreaUpper} (1/2): Truk {$nextNoPol} (Antrian #{$nextTx->no_antrian})"
+                        : "Panggilan Masuk Dock {$targetAreaUpper}: Truk {$nextNoPol} (Antrian #{$nextTx->no_antrian})"
                 ]));
             }
 
