@@ -14,6 +14,48 @@
         auth()->user()->hasRole('super-admin');
 @endphp
 
+@section('styles')
+    <style>
+        .vehicle-table-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .vehicle-search-wrap {
+            width: 250px;
+            max-width: 100%;
+        }
+
+        @media (max-width: 767.98px) {
+            .vehicle-table-controls {
+                width: 100%;
+            }
+
+            .vehicle-search-wrap {
+                flex: 1 1 200px;
+                width: 100%;
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .vehicle-table-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .vehicle-table-controls .btn,
+            .vehicle-search-wrap {
+                width: 100% !important;
+                min-width: 0 !important;
+                flex: 1 1 100%;
+            }
+        }
+    </style>
+@endsection
+
 @section('content')
     <div class="page-content">
         <div class="container-fluid">
@@ -34,19 +76,22 @@
             <div class="row">
                 <div class="col-12">
                     <div class="card shadow-sm border-0">
-                        <div class="card-header align-items-center d-flex border-0 bg-transparent py-3">
+                        <div class="card-header align-items-center d-flex flex-wrap gap-2 border-0 bg-transparent py-3">
                             <h4 class="card-title mb-0 flex-grow-1">
                                 <i class="ri-download-2-line me-2 align-middle text-warning"></i>Aktivitas Pembongkaran WPM
                                 Area
                             </h4>
-                            <div class="flex-shrink-0 d-flex align-items-center gap-2">
-                                <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm"
+                            <div class="vehicle-table-controls">
+                                <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm text-nowrap"
                                     id="btnFollowUpTimbangan">
                                     <i class="ri-alarm-warning-line me-1 align-middle"></i> Follow Up Timbangan
                                 </button>
-                                <div style="width: 250px;">
-                                    <input type="text" class="form-control form-control-sm" id="search_table"
-                                        placeholder="Cari No. Polisi / Vendor / SPB...">
+                                <div class="vehicle-search-wrap">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text bg-light text-muted"><i class="ri-search-line"></i></span>
+                                        <input type="text" class="form-control" id="search_table"
+                                            placeholder="Cari No. Polisi / Vendor / SPB...">
+                                    </div>
                                 </div>
                             </div>
                         </div>

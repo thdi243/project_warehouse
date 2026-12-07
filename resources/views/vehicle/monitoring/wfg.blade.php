@@ -53,6 +53,44 @@
             background-color: rgba(255, 255, 255, 0.28) !important;
             color: #fff !important;
         }
+
+        .vehicle-table-controls {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .vehicle-search-wrap {
+            width: 220px;
+            max-width: 100%;
+        }
+
+        @media (max-width: 767.98px) {
+            .vehicle-table-controls {
+                width: 100%;
+            }
+
+            .vehicle-search-wrap {
+                flex: 1 1 200px;
+                width: 100%;
+                min-width: 0;
+            }
+        }
+
+        @media (max-width: 575.98px) {
+            .vehicle-table-controls {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            .vehicle-table-controls .btn,
+            .vehicle-search-wrap {
+                width: 100% !important;
+                min-width: 0 !important;
+                flex: 1 1 100%;
+            }
+        }
     </style>
 
     <div class="page-content">
@@ -82,14 +120,14 @@
                                     (WFG)
                                 </h4>
                             </div>
-                            <div class="flex-shrink-0 d-flex align-items-center gap-2">
+                            <div class="vehicle-table-controls">
                                 @if ($canAdminWfg)
-                                    <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm"
+                                    <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm text-nowrap"
                                         id="btnFollowUpTimbangan">
                                         <i class="ri-alarm-warning-line me-1 align-middle"></i> Follow Up Timbangan
                                     </button>
                                 @endif
-                                <div style="width: 200px;">
+                                <div class="vehicle-search-wrap">
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text bg-light border-end-0"><i
                                                 class="ri-search-line"></i></span>
