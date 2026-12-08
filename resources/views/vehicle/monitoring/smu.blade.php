@@ -17,6 +17,18 @@
         auth()->user()->hasPermission('vehicle-update-foreman') ||
         auth()->user()->can('permission', 'vehicle-update-foreman') ||
         auth()->user()->hasRole('super-admin');
+    $canSyncQueue =
+        auth()->user()->hasRole('super-admin') ||
+        auth()->user()->hasRole('admin') ||
+        auth()->user()->hasPermission('super-admin') ||
+        (bool) (auth()->user()->is_admin ?? false) ||
+        auth()->user()->hasAnyPermission([
+            'vms-admin-smu',
+            'vms-admin-wfg',
+            'vms-admin-wpm-wrm',
+            'vms-admin-wpm',
+            'vms-admin-wrm',
+        ]);
 @endphp
 
 @section('styles')
@@ -85,6 +97,12 @@
                             <h4 class="card-title mb-0 flex-grow-1"><i
                                     class="ri-database-2-line me-2 align-middle text-warning"></i>Antrian Data SMU Area</h4>
                             <div class="vehicle-table-controls">
+                                @if ($canSyncQueue)
+                                    <button type="button" class="btn btn-info btn-sm fw-semibold shadow-sm text-nowrap"
+                                        id="btnSyncAntrian" title="Sinkronkan ulang nomor antrian SMU & Bongkaran WFG secara berurutan (ASC)">
+                                        <i class="ri-refresh-line me-1 align-middle"></i> Sync Antrian
+                                    </button>
+                                @endif
                                 @can('permission', 'vms-admin-wfg')
                                     <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm text-nowrap"
                                         id="btnFollowUpTimbangan">
@@ -1215,6 +1233,46 @@
 
                 const modal = new bootstrap.Modal(document.getElementById('modalDetailTruck'));
                 modal.show();
+            });
+
+            // Sync Antrian Manual (Admin / VMS Admin)
+            $('#btnSyncAntrian').on('click', function() {
+                const $btn = $(this);
+                Swal.fire({
+                    title: 'Sync Antrian SMU & Bongkaran WFG?',
+                    html: 'Urutan nomor antrian kendaraan aktif di <strong>SMU & Bongkaran WFG</strong> (antrian gabungan) akan diurutkan ulang secara <strong>ASC mulai dari #01</strong>.<br><small class="text-muted">Kendaraan yang belum mengambil antrian tidak akan diubah.</small>',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#299cdb',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: '<i class="ri-refresh-line me-1"></i>Ya, Sync Antrian',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    const originalHtml = $btn.html();
+                    $btn.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1 align-middle"></i> Syncing...');
+
+                    $.ajax({
+                        url: "{{ route('vehicle.monitoring.sync_queue') }}",
+                        type: 'POST',
+                        data: {
+                            _token: "{{ csrf_token() }}",
+                            area: 'smu',
+                            category: 'bongkaran'
+                        },
+                        success: function(response) {
+                            Swal.fire('Berhasil!', response.message || 'Antrian berhasil disinkronkan.', 'success');
+                            loadSmuData();
+                        },
+                        error: function(xhr) {
+                            Swal.fire('Error!', xhr.responseJSON?.message || 'Gagal melakukan sync antrian.', 'error');
+                        },
+                        complete: function() {
+                            $btn.prop('disabled', false).html(originalHtml);
+                        }
+                    });
+                });
             });
         });
     </script>

@@ -12,6 +12,18 @@
         auth()->user()->hasPermission('vehicle-update-foreman') ||
         auth()->user()->can('permission', 'vehicle-update-foreman') ||
         auth()->user()->hasRole('super-admin');
+    $canSyncQueue =
+        auth()->user()->hasRole('super-admin') ||
+        auth()->user()->hasRole('admin') ||
+        auth()->user()->hasPermission('super-admin') ||
+        (bool) (auth()->user()->is_admin ?? false) ||
+        auth()->user()->hasAnyPermission([
+            'vms-admin-smu',
+            'vms-admin-wfg',
+            'vms-admin-wpm-wrm',
+            'vms-admin-wpm',
+            'vms-admin-wrm',
+        ]);
 @endphp
 
 @section('styles')
@@ -82,6 +94,12 @@
                                 Material (WRM)
                             </h4>
                             <div class="vehicle-table-controls">
+                                @if ($canSyncQueue)
+                                    <button type="button" class="btn btn-info btn-sm fw-semibold shadow-sm text-nowrap"
+                                        id="btnSyncAntrian" title="Sinkronkan ulang nomor antrian WRM aktif secara berurutan (ASC)">
+                                        <i class="ri-refresh-line me-1 align-middle"></i> Sync Antrian
+                                    </button>
+                                @endif
                                 <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm text-nowrap"
                                     id="btnFollowUpTimbangan">
                                     <i class="ri-alarm-warning-line me-1 align-middle"></i> Follow Up Timbangan
@@ -1071,6 +1089,45 @@
 
                 const modal = new bootstrap.Modal(document.getElementById('modalDetailTruck'));
                 modal.show();
+            });
+
+            // Sync Antrian Manual (Admin / VMS Admin)
+            $('#btnSyncAntrian').on('click', function() {
+                const $btn = $(this);
+                Swal.fire({
+                    title: 'Sync Antrian WRM?',
+                    html: 'Urutan nomor antrian kendaraan aktif di <strong>WRM Area</strong> akan diurutkan ulang secara <strong>ASC mulai dari #01</strong>.<br><small class="text-muted">Kendaraan yang belum memiliki nomor antrian tidak akan diubah.</small>',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#299cdb',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: '<i class="ri-refresh-line me-1"></i>Ya, Sync Antrian',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    const originalHtml = $btn.html();
+                    $btn.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1 align-middle"></i> Syncing...');
+
+                    $.ajax({
+                        url: "{{ route('vehicle.monitoring.sync_queue') }}",
+                        type: 'POST',
+                        data: {
+                            _token: "{{ csrf_token() }}",
+                            area: 'wrm'
+                        },
+                        success: function(response) {
+                            Swal.fire('Berhasil!', response.message || 'Antrian berhasil disinkronkan.', 'success');
+                            loadWrmData();
+                        },
+                        error: function(xhr) {
+                            Swal.fire('Error!', xhr.responseJSON?.message || 'Gagal melakukan sync antrian.', 'error');
+                        },
+                        complete: function() {
+                            $btn.prop('disabled', false).html(originalHtml);
+                        }
+                    });
+                });
             });
         });
     </script>

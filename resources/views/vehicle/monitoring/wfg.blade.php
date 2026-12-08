@@ -14,6 +14,18 @@
         auth()->user()->hasPermission('vehicle-update-foreman') ||
         auth()->user()->can('permission', 'vehicle-update-foreman') ||
         auth()->user()->hasRole('super-admin');
+    $canSyncQueue =
+        auth()->user()->hasRole('super-admin') ||
+        auth()->user()->hasRole('admin') ||
+        auth()->user()->hasPermission('super-admin') ||
+        (bool) (auth()->user()->is_admin ?? false) ||
+        auth()->user()->hasAnyPermission([
+            'vms-admin-smu',
+            'vms-admin-wfg',
+            'vms-admin-wpm-wrm',
+            'vms-admin-wpm',
+            'vms-admin-wrm',
+        ]);
 @endphp
 
 @section('content')
@@ -126,6 +138,12 @@
                                 </h4>
                             </div>
                             <div class="vehicle-table-controls">
+                                @if ($canSyncQueue)
+                                    <button type="button" class="btn btn-info btn-sm fw-semibold shadow-sm text-nowrap"
+                                        id="btnSyncAntrian" title="Sinkronkan ulang nomor antrian WFG aktif secara berurutan (ASC)">
+                                        <i class="ri-refresh-line me-1 align-middle"></i> Sync Antrian
+                                    </button>
+                                @endif
                                 @if ($canAdminWfg)
                                     <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm text-nowrap"
                                         id="btnFollowUpTimbangan">
@@ -1340,6 +1358,56 @@
 
                 const modal = new bootstrap.Modal(document.getElementById('modalDetailTruck'));
                 modal.show();
+            });
+
+            // Sync Antrian Manual (Admin / VMS Admin)
+            $('#btnSyncAntrian').on('click', function() {
+                const $btn = $(this);
+                const activeTab = currentJenisTab || 'slipsheet';
+                const tabLabel = activeTab === 'curah'
+                    ? 'Muat Curah'
+                    : (activeTab === 'bongkaran' ? 'Bongkaran (WFG & SMU)' : 'Muat Slipsheet');
+
+                Swal.fire({
+                    title: 'Sync Antrian WFG?',
+                    html: `Urutan nomor antrian kendaraan aktif akan dikembalikan secara <strong>ASC mulai dari #01</strong>.<br>` +
+                        `<small class="text-muted d-block mt-1">Tab aktif saat ini: <strong>${tabLabel}</strong>. Khusus <strong>Bongkaran WFG</strong> digabung dalam urutan yang sama dengan <strong>SMU</strong>.</small>`,
+                    icon: 'question',
+                    showCancelButton: true,
+                    showDenyButton: true,
+                    confirmButtonColor: '#299cdb',
+                    denyButtonColor: '#405189',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: `<i class="ri-refresh-line me-1"></i>Sync ${tabLabel}`,
+                    denyButtonText: '<i class="ri-stack-line me-1"></i>Sync Semua WFG',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (!result.isConfirmed && !result.isDenied) return;
+
+                    const syncCategory = result.isDenied ? 'all' : activeTab;
+                    const originalHtml = $btn.html();
+                    $btn.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1 align-middle"></i> Syncing...');
+
+                    $.ajax({
+                        url: "{{ route('vehicle.monitoring.sync_queue') }}",
+                        type: 'POST',
+                        data: {
+                            _token: "{{ csrf_token() }}",
+                            area: 'wfg',
+                            category: syncCategory
+                        },
+                        success: function(response) {
+                            Swal.fire('Berhasil!', response.message || 'Antrian berhasil disinkronkan.', 'success');
+                            loadWfgData();
+                        },
+                        error: function(xhr) {
+                            Swal.fire('Error!', xhr.responseJSON?.message || 'Gagal melakukan sync antrian.', 'error');
+                        },
+                        complete: function() {
+                            $btn.prop('disabled', false).html(originalHtml);
+                        }
+                    });
+                });
             });
         });
     </script>

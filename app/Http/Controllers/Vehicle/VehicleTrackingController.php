@@ -1492,8 +1492,7 @@ class VehicleTrackingController extends Controller
      */
     public function qcData()
     {
-        // Pastikan antrian QC outstanding dari hari kemarin otomatis di-reset berurutan dari 01 ASC setiap pergantian hari
-        $this->syncAndResetDailyQueues();
+        // Auto-sync harian dijalankan oleh scheduler pukul 07:30 WIB (atau via tombol Sync Antrian manual)
 
         $queue = VehicleTransaction::with(['vehicle', 'item', 'targetLocation', 'activeTracking'])
             ->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
@@ -1574,22 +1573,24 @@ class VehicleTrackingController extends Controller
             $transaction = VehicleTransaction::findOrFail($id);
             $status = strtolower(trim($transaction->status ?? ''));
 
-            // Sinkronisasi & reset antrian harian terlebih dahulu agar sisa kemarin urut 01..n dan hari ini lanjut n+1
-            $this->syncAndResetDailyQueues();
+            // Cut-off operasional harian 07:30 WIB (atau sync manual terakhir dalam periode aktif)
+            $windowStart = $this->getQueueOperationalWindowStart();
+            $lastQcSyncAt = $this->getManualQueueSyncTimestamp('qc', $windowStart);
+            $effectiveStart = ($lastQcSyncAt && $lastQcSyncAt->gt($windowStart)) ? $lastQcSyncAt : $windowStart;
 
-            $today = Carbon::today();
-            $maxAntrian = VehicleTransaction::whereNotNull('no_antrian')
+            $qcQueueQuery = VehicleTransaction::whereNotNull('no_antrian')
                 ->whereNotNull('qc_status')
                 ->where('qc_status', '!=', 'not_required')
-                ->where(function ($q) use ($today) {
-                    $q->whereDate('queue_taken_time', $today)
-                        ->orWhere(function ($q2) use ($today) {
-                            $q2->whereNull('queue_taken_time')
-                                ->whereDate('created_at', $today);
-                        });
-                })
                 ->where('id', '!=', $transaction->id)
-                ->get()
+                ->where(function ($syncQ) use ($effectiveStart) {
+                    $syncQ->where(function ($activeQ) {
+                        $activeQ->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
+                            ->whereNull('finish_sampling_time');
+                    })->orWhereRaw('COALESCE(queue_taken_time, created_at) >= ?', [$effectiveStart])
+                        ->orWhere('finish_sampling_time', '>=', $effectiveStart);
+                });
+
+            $maxAntrian = $qcQueueQuery->get()
                 ->map(function ($tx) {
                     return (int)$tx->no_antrian;
                 })
@@ -2436,7 +2437,6 @@ class VehicleTrackingController extends Controller
 
             // Auto-assign queue number if not yet set
             if (empty($transaction->no_antrian)) {
-                $this->syncAndResetDailyQueues();
                 $formattedAntrian = $this->generateNextQueueNumber($transaction);
             } else {
                 $formattedAntrian = $transaction->no_antrian;
@@ -2988,14 +2988,20 @@ class VehicleTrackingController extends Controller
     public function generateNextQueueNumber(VehicleTransaction $transaction): string
     {
         $category = $this->resolveDockCategory($transaction);
-        $todayStr = Carbon::today()->toDateString();
-        $txDateStr = $transaction->created_at ? $transaction->created_at->toDateString() : $todayStr;
+        $windowStart = $this->getQueueOperationalWindowStart();
+        $lastSyncAt = $this->getManualQueueSyncTimestamp($category, $windowStart);
+        $effectiveStart = ($lastSyncAt && $lastSyncAt->gt($windowStart)) ? $lastSyncAt : $windowStart;
 
         $query = VehicleTransaction::whereNotNull('no_antrian')
             ->where('id', '!=', $transaction->id)
-            ->where(function ($q) use ($todayStr, $txDateStr) {
-                $q->whereDate(DB::raw('COALESCE(queue_taken_time, created_at)'), $todayStr)
-                    ->orWhereDate(DB::raw('COALESCE(queue_taken_time, created_at)'), $txDateStr);
+            ->where(function ($syncQ) use ($effectiveStart) {
+                $syncQ->where(function ($activeQ) {
+                    $activeQ->whereNotIn('status', ['completed', 'timbangan_out'])
+                        ->whereNull('finish_loading_time')
+                        ->whereNull('check_out_time')
+                        ->whereNull('timbangan_out_time');
+                })->orWhereRaw('COALESCE(queue_taken_time, created_at) >= ?', [$effectiveStart])
+                    ->orWhere('finish_loading_time', '>=', $effectiveStart);
             });
 
         if ($category === 'slipsheet') {
@@ -3048,131 +3054,354 @@ class VehicleTrackingController extends Controller
     }
 
     /**
-     * Sinkronisasi dan reset antrian saat ganti hari:
-     * - Khusus saat pergantian hari baru, antrian di-reset untuk hari baru.
-     * - Jika masih ada truk yang outstanding (menginap/sisa hari kemarin yang belum selesai),
-     *   truk-truk outstanding tersebut diurutkan ulang menjadi nomor 01, 02, ... n (ASC)
-     *   dan tanggal antriannya dimajukan ke hari ini agar menjadi antrian terdepan hari ini.
-     * - Truk baru yang ambil antrian hari ini akan melanjutkan urutan setelahnya (n+1, n+2, dst)
-     *   secara running terus-menerus tanpa di-reset kembali.
+     * Sinkronisasi dan reset antrian harian (kompatibilitas panggilan langsung -> delegasi ke scheduled sync 07:30).
      */
     public function syncAndResetDailyQueues(): int
     {
+        $result = $this->syncScheduledDailyQueues();
+        return (int) ($result['updated_count'] ?? 0);
+    }
+
+    /**
+     * Cek otorisasi user untuk menjalankan Sync Antrian manual.
+     * Hanya Admin / Super Admin atau pemegang permission vms-admin-smu / vms-admin-wfg / vms-admin-wpm-wrm (beserta vms-admin-wpm / vms-admin-wrm).
+     */
+    private function canSyncVehicleQueue($user = null): bool
+    {
+        $user = $user ?? Auth::user();
+        if (!$user) {
+            return false;
+        }
+
+        if (
+            $user->hasRole('super-admin')
+            || $user->hasRole('admin')
+            || $user->hasPermission('super-admin')
+            || (bool) ($user->is_admin ?? false)
+        ) {
+            return true;
+        }
+
+        return $user->hasAnyPermission([
+            'vms-admin-smu',
+            'vms-admin-wfg',
+            'vms-admin-wpm-wrm',
+            'vms-admin-wpm',
+            'vms-admin-wrm',
+        ]);
+    }
+
+    /**
+     * Hitung awal jendela operasional antrian (cut-off pukul 07:30 WIB - 07:29 WIB keesokan harinya).
+     */
+    private function getQueueOperationalWindowStart(?Carbon $now = null): Carbon
+    {
+        $now = $now ?? Carbon::now();
+        $todayCutoff = $now->copy()->startOfDay()->setTime(7, 30, 0);
+
+        return $now->lt($todayCutoff) ? $todayCutoff->copy()->subDay() : $todayCutoff;
+    }
+
+    /**
+     * Ambil timestamp terakhir kali Sync Antrian dijalankan dalam jendela operasional aktif untuk kategori tertentu.
+     */
+    private function getManualQueueSyncTimestamp(string $category, ?Carbon $windowStart = null): ?Carbon
+    {
+        try {
+            $windowStart = $windowStart ?? $this->getQueueOperationalWindowStart();
+            $windowKey = $windowStart->toDateString();
+            $val = Cache::get("vms_queue_manual_sync_at:{$windowKey}:{$category}");
+            return $val ? Carbon::parse($val) : null;
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    /**
+     * Simpan timestamp terakhir kali Sync Antrian dijalankan dalam jendela operasional aktif untuk kategori tertentu.
+     */
+    private function markManualQueueSynced(string $category, Carbon $syncedAt): void
+    {
+        try {
+            $windowKey = $this->getQueueOperationalWindowStart($syncedAt)->toDateString();
+            Cache::put("vms_queue_manual_sync_at:{$windowKey}:{$category}", $syncedAt->toDateTimeString(), 86400 * 2);
+        } catch (\Throwable $e) {
+            Log::warning("[VehicleTracking] Gagal menyimpan cache timestamp sync antrian ({$category}): " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Eksekusi inti Sync Antrian (digunakan oleh tombol Sync Antrian manual & scheduler harian 07:30 WIB).
+     */
+    public function executeQueueSync(array $categoriesToSync, ?int $userId = null, string $source = 'manual', string $areaLabel = 'ALL'): array
+    {
+        $categoryLabels = [
+            'slipsheet' => 'WFG Slipsheet',
+            'curah' => 'WFG Curah',
+            'bongkaran' => 'Bongkaran WFG & SMU',
+            'qc' => 'QC Area',
+            'wrm' => 'WRM Area',
+            'wpm' => 'WPM Area',
+        ];
+
         $today = Carbon::today();
+        $now = Carbon::now();
         $updatedCount = 0;
-        $categories = ['slipsheet', 'curah', 'bongkaran', 'qc'];
+        $totalActive = 0;
+        $details = [];
 
-        foreach ($categories as $cat) {
-            $query = VehicleTransaction::with('vehicle')
-                ->whereNotNull('no_antrian');
+        DB::beginTransaction();
 
-            if ($cat !== 'qc') {
-                // Untuk antrian dock (WFG/SMU), hanya truk yang belum selesai bongkar/muat & belum checkout
-                $query->whereNotIn('status', ['completed', 'timbangan_out'])
-                    ->whereNull('finish_loading_time')
-                    ->whereNull('check_out_time')
-                    ->whereNull('timbangan_out_time');
-            }
+        try {
+            foreach ($categoriesToSync as $cat) {
+                $query = VehicleTransaction::with('vehicle')
+                    ->whereNotNull('no_antrian');
 
-            if ($cat === 'slipsheet') {
-                $query->where(function ($q) {
-                    $q->where('status', 'wfg')
-                        ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'A001'));
-                })->where(function ($q) {
-                    $q->where('jenis', 'slipsheet')->orWhereNull('jenis')->orWhere('jenis', '');
-                })->whereNotIn('status', ['smu', 'wrm', 'wpm'])
-                    ->whereDoesntHave('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['A002', 'SMU', 'B006', 'C001']));
-            } elseif ($cat === 'curah') {
-                $query->where(function ($q) {
-                    $q->where('status', 'wfg')
-                        ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'A001'));
-                })->where('jenis', 'curah')
-                    ->whereNotIn('status', ['smu', 'wrm', 'wpm'])
-                    ->whereDoesntHave('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['A002', 'SMU', 'B006', 'C001']));
-            } elseif ($cat === 'bongkaran') {
-                // Group 3: WFG Bongkaran == SMU Bongkaran
-                $query->where(function ($q) {
-                    $q->where(function ($smuQ) {
-                        $smuQ->where('status', 'smu')
-                            ->orWhereHas('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['A002', 'SMU']));
-                    })->orWhere(function ($wfgQ) {
-                        $wfgQ->where(function ($w) {
-                            $w->where('status', 'wfg')
+                if ($cat === 'slipsheet') {
+                    $query->whereNotIn('status', ['completed', 'timbangan_out', 'smu', 'wrm', 'wpm', 'wrm_bongkar'])
+                        ->whereNull('finish_loading_time')
+                        ->whereNull('check_out_time')
+                        ->whereNull('timbangan_out_time')
+                        ->where(function ($q) {
+                            $q->where('status', 'wfg')
                                 ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'A001'));
-                        })->where('jenis', 'bongkaran');
-                    });
-                })->whereNotIn('status', ['wrm', 'wpm'])
-                    ->whereDoesntHave('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['B006', 'C001']));
-            } else { // QC: tetap mencakup truk yang sudah checkout fisiknya tapi QC-nya masih outstanding (belum release/reject)
-                $query->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
-                    ->whereNull('finish_sampling_time');
-            }
-
-            $activeTxs = $query->get();
-            if ($activeTxs->isEmpty()) {
-                continue;
-            }
-
-            // Cari transaksi yang MASIH berstatus outstanding dari hari kemarin (< today)
-            $overnightTxs = $activeTxs->filter(function ($tx) use ($today) {
-                $qDate = $tx->queue_taken_time ? Carbon::parse($tx->queue_taken_time) : Carbon::parse($tx->created_at);
-                return $qDate->lt($today);
-            });
-
-            // Hanya proses jika ada transaksi outstanding yang tanggalnya masih hari kemarin
-            if ($overnightTxs->isNotEmpty()) {
-                // Urutkan truk outstanding hari kemarin berdasarkan waktu / no antrian lama ASC
-                $sortedOvernight = $overnightTxs->sort(function ($a, $b) {
-                    $dateA = $a->queue_taken_time ? Carbon::parse($a->queue_taken_time) : Carbon::parse($a->created_at);
-                    $dateB = $b->queue_taken_time ? Carbon::parse($b->queue_taken_time) : Carbon::parse($b->created_at);
-
-                    if ($dateA->ne($dateB)) {
-                        return $dateA->lt($dateB) ? -1 : 1;
-                    }
-                    return (int)$a->no_antrian <=> (int)$b->no_antrian;
-                })->values();
-
-                $seq = 1;
-                foreach ($sortedOvernight as $tx) {
-                    $formattedSeq = str_pad($seq, 2, '0', STR_PAD_LEFT);
-                    $tx->update([
-                        'no_antrian' => $formattedSeq,
-                        // Update queue_taken_time ke awal hari ini agar tercatat sebagai antrian hari ini
-                        'queue_taken_time' => $today->copy()->startOfDay()->addMinutes($seq)
-                    ]);
-                    $seq++;
-                    $updatedCount++;
+                        })->where(function ($q) {
+                            $q->where('jenis', 'slipsheet')->orWhereNull('jenis')->orWhere('jenis', '');
+                        })->whereDoesntHave('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['A002', 'SMU', 'B006', 'C001']));
+                } elseif ($cat === 'curah') {
+                    $query->whereNotIn('status', ['completed', 'timbangan_out', 'smu', 'wrm', 'wpm', 'wrm_bongkar'])
+                        ->whereNull('finish_loading_time')
+                        ->whereNull('check_out_time')
+                        ->whereNull('timbangan_out_time')
+                        ->where(function ($q) {
+                            $q->where('status', 'wfg')
+                                ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'A001'));
+                        })->where('jenis', 'curah')
+                        ->whereDoesntHave('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['A002', 'SMU', 'B006', 'C001']));
+                } elseif ($cat === 'bongkaran') {
+                    // Gabungan WFG Bongkaran + SMU (urutan sama)
+                    $query->whereNotIn('status', ['completed', 'timbangan_out', 'wrm', 'wpm', 'wrm_bongkar'])
+                        ->whereNull('finish_loading_time')
+                        ->whereNull('check_out_time')
+                        ->whereNull('timbangan_out_time')
+                        ->where(function ($q) {
+                            $q->where(function ($smuQ) {
+                                $smuQ->where('status', 'smu')
+                                    ->orWhereHas('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['A002', 'SMU']));
+                            })->orWhere(function ($wfgQ) {
+                                $wfgQ->where(function ($w) {
+                                    $w->where('status', 'wfg')
+                                        ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'A001'));
+                                })->where('jenis', 'bongkaran');
+                            });
+                        })->whereDoesntHave('targetLocation', fn($tl) => $tl->whereIn('s_loc', ['B006', 'C001']));
+                } elseif ($cat === 'qc') {
+                    $query->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
+                        ->whereNull('finish_sampling_time');
+                } elseif ($cat === 'wrm') {
+                    $query->whereNotIn('status', ['completed', 'timbangan_out'])
+                        ->whereNull('finish_loading_time')
+                        ->whereNull('check_out_time')
+                        ->whereNull('timbangan_out_time')
+                        ->where(function ($q) {
+                            $q->where('status', 'wrm_bongkar')
+                                ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'B006'));
+                        });
+                } elseif ($cat === 'wpm') {
+                    $query->whereNotIn('status', ['completed', 'timbangan_out'])
+                        ->whereNull('finish_loading_time')
+                        ->whereNull('check_out_time')
+                        ->whereNull('timbangan_out_time')
+                        ->where(function ($q) {
+                            $q->where('status', 'wpm')
+                                ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'C001'));
+                        });
                 }
 
-                // Jika sudah ada truk hari ini yang terbit sebelum sinkronisasi, lanjutkan urutannya setelah $seq
-                $todayTxs = $activeTxs->filter(function ($tx) use ($today) {
-                    $qDate = $tx->queue_taken_time ? Carbon::parse($tx->queue_taken_time) : Carbon::parse($tx->created_at);
-                    return $qDate->gte($today);
-                })->sort(function ($a, $b) {
-                    return (int)$a->no_antrian <=> (int)$b->no_antrian;
-                })->values();
+                $activeTxs = $query->lockForUpdate()->get();
+                $catActiveCount = $activeTxs->count();
+                $catUpdatedCount = 0;
+                $totalActive += $catActiveCount;
 
-                foreach ($todayTxs as $tx) {
-                    $formattedSeq = str_pad($seq, 2, '0', STR_PAD_LEFT);
-                    if ($tx->no_antrian !== $formattedSeq) {
-                        $tx->update(['no_antrian' => $formattedSeq]);
-                        $updatedCount++;
+                if ($catActiveCount > 0) {
+                    $sortedTxs = $activeTxs->sort(function ($a, $b) {
+                        $timeA = $a->queue_taken_time
+                            ? Carbon::parse($a->queue_taken_time)
+                            : ($a->created_at ? Carbon::parse($a->created_at) : Carbon::now());
+                        $timeB = $b->queue_taken_time
+                            ? Carbon::parse($b->queue_taken_time)
+                            : ($b->created_at ? Carbon::parse($b->created_at) : Carbon::now());
+
+                        $dateCmp = strcmp($timeA->toDateString(), $timeB->toDateString());
+                        if ($dateCmp !== 0) {
+                            return $dateCmp;
+                        }
+
+                        $numCmp = ((int) $a->no_antrian) <=> ((int) $b->no_antrian);
+                        if ($numCmp !== 0) {
+                            return $numCmp;
+                        }
+
+                        if ($timeA->ne($timeB)) {
+                            return $timeA->lt($timeB) ? -1 : 1;
+                        }
+
+                        return $a->id <=> $b->id;
+                    })->values();
+
+                    $seq = 1;
+                    foreach ($sortedTxs as $tx) {
+                        $formattedSeq = str_pad($seq, 2, '0', STR_PAD_LEFT);
+                        $qTime = $tx->queue_taken_time
+                            ? Carbon::parse($tx->queue_taken_time)
+                            : ($tx->created_at ? Carbon::parse($tx->created_at) : $now);
+                        $isOvernight = $qTime->lt($today);
+
+                        $updateData = [];
+                        if ((string) $tx->no_antrian !== $formattedSeq) {
+                            $updateData['no_antrian'] = $formattedSeq;
+                        }
+                        if ($isOvernight) {
+                            $updateData['queue_taken_time'] = $today->copy()->startOfDay()->addMinutes($seq);
+                        }
+
+                        if (!empty($updateData)) {
+                            if ($userId !== null) {
+                                $updateData['updated_by'] = $userId;
+                            }
+                            $tx->update($updateData);
+                            $catUpdatedCount++;
+                            $updatedCount++;
+                        }
+
+                        $seq++;
                     }
-                    $seq++;
                 }
+
+                $details[$cat] = [
+                    'label' => $categoryLabels[$cat] ?? strtoupper($cat),
+                    'active' => $catActiveCount,
+                    'updated' => $catUpdatedCount,
+                ];
             }
+
+            DB::commit();
+        } catch (\Exception $e) {
+            DB::rollBack();
+            throw $e;
         }
 
-        if ($updatedCount > 0) {
-            Log::info("[VehicleTracking] syncAndResetDailyQueues: {$updatedCount} antrian outstanding hari kemarin disinkronkan menjadi antrian awal hari ini.");
-            event(new VehicleStatusUpdated([
-                'type' => 'queue_resynced',
-                'action' => 'queue_resynced',
-                'message' => "Antrian outstanding hari kemarin disinkronkan ({$updatedCount} kendaraan disesuaikan urutannya)"
-            ]));
+        // Simpan marker waktu sync agar generateNextQueueNumber / qcUpdateQueueNumber melanjutkan setelah urutan hasil sync
+        foreach ($categoriesToSync as $cat) {
+            $this->markManualQueueSynced($cat, $now);
         }
 
-        return $updatedCount;
+        $syncedLabels = array_values(array_map(fn($c) => $categoryLabels[$c] ?? strtoupper($c), $categoriesToSync));
+        $syncedLabelText = implode(', ', $syncedLabels);
+
+        if ($source === 'scheduler') {
+            Log::info("[VehicleTracking] [Scheduled Sync Antrian 07:30] ({$syncedLabelText}): {$updatedCount}/{$totalActive} kendaraan disesuaikan.");
+        } else {
+            Log::info("[VehicleTracking] [Manual Sync Antrian] ({$syncedLabelText}) oleh User ID {$userId}: {$updatedCount}/{$totalActive} kendaraan disesuaikan.");
+        }
+
+        event(new VehicleStatusUpdated([
+            'type' => 'queue_resynced',
+            'action' => 'queue_resynced',
+            'source' => $source,
+            'area' => strtoupper($areaLabel),
+            'categories' => $categoriesToSync,
+            'message' => $source === 'scheduler'
+                ? "Auto Sync Antrian 07:30 ({$syncedLabelText}) selesai ({$updatedCount} kendaraan diurutkan ulang ASC)."
+                : "Sync Antrian ({$syncedLabelText}) selesai ({$updatedCount} kendaraan diurutkan ulang ASC)."
+        ]));
+
+        if ($totalActive === 0) {
+            $msg = "Tidak ada kendaraan aktif yang memiliki nomor antrian di {$syncedLabelText}. Nomor antrian berikutnya akan dimulai dari #01.";
+        } elseif ($updatedCount > 0) {
+            $msg = "Sync antrian {$syncedLabelText} berhasil! {$updatedCount} dari {$totalActive} kendaraan aktif telah diurutkan ulang secara ASC mulai dari #01.";
+        } else {
+            $msg = "Antrian {$syncedLabelText} sudah rapi dan berurutan ASC mulai dari #01 ({$totalActive} kendaraan aktif). Nomor antrian berikutnya telah disinkronkan.";
+        }
+
+        return [
+            'success' => true,
+            'source' => $source,
+            'synced_at' => $now->toDateTimeString(),
+            'updated_count' => $updatedCount,
+            'total_active' => $totalActive,
+            'categories' => $syncedLabels,
+            'details' => $details,
+            'message' => $msg,
+        ];
+    }
+
+    /**
+     * Auto Sync Antrian Harian via Scheduler pukul 07:30 WIB untuk semua kategori area.
+     */
+    public function syncScheduledDailyQueues(): array
+    {
+        try {
+            return $this->executeQueueSync(
+                ['slipsheet', 'curah', 'bongkaran', 'qc', 'wrm', 'wpm'],
+                null,
+                'scheduler',
+                'ALL'
+            );
+        } catch (\Exception $e) {
+            Log::error('[VehicleTracking] Gagal scheduled sync antrian (07:30): ' . $e->getMessage());
+            return [
+                'success' => false,
+                'source' => 'scheduler',
+                'message' => 'Gagal melakukan scheduled sync antrian: ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Sync Antrian Manual (On-Demand oleh Admin / VMS Admin).
+     * Mengembalikan urutan nomor antrian kendaraan aktif secara berurutan ASC mulai dari 01.
+     */
+    public function syncManualQueue(Request $request)
+    {
+        if (!$this->canSyncVehicleQueue()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akses ditolak. Fitur Sync Antrian hanya untuk Admin atau pemegang otoritas VMS Admin.'
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'area' => 'required|in:qc,wrm,wpm,wfg,smu',
+            'category' => 'nullable|in:all,slipsheet,curah,bongkaran',
+        ]);
+
+        $area = strtolower($validated['area']);
+        $requestedCategory = strtolower($validated['category'] ?? 'all');
+
+        $categoriesToSync = match ($area) {
+            'qc' => ['qc'],
+            'wrm' => ['wrm'],
+            'wpm' => ['wpm'],
+            'smu' => ['bongkaran'],
+            'wfg' => match ($requestedCategory) {
+                'slipsheet' => ['slipsheet'],
+                'curah' => ['curah'],
+                'bongkaran' => ['bongkaran'],
+                default => ['slipsheet', 'curah', 'bongkaran'],
+            },
+        };
+
+        try {
+            $result = $this->executeQueueSync($categoriesToSync, Auth::id(), 'manual', strtoupper($area));
+            return response()->json($result);
+        } catch (\Exception $e) {
+            Log::error("[VehicleTracking] Gagal manual sync antrian ({$area}): " . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal melakukan sync antrian: ' . $e->getMessage()
+            ], 500);
+        }
     }
 
     /**
@@ -3186,10 +3415,7 @@ class VehicleTrackingController extends Controller
             $transaction = VehicleTransaction::findOrFail($id);
             $status = strtolower(trim($transaction->status ?? ''));
 
-            // 1. Sinkronkan antrian outstanding jika baru berganti hari
-            $this->syncAndResetDailyQueues();
-
-            // 2. Jika transaksi sudah memiliki nomor antrian, pertahankan nomor tersebut
+            // 1. Jika transaksi sudah memiliki nomor antrian, pertahankan nomor tersebut (cut-off harian ditangani scheduler 07:30 WIB)
             if (!empty($transaction->no_antrian)) {
                 $formattedAntrian = $transaction->no_antrian;
             } else {
@@ -6894,8 +7120,7 @@ class VehicleTrackingController extends Controller
      */
     public function queueDisplayData(Request $request)
     {
-        // Pastikan mobil menginap/sisa kemarin di-reset dan diurutkan dari nomor 01
-        $this->syncAndResetDailyQueues();
+        // Auto-sync harian dijalankan oleh scheduler pukul 07:30 WIB (atau via tombol Sync Antrian manual)
 
         $area = strtolower($request->get('area', 'wfg'));
         $now = Carbon::now();

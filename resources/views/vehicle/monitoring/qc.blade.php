@@ -2,6 +2,21 @@
 
 @section('title', '| QC Area')
 
+@php
+    $canSyncQueue =
+        auth()->user()->hasRole('super-admin') ||
+        auth()->user()->hasRole('admin') ||
+        auth()->user()->hasPermission('super-admin') ||
+        (bool) (auth()->user()->is_admin ?? false) ||
+        auth()->user()->hasAnyPermission([
+            'vms-admin-smu',
+            'vms-admin-wfg',
+            'vms-admin-wpm-wrm',
+            'vms-admin-wpm',
+            'vms-admin-wrm',
+        ]);
+@endphp
+
 @section('styles')
     <style>
         .vehicle-table-controls {
@@ -56,6 +71,12 @@
                                 Control)
                             </h4>
                             <div class="vehicle-table-controls">
+                                @if ($canSyncQueue)
+                                    <button type="button" class="btn btn-info btn-sm fw-semibold shadow-sm text-nowrap"
+                                        id="btnSyncAntrian" title="Sinkronkan ulang nomor antrian QC aktif secara berurutan (ASC)">
+                                        <i class="ri-refresh-line me-1 align-middle"></i> Sync Antrian
+                                    </button>
+                                @endif
                                 <div class="vehicle-search-wrap">
                                     <div class="input-group input-group-sm">
                                         <span class="input-group-text bg-light text-muted"><i class="ri-search-line"></i></span>
@@ -694,6 +715,45 @@
                         Swal.fire('Error!', xhr.responseJSON ? xhr.responseJSON.message :
                             'Gagal mengupdate keputusan QC.', 'error');
                     }
+                });
+            });
+
+            // 5. Sync Antrian Manual (Admin / VMS Admin)
+            $('#btnSyncAntrian').on('click', function() {
+                const $btn = $(this);
+                Swal.fire({
+                    title: 'Sync Antrian QC?',
+                    html: 'Urutan nomor antrian kendaraan aktif di <strong>QC Area</strong> akan diurutkan ulang secara <strong>ASC mulai dari #01</strong>.<br><small class="text-muted">Kendaraan yang belum mengambil antrian tidak akan diubah.</small>',
+                    icon: 'question',
+                    showCancelButton: true,
+                    confirmButtonColor: '#299cdb',
+                    cancelButtonColor: '#6c757d',
+                    confirmButtonText: '<i class="ri-refresh-line me-1"></i>Ya, Sync Antrian',
+                    cancelButtonText: 'Batal'
+                }).then((result) => {
+                    if (!result.isConfirmed) return;
+
+                    const originalHtml = $btn.html();
+                    $btn.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1 align-middle"></i> Syncing...');
+
+                    $.ajax({
+                        url: "{{ route('vehicle.monitoring.sync_queue') }}",
+                        type: 'POST',
+                        data: {
+                            _token: "{{ csrf_token() }}",
+                            area: 'qc'
+                        },
+                        success: function(response) {
+                            Swal.fire('Berhasil!', response.message || 'Antrian berhasil disinkronkan.', 'success');
+                            loadQcData();
+                        },
+                        error: function(xhr) {
+                            Swal.fire('Error!', xhr.responseJSON?.message || 'Gagal melakukan sync antrian.', 'error');
+                        },
+                        complete: function() {
+                            $btn.prop('disabled', false).html(originalHtml);
+                        }
+                    });
                 });
             });
         });

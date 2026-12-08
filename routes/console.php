@@ -55,6 +55,14 @@ Schedule::call(function () {
     ->dailyAt('07:00')
     ->withoutOverlapping();
 
+// Auto Sync Antrian Kendaraan Harian (Cut-off pukul 07:30 WIB)
+// Mengurutkan ulang seluruh antrian aktif secara ASC mulai #01 (Slipsheet, Curah, Bongkaran WFG & SMU, QC, WRM, WPM)
+Schedule::call(function () {
+    app(\App\Http\Controllers\Vehicle\VehicleTrackingController::class)->syncScheduledDailyQueues();
+})->name('vehicle-daily-sync-queues')
+    ->dailyAt('07:30')
+    ->withoutOverlapping();
+
 // Command manual untuk menjalankan atau test Daily Report Truck Duration > 7.5 jam
 Artisan::command('vehicle:report-duration {--date= : Tanggal periode evaluasi (format: YYYY-MM-DD, default: kemarin)}', function () {
     $date = $this->option('date');
@@ -69,3 +77,10 @@ Artisan::command('vehicle:check-overdue', function () {
     $result = app(\App\Http\Controllers\Vehicle\VehicleTrackingController::class)->checkOverdueVehicles();
     $this->info("Hasil: " . json_encode($result, JSON_PRETTY_PRINT));
 })->purpose('Cek dan kirim alert WhatsApp Overdue Loading > 2 jam (exclude jam istirahat)');
+
+// Command manual untuk menjalankan atau test Auto Sync Antrian Harian (Cut-off 07:30 WIB)
+Artisan::command('vehicle:sync-daily-queues', function () {
+    $this->info('Menjalankan Auto Sync Antrian Kendaraan Harian (ASC mulai #01 untuk semua area)...');
+    $result = app(\App\Http\Controllers\Vehicle\VehicleTrackingController::class)->syncScheduledDailyQueues();
+    $this->info('Hasil: ' . json_encode($result, JSON_PRETTY_PRINT));
+})->purpose('Sync ulang urutan antrian kendaraan aktif secara ASC mulai #01 (Slipsheet, Curah, Bongkaran WFG & SMU, QC, WRM, WPM)');
