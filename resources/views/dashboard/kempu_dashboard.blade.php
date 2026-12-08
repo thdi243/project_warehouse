@@ -1556,6 +1556,14 @@
                                         id="storyTabCountBadge">0</span>
                                 </button>
                             </li>
+                            <li class="nav-item" role="presentation">
+                                <button class="km-chip px-3 py-2" id="tabStockByDateBtn" data-bs-toggle="pill"
+                                    data-bs-target="#paneStockByDate" type="button" role="tab">
+                                    <i class="ri-calendar-check-line me-1"></i>Stock by Date (00:00)
+                                    <span class="badge bg-success bg-opacity-25 text-success ms-1"
+                                        id="stockDateTabCountBadge">0</span>
+                                </button>
+                            </li>
                         </ul>
                     </div>
 
@@ -1833,6 +1841,166 @@
                                 </nav>
                             </div>
                         </div>
+
+                        {{-- TAB 3: STOCK BY DATE (SNAPSHOT 00:00 WIB) --}}
+                        <div class="tab-pane fade" id="paneStockByDate" role="tabpanel">
+                            <div class="p-3 p-lg-4 border-bottom">
+                                <div
+                                    class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2 mb-3">
+                                    <div>
+                                        <h6 class="fw-bold km-text-strong mb-0">
+                                            <i class="ri-calendar-check-line text-success me-1"></i>
+                                            Stock Kempu by Date per Area (Cut-Off 00:00 WIB)
+                                        </h6>
+                                        <small class="km-text-muted">Snapshot otomatis setiap hari pukul <strong>00:00
+                                                WIB</strong>. Kempu <strong>In Transit</strong> otomatis dihitung
+                                            sebagai stok sementara area tujuan.</small>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <button type="button" id="btnSyncStockByDateNow"
+                                            class="btn btn-sm btn-primary fw-semibold">
+                                            <i class="ri-camera-line me-1"></i>Snapshot Sekarang
+                                        </button>
+                                        <button type="button" id="btnExportStockByDate"
+                                            class="btn btn-sm btn-success fw-semibold">
+                                            <i class="ri-file-excel-2-line me-1"></i>Export Excel
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div id="stockByDateFeedback" class="alert d-none py-2 px-3 fs-12 mb-3" role="alert">
+                                </div>
+
+                                {{-- Quick Date Presets & Date Range Filter --}}
+                                <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
+                                    <div class="d-flex flex-wrap align-items-center gap-2">
+                                        <span class="km-text-muted fs-11 fw-bold text-uppercase">Periode:</span>
+                                        <button type="button" class="km-chip btn-sbd-preset"
+                                            data-preset="7">7 Hari</button>
+                                        <button type="button" class="km-chip btn-sbd-preset active"
+                                            data-preset="30">30 Hari</button>
+                                        <button type="button" class="km-chip btn-sbd-preset"
+                                            data-preset="90">90 Hari</button>
+                                        <button type="button" class="km-chip btn-sbd-preset"
+                                            data-preset="all">Semua</button>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-end gap-2">
+                                        <div>
+                                            <label class="form-label km-text-muted mb-1"
+                                                style="font-size:10.5px">Dari Tanggal</label>
+                                            <input type="date" id="sbdStartDate"
+                                                class="form-control form-control-sm"
+                                                value="{{ now()->subDays(29)->format('Y-m-d') }}">
+                                        </div>
+                                        <div>
+                                            <label class="form-label km-text-muted mb-1"
+                                                style="font-size:10.5px">Sampai Tanggal</label>
+                                            <input type="date" id="sbdEndDate"
+                                                class="form-control form-control-sm"
+                                                value="{{ now()->format('Y-m-d') }}">
+                                        </div>
+                                        <button type="button" id="btnSbdApply"
+                                            class="btn btn-sm btn-primary fw-semibold">Terapkan</button>
+                                    </div>
+                                </div>
+
+                                {{-- Live Real-Time Area Stock Strip --}}
+                                <div class="p-3 rounded-3 km-surface-soft border">
+                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                        <span class="fs-11 fw-bold text-uppercase text-primary">
+                                            <i class="ri-pulse-line me-1"></i>Stok Live Saat Ini (Termasuk In Transit →
+                                            Area Tujuan)
+                                        </span>
+                                        <span class="fs-11 km-text-muted" id="sbdLiveComputedAt">Memuat...</span>
+                                    </div>
+                                    <div class="row g-2" id="sbdLiveCardsRow">
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">WPM</div>
+                                                <div class="fs-16 fw-bold km-text-strong" id="sbdLiveWpm">-</div>
+                                                <div class="fs-10 text-info" id="sbdLiveTransitWpm"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">PRD</div>
+                                                <div class="fs-16 fw-bold km-text-strong" id="sbdLivePrd">-</div>
+                                                <div class="fs-10 text-info" id="sbdLiveTransitPrd"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">WFG</div>
+                                                <div class="fs-16 fw-bold km-text-strong" id="sbdLiveWfg">-</div>
+                                                <div class="fs-10 text-info" id="sbdLiveTransitWfg"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">PAS</div>
+                                                <div class="fs-16 fw-bold km-text-strong" id="sbdLivePas">-</div>
+                                                <div class="fs-10 text-info" id="sbdLiveTransitPas"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">QC PM</div>
+                                                <div class="fs-16 fw-bold text-warning" id="sbdLiveQcPm">-</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">QC Proses</div>
+                                                <div class="fs-16 fw-bold text-warning" id="sbdLiveQcProses">-</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">ENG Workshop</div>
+                                                <div class="fs-16 fw-bold km-text-strong" id="sbdLiveEng">-</div>
+                                            </div>
+                                        </div>
+                                        <div class="col-6 col-md-3 col-lg">
+                                            <div class="p-2 rounded border bg-transparent text-center">
+                                                <div class="fs-11 km-text-muted fw-semibold">Total Aktif</div>
+                                                <div class="fs-16 fw-bold text-success" id="sbdLiveTotalActive">-</div>
+                                                <div class="fs-10 km-text-muted" id="sbdLiveScrap">Scrap: 0</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table km-table align-middle mb-0">
+                                    <thead>
+                                        <tr>
+                                            <th class="ps-3 text-center" style="width:45px">No</th>
+                                            <th class="text-center">Tanggal</th>
+                                            <th class="text-center">WPM</th>
+                                            <th class="text-center">PRD</th>
+                                            <th class="text-center">WFG</th>
+                                            <th class="text-center">PAS</th>
+                                            <th class="text-center">QC PM</th>
+                                            <th class="text-center">QC Proses</th>
+                                            <th class="text-center">ENG Workshop</th>
+                                            <th class="text-center">Total Aktif</th>
+                                            <th class="text-center">Scrap</th>
+                                            <th class="text-center">Total Aset</th>
+                                            <th class="text-center pe-3">Waktu Snapshot</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tableStockByDateBody">
+                                        <tr>
+                                            <td colspan="13" class="text-center py-5 km-text-muted">
+                                                <i class="ri-loader-4-line ri-spin fs-24 d-block mb-1"></i>
+                                                Memuat data Stock by Date...
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -2057,6 +2225,9 @@
                     recent: "{{ route('api.kempu.dashboard.recent_scans') }}",
                     scanHistory: "{{ route('api.kempu.dashboard.scan_history') }}",
                     scanHistoryExport: "{{ route('api.kempu.dashboard.scan_history_export') }}",
+                    stockByDate: "{{ route('api.kempu.dashboard.stock_by_date') }}",
+                    stockByDateSync: "{{ route('api.kempu.dashboard.stock_by_date_sync') }}",
+                    stockByDateExport: "{{ route('api.kempu.dashboard.stock_by_date_export') }}",
                     photoFeed: "{{ route('api.kempu.dashboard.photo_feed') }}",
                     historyBase: "{{ url('/api/kempu/dashboard/history') }}",
                     exportBase: "{{ route('api.kempu.dashboard.export') }}",
@@ -3660,6 +3831,121 @@
                     window.location.href = URLS.scanHistoryExport + '?' + params.toString();
                 }
 
+                // =========================================================
+                // STOCK BY DATE (00:00 WIB) LOADER & ACTIONS
+                // =========================================================
+                function getStockByDateParams() {
+                    const start = $('#sbdStartDate').val();
+                    const end = $('#sbdEndDate').val();
+                    const isAll = !start && !end;
+                    return {
+                        start_date: start || '',
+                        end_date: end || '',
+                        all: isAll ? '1' : '0',
+                    };
+                }
+
+                function showStockByDateFeedback(message, type) {
+                    const $box = $('#stockByDateFeedback');
+                    if (!$box.length) return;
+                    $box.removeClass('d-none alert-success alert-warning alert-danger alert-info')
+                        .addClass('alert-' + (type || 'info'))
+                        .text(message);
+                }
+
+                function renderLiveStockByDate(live) {
+                    if (!live) return;
+                    $('#sbdLiveComputedAt').text(live.computed_at ? ('Update: ' + live.computed_at) : '-');
+                    $('#sbdLiveWpm').text(live.qty_wpm ?? 0);
+                    $('#sbdLivePrd').text(live.qty_prd ?? 0);
+                    $('#sbdLiveWfg').text(live.qty_wfg ?? 0);
+                    $('#sbdLivePas').text(live.qty_pas ?? 0);
+                    $('#sbdLiveQcPm').text(live.qty_qc_pm ?? 0);
+                    $('#sbdLiveQcProses').text(live.qty_qc_proses ?? 0);
+                    $('#sbdLiveEng').text(live.qty_eng ?? 0);
+                    $('#sbdLiveTotalActive').text(live.total_active ?? 0);
+                    $('#sbdLiveScrap').text('Scrap: ' + (live.qty_scrap ?? 0));
+
+                    const fmtTransit = (val) => val > 0 ? `(+${val} transit)` : '';
+                    $('#sbdLiveTransitWpm').text(fmtTransit(live.in_transit_to_wpm || 0));
+                    $('#sbdLiveTransitPrd').text(fmtTransit(live.in_transit_to_prd || 0));
+                    $('#sbdLiveTransitWfg').text(fmtTransit(live.in_transit_to_wfg || 0));
+                    $('#sbdLiveTransitPas').text(fmtTransit(live.in_transit_to_pas || 0));
+                }
+
+                function loadStockByDate(silent) {
+                    if (!silent) {
+                        $('#tableStockByDateBody').css('opacity', '0.55');
+                    }
+
+                    $.ajax({
+                        url: URLS.stockByDate,
+                        method: 'GET',
+                        data: getStockByDateParams(),
+                        success: function(res) {
+                            $('#tableStockByDateBody').css('opacity', '1');
+                            renderLiveStockByDate(res.live);
+
+                            if (res.table_ready === false) {
+                                showStockByDateFeedback(res.message || 'Tabel kempu_stock_by_date belum dimigrasi.', 'warning');
+                            } else {
+                                $('#stockByDateFeedback').addClass('d-none');
+                            }
+
+                            const rows = Array.isArray(res.records) ? res.records : [];
+                            $('#stockDateTabCountBadge').text(rows.length);
+
+                            if (rows.length === 0) {
+                                $('#tableStockByDateBody').html(
+                                    '<tr><td colspan="13" class="text-center py-5 km-text-muted">Belum ada snapshot Stock by Date pada periode ini. Klik <strong>Snapshot Sekarang</strong> atau tunggu jadwal otomatis pukul 00:00 WIB.</td></tr>'
+                                );
+                                return;
+                            }
+
+                            const areaCell = (qty, transit) => {
+                                const trBadge = (transit && transit > 0)
+                                    ? `<div><span class="badge bg-info bg-opacity-10 text-info" style="font-size:10px">+${transit} transit</span></div>`
+                                    : '';
+                                return `<td class="text-center"><strong class="km-text-strong">${qty}</strong>${trBadge}</td>`;
+                            };
+
+                            let html = '';
+                            rows.forEach((r, idx) => {
+                                const srcBadge = r.source === 'manual'
+                                    ? '<span class="badge bg-primary bg-opacity-10 text-primary ms-1" style="font-size:10px">Manual</span>'
+                                    : '<span class="badge bg-success bg-opacity-10 text-success ms-1" style="font-size:10px">00:00 Auto</span>';
+                                html += `<tr>
+                                    <td class="ps-3 text-center km-text-muted">${idx + 1}</td>
+                                    <td class="text-center fw-semibold km-text-strong">${r.tanggal_formatted || '-'}</td>
+                                    ${areaCell(r.qty_wpm, r.in_transit_to_wpm)}
+                                    ${areaCell(r.qty_prd, r.in_transit_to_prd)}
+                                    ${areaCell(r.qty_wfg, r.in_transit_to_wfg)}
+                                    ${areaCell(r.qty_pas, r.in_transit_to_pas)}
+                                    <td class="text-center fw-semibold text-warning">${r.qty_qc_pm}</td>
+                                    <td class="text-center fw-semibold text-warning">${r.qty_qc_proses}</td>
+                                    <td class="text-center fw-semibold km-text-strong">${r.qty_eng}</td>
+                                    <td class="text-center fw-bold text-success">${r.total_active}</td>
+                                    <td class="text-center text-danger fw-semibold">${r.qty_scrap}</td>
+                                    <td class="text-center fw-bold km-text-strong">${r.total_all}</td>
+                                    <td class="text-center pe-3 fs-11 km-text-muted">${r.snapshot_at || '-'}${srcBadge}</td>
+                                </tr>`;
+                            });
+
+                            $('#tableStockByDateBody').html(html);
+                        },
+                        error: function() {
+                            $('#tableStockByDateBody').css('opacity', '1').html(
+                                '<tr><td colspan="13" class="text-center py-4 text-danger">Gagal memuat data Stock by Date.</td></tr>'
+                            );
+                        }
+                    });
+                }
+
+                function triggerStockByDateExport() {
+                    const params = new URLSearchParams(getStockByDateParams());
+                    window.location.href = URLS.stockByDateExport + '?' + params.toString();
+                }
+
                 function setupAutoRefresh(ms) {
                     if (state.autoTimer) {
                         clearInterval(state.autoTimer);
@@ -3700,9 +3986,70 @@
                     $('#mainTableTabs').on('shown.bs.tab', 'button', function() {
                         $('#mainTableTabs .km-chip').removeClass('active');
                         $(this).addClass('active');
-                        if ($(this).attr('id') === 'tabStoryScanBtn') {
+                        const tabId = $(this).attr('id');
+                        if (tabId === 'tabStoryScanBtn') {
                             loadScanHistory(1, false);
+                        } else if (tabId === 'tabStockByDateBtn') {
+                            loadStockByDate(false);
                         }
+                    });
+
+                    // Stock by Date Quick Presets & Actions
+                    $('.btn-sbd-preset').on('click', function() {
+                        $('.btn-sbd-preset').removeClass('active');
+                        $(this).addClass('active');
+                        const preset = String($(this).data('preset'));
+                        const toIso = (dt) => {
+                            const y = dt.getFullYear();
+                            const m = String(dt.getMonth() + 1).padStart(2, '0');
+                            const d = String(dt.getDate()).padStart(2, '0');
+                            return `${y}-${m}-${d}`;
+                        };
+                        const today = new Date();
+                        if (preset === 'all') {
+                            $('#sbdStartDate').val('');
+                            $('#sbdEndDate').val('');
+                        } else {
+                            const start = new Date();
+                            start.setDate(today.getDate() - (parseInt(preset, 10) - 1));
+                            $('#sbdStartDate').val(toIso(start));
+                            $('#sbdEndDate').val(toIso(today));
+                        }
+                        loadStockByDate(false);
+                    });
+
+                    $('#sbdStartDate, #sbdEndDate').on('change', function() {
+                        $('.btn-sbd-preset').removeClass('active');
+                        loadStockByDate(false);
+                    });
+
+                    $('#btnSbdApply').on('click', function() {
+                        loadStockByDate(false);
+                    });
+
+                    $('#btnExportStockByDate').on('click', triggerStockByDateExport);
+
+                    $('#btnSyncStockByDateNow').on('click', function() {
+                        const $btn = $(this);
+                        const origHtml = $btn.html();
+                        $btn.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1"></i>Menyimpan...');
+
+                        $.ajax({
+                            url: URLS.stockByDateSync,
+                            method: 'POST',
+                            headers: { 'Accept': 'application/json' },
+                            success: function(res) {
+                                showStockByDateFeedback(res.message || 'Snapshot berhasil disimpan.', 'success');
+                                loadStockByDate(false);
+                            },
+                            error: function(xhr) {
+                                const msg = xhr.responseJSON?.message || 'Gagal menyimpan snapshot Stock by Date.';
+                                showStockByDateFeedback(msg, 'danger');
+                            },
+                            complete: function() {
+                                $btn.prop('disabled', false).html(origHtml);
+                            }
+                        });
                     });
 
                     // Story Scan Date Quick Presets

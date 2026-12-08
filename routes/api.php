@@ -302,6 +302,9 @@ Route::prefix('kempu')->name('api.kempu.')->group(function () {
         Route::get('/recent-scans', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getRecentScans'])->name('recent_scans');
         Route::get('/scan-history', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getScanHistory'])->name('scan_history');
         Route::get('/scan-history/export', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'exportScanHistory'])->name('scan_history_export');
+        Route::get('/stock-by-date', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getStockByDate'])->name('stock_by_date');
+        Route::post('/stock-by-date/sync', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'syncStockByDateNow'])->name('stock_by_date_sync');
+        Route::get('/stock-by-date/export', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'exportStockByDate'])->name('stock_by_date_export');
         Route::get('/photo-feed', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getPhotoFeed'])->name('photo_feed');
         Route::get('/history/{id}', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getHistory'])->name('history');
         Route::get('/export', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'exportData'])->name('export');

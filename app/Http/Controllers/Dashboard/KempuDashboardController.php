@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Kempu\KempuCycleFillingModel;
 use App\Models\Kempu\KempuMainModel;
+use App\Models\Kempu\KempuStockByDateModel;
 use App\Models\Kempu\KempuTrackingHistoryModel;
 use App\Models\Kempu\MasterKempuModel;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -1421,6 +1423,253 @@ class KempuDashboardController extends Controller
         }
 
         $filename = 'Story_Scan_Kempu_' . now()->format('Ymd_His') . '.xlsx';
+
+        return new StreamedResponse(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, 200, [
+            'Content-Type'        => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Cache-Control'       => 'max-age=0',
+        ]);
+    }
+
+    /**
+     * 10. Mengambil data Stock by Date (00:00 WIB) per area + preview stok live saat ini.
+     * In Transit diatribusikan ke stok sementara area tujuan.
+     */
+    public function getStockByDate(Request $request)
+    {
+        $live = KempuStockByDateModel::computeLiveSnapshot();
+        $tableReady = Schema::hasTable('kempu_stock_by_date');
+
+        if (!$tableReady) {
+            return response()->json([
+                'status'      => true,
+                'table_ready' => false,
+                'message'     => 'Tabel kempu_stock_by_date belum dimigrasi. Jalankan php artisan migrate terlebih dahulu.',
+                'live'        => $live,
+                'records'     => [],
+                'summary'     => [
+                    'total_days'  => 0,
+                    'latest_date' => null,
+                ],
+            ]);
+        }
+
+        $query = KempuStockByDateModel::query();
+
+        $isAll = $request->boolean('all') || ($request->input('all') === '1');
+        if ($request->filled('start_date')) {
+            $query->whereDate('tanggal', '>=', $request->input('start_date'));
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('tanggal', '<=', $request->input('end_date'));
+        }
+        if (!$isAll && !$request->filled('start_date') && !$request->filled('end_date')) {
+            $query->whereDate('tanggal', '>=', Carbon::today()->subDays(29)->toDateString());
+        }
+
+        $records = $query->orderBy('tanggal', 'desc')
+            ->get()
+            ->map(function (KempuStockByDateModel $row) {
+                return [
+                    'id'                => $row->id,
+                    'tanggal'           => $row->tanggal ? $row->tanggal->format('Y-m-d') : null,
+                    'tanggal_formatted' => $row->tanggal ? $row->tanggal->format('d/m/Y') : '-',
+                    'snapshot_at'       => $row->snapshot_at ? $row->snapshot_at->format('d/m/Y H:i:s') : '-',
+                    'qty_wpm'           => (int) $row->qty_wpm,
+                    'qty_prd'           => (int) $row->qty_prd,
+                    'qty_wfg'           => (int) $row->qty_wfg,
+                    'qty_pas'           => (int) $row->qty_pas,
+                    'qty_qc_pm'         => (int) $row->qty_qc_pm,
+                    'qty_qc_proses'     => (int) $row->qty_qc_proses,
+                    'qty_eng'           => (int) $row->qty_eng,
+                    'qty_scrap'         => (int) $row->qty_scrap,
+                    'in_transit_to_wpm' => (int) $row->in_transit_to_wpm,
+                    'in_transit_to_prd' => (int) $row->in_transit_to_prd,
+                    'in_transit_to_wfg' => (int) $row->in_transit_to_wfg,
+                    'in_transit_to_pas' => (int) $row->in_transit_to_pas,
+                    'total_in_transit'  => (int) $row->total_in_transit,
+                    'total_active'      => (int) $row->total_active,
+                    'total_all'         => (int) $row->total_all,
+                    'source'            => $row->source ?: 'scheduler',
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'status'      => true,
+            'table_ready' => true,
+            'live'        => $live,
+            'records'     => $records,
+            'summary'     => [
+                'total_days'  => $records->count(),
+                'latest_date' => $records->first()['tanggal_formatted'] ?? null,
+            ],
+        ]);
+    }
+
+    /**
+     * 11. Trigger snapshot Stock by Date manual untuk tanggal hari ini (atau tanggal opsional).
+     */
+    public function syncStockByDateNow(Request $request)
+    {
+        if (!Schema::hasTable('kempu_stock_by_date')) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Tabel kempu_stock_by_date belum tersedia. Jalankan php artisan migrate terlebih dahulu.',
+            ], 503);
+        }
+
+        $validated = $request->validate([
+            'date' => 'nullable|date',
+        ]);
+
+        $tanggal = !empty($validated['date'])
+            ? Carbon::parse($validated['date'])->toDateString()
+            : Carbon::today()->toDateString();
+
+        $record = KempuStockByDateModel::captureSnapshot($tanggal, 'manual');
+
+        return response()->json([
+            'status'  => true,
+            'message' => "Snapshot Stock Kempu tanggal " . Carbon::parse($tanggal)->format('d/m/Y') . " berhasil disimpan (Total Aktif: {$record->total_active}, In Transit ke tujuan: {$record->total_in_transit}).",
+            'record'  => [
+                'tanggal'           => $record->tanggal ? $record->tanggal->format('Y-m-d') : $tanggal,
+                'tanggal_formatted' => $record->tanggal ? $record->tanggal->format('d/m/Y') : Carbon::parse($tanggal)->format('d/m/Y'),
+                'snapshot_at'       => $record->snapshot_at ? $record->snapshot_at->format('d/m/Y H:i:s') : '-',
+                'qty_wpm'           => (int) $record->qty_wpm,
+                'qty_prd'           => (int) $record->qty_prd,
+                'qty_wfg'           => (int) $record->qty_wfg,
+                'qty_pas'           => (int) $record->qty_pas,
+                'qty_qc_pm'         => (int) $record->qty_qc_pm,
+                'qty_qc_proses'     => (int) $record->qty_qc_proses,
+                'qty_eng'           => (int) $record->qty_eng,
+                'qty_scrap'         => (int) $record->qty_scrap,
+                'total_in_transit'  => (int) $record->total_in_transit,
+                'total_active'      => (int) $record->total_active,
+                'total_all'         => (int) $record->total_all,
+                'source'            => $record->source,
+            ],
+        ]);
+    }
+
+    /**
+     * 12. Export Stock by Date (00:00 WIB) ke Excel (.xlsx).
+     */
+    public function exportStockByDate(Request $request)
+    {
+        if (!Schema::hasTable('kempu_stock_by_date')) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Tabel kempu_stock_by_date belum tersedia.',
+            ], 503);
+        }
+
+        $query = KempuStockByDateModel::query();
+        $isAll = $request->boolean('all') || ($request->input('all') === '1');
+        if ($request->filled('start_date')) {
+            $query->whereDate('tanggal', '>=', $request->input('start_date'));
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('tanggal', '<=', $request->input('end_date'));
+        }
+        if (!$isAll && !$request->filled('start_date') && !$request->filled('end_date')) {
+            $query->whereDate('tanggal', '>=', Carbon::today()->subDays(29)->toDateString());
+        }
+
+        $records = $query->orderBy('tanggal', 'desc')->get();
+
+        $spreadsheet = new Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('Stock Kempu By Date');
+
+        $sheet->mergeCells('A1:Q1');
+        $sheet->setCellValue('A1', 'PT BUMI ALAM SEGAR - WAREHOUSE MANAGEMENT SYSTEM');
+        $sheet->getStyle('A1')->getFont()->setSize(14)->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('1E3A8A'));
+
+        $sheet->mergeCells('A2:Q2');
+        $sheet->setCellValue('A2', 'LAPORAN STOCK KEMPU BY DATE PER AREA (SNAPSHOT 00:00 WIB)');
+        $sheet->getStyle('A2')->getFont()->setSize(12)->setBold(true);
+
+        $periodLabel = ($request->filled('start_date') || $request->filled('end_date'))
+            ? (($request->start_date ?: 'Awal') . ' s/d ' . ($request->end_date ?: 'Sekarang'))
+            : ($isAll ? 'Semua Tanggal' : '30 Hari Terakhir');
+
+        $sheet->mergeCells('A3:Q3');
+        $sheet->setCellValue('A3', "Periode: {$periodLabel} | Aturan: Kempu In Transit masuk ke stok sementara area tujuan | Total Hari: {$records->count()} | Unduh: " . now()->format('d/m/Y H:i'));
+        $sheet->getStyle('A3')->getFont()->setSize(10)->setItalic(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('64748B'));
+
+        $headers = [
+            'A5' => 'No',
+            'B5' => 'Tanggal',
+            'C5' => 'Waktu Snapshot',
+            'D5' => 'WPM',
+            'E5' => 'PRD',
+            'F5' => 'WFG',
+            'G5' => 'PAS',
+            'H5' => 'QC PM',
+            'I5' => 'QC Proses',
+            'J5' => 'ENG Workshop',
+            'K5' => 'Total Aktif',
+            'L5' => 'Scrap',
+            'M5' => 'Total Aset',
+            'N5' => 'Transit -> WPM',
+            'O5' => 'Transit -> PRD',
+            'P5' => 'Transit -> WFG',
+            'Q5' => 'Transit -> PAS',
+        ];
+        foreach ($headers as $cell => $text) {
+            $sheet->setCellValue($cell, $text);
+        }
+
+        $sheet->getStyle('A5:Q5')->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FFFFFF'));
+        $sheet->getStyle('A5:Q5')->getFill()->setFillType(Fill::FILL_SOLID)->getStartColor()->setARGB('FF0F766E');
+        $sheet->getStyle('A5:Q5')->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER)->setVertical(Alignment::VERTICAL_CENTER);
+        $sheet->getRowDimension(5)->setRowHeight(24);
+
+        $rowNum = 6;
+        foreach ($records as $index => $row) {
+            $sheet->setCellValue('A' . $rowNum, $index + 1);
+            $sheet->setCellValue('B' . $rowNum, $row->tanggal ? $row->tanggal->format('d/m/Y') : '-');
+            $sheet->setCellValue('C' . $rowNum, $row->snapshot_at ? $row->snapshot_at->format('d/m/Y H:i:s') : '-');
+            $sheet->setCellValue('D' . $rowNum, (int) $row->qty_wpm);
+            $sheet->setCellValue('E' . $rowNum, (int) $row->qty_prd);
+            $sheet->setCellValue('F' . $rowNum, (int) $row->qty_wfg);
+            $sheet->setCellValue('G' . $rowNum, (int) $row->qty_pas);
+            $sheet->setCellValue('H' . $rowNum, (int) $row->qty_qc_pm);
+            $sheet->setCellValue('I' . $rowNum, (int) $row->qty_qc_proses);
+            $sheet->setCellValue('J' . $rowNum, (int) $row->qty_eng);
+            $sheet->setCellValue('K' . $rowNum, (int) $row->total_active);
+            $sheet->setCellValue('L' . $rowNum, (int) $row->qty_scrap);
+            $sheet->setCellValue('M' . $rowNum, (int) $row->total_all);
+            $sheet->setCellValue('N' . $rowNum, (int) $row->in_transit_to_wpm);
+            $sheet->setCellValue('O' . $rowNum, (int) $row->in_transit_to_prd);
+            $sheet->setCellValue('P' . $rowNum, (int) $row->in_transit_to_wfg);
+            $sheet->setCellValue('Q' . $rowNum, (int) $row->in_transit_to_pas);
+
+            if ($rowNum % 2 == 0) {
+                $sheet->getStyle('A' . $rowNum . ':Q' . $rowNum)->getFill()
+                    ->setFillType(Fill::FILL_SOLID)
+                    ->getStartColor()->setARGB('FFF8FAFC');
+            }
+            $rowNum++;
+        }
+
+        $lastRow = $rowNum - 1;
+        if ($lastRow >= 5) {
+            $sheet->getStyle('A5:Q' . $lastRow)->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('CBD5E1'));
+            $sheet->getStyle('A6:C' . $lastRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle('D6:Q' . $lastRow)->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        }
+
+        $sheet->getColumnDimension('A')->setAutoSize(false)->setWidth(6);
+        foreach (range('B', 'Q') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $filename = 'Kempu_Stock_By_Date_' . now()->format('Ymd_His') . '.xlsx';
 
         return new StreamedResponse(function () use ($spreadsheet) {
             $writer = new Xlsx($spreadsheet);

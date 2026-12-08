@@ -38,6 +38,9 @@ Schedule::command('kempu:auto-transfer-in-pas')->hourly();
 // Auto kembalikan status kempu PROD_CUCI_KEMPU yang kadaluarsa (> H+3) ke QC_PRE_CUCI_PENDING
 Schedule::command('kempu:expire-cuci-kempu')->hourly();
 
+// Snapshot stock kempu by date per area setiap hari pukul 00:00 WIB (In Transit masuk ke area tujuan)
+Schedule::command('kempu:sync-stock-by-date')->dailyAt('00:00')->withoutOverlapping();
+
 // Monitoring SLA Kendaraan: Overdue proses bongkar/muat > 2 jam
 // Berjalan setiap 5 menit pada jam operasional shift (07:00 - 23:59), jeda pada jam 00:00 - 06:59
 Schedule::call(function () {
