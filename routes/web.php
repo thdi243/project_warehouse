@@ -13,6 +13,7 @@ use App\Http\Controllers\Dashboard\StockOpnameDashboardController;
 use App\Http\Controllers\Dashboard\KempuDashboardController;
 use App\Http\Controllers\Dashboard\WspDashboardController;
 use App\Http\Controllers\Kempu\MasterKempuController;
+use App\Http\Controllers\Kempu\KempuForceStepController;
 use App\Http\Controllers\Kempu\KempuTraceabilityController;
 use App\Http\Controllers\Kempu\KempuQcController;
 use App\Http\Controllers\Kempu\KempuEngController;
@@ -1185,6 +1186,16 @@ Route::middleware('auth')->group(function () {
             Route::get('/export', [MasterKempuController::class, 'export'])->name('export');
             Route::get('/print-qr', [MasterKempuController::class, 'printQr'])->name('print-qr');
             Route::post('/record-print', [MasterKempuController::class, 'recordPrint'])->name('record-print');
+        });
+
+        // Admin-Only Force Step Kempu (All Flow, Add Satu-Satu, Upload Excel, Koreksi Reused, Tanpa Foto Filling)
+        Route::prefix('admin-force')->name('admin_force.')->group(function () {
+            Route::get('/', [KempuForceStepController::class, 'index'])->name('index');
+            Route::post('/lookup', [KempuForceStepController::class, 'lookup'])->name('lookup');
+            Route::post('/execute', [KempuForceStepController::class, 'execute'])->name('execute');
+            Route::get('/template', [KempuForceStepController::class, 'downloadTemplate'])->name('template');
+            Route::post('/upload', [KempuForceStepController::class, 'upload'])->name('upload');
+            Route::get('/logs', [KempuForceStepController::class, 'recentLogs'])->name('logs');
         });
 
         // Traceability & Reused 21x

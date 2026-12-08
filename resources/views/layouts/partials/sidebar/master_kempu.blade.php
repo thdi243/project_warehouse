@@ -40,3 +40,19 @@
         </div>
     </li> --}}
 @endcan
+@php
+    $isKempuForceAdmin = auth()->check() && (
+        auth()->user()->hasRole('super-admin') ||
+        auth()->user()->hasRole('admin') ||
+        auth()->user()->hasPermission('super-admin') ||
+        (bool) (auth()->user()->is_admin ?? false)
+    );
+@endphp
+@if ($isKempuForceAdmin)
+    <li class="nav-item">
+        <a href="{{ route('kempu.admin_force.index') }}"
+            class="nav-link menu-link {{ request()->routeIs('kempu.admin_force.*') ? 'active' : '' }}">
+            <i class="ri-shield-flash-line text-danger"></i> <span>Force Step Kempu</span>
+        </a>
+    </li>
+@endif
