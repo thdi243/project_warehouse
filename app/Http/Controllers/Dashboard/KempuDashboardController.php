@@ -717,19 +717,106 @@ class KempuDashboardController extends Controller
     }
 
     /**
+     * Helper: Terapkan sorting kolom server-side untuk Daftar Aset Kempu (getData & exportData).
+     */
+    private function applyTableSorting($query, Request $request)
+    {
+        $sortBy = strtolower(trim((string) $request->get('sort_by', 'last_scanned_at')));
+        $sortDir = strtolower(trim((string) $request->get('sort_dir', 'desc'))) === 'asc' ? 'asc' : 'desc';
+
+        switch ($sortBy) {
+            case 'id_kempu':
+                $query->orderByRaw("CAST(kempu_master.id_kempu AS UNSIGNED) {$sortDir}, kempu_master.id_kempu {$sortDir}");
+                break;
+
+            case 'no_po':
+                $query->orderBy(
+                    KempuMainModel::select('no_po')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                )->orderBy('kempu_master.no_spb', $sortDir)
+                    ->orderBy('kempu_master.rfid', $sortDir);
+                break;
+
+            case 'location':
+                $query->orderBy(
+                    KempuMainModel::select('current_location')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                );
+                break;
+
+            case 'status':
+                $query->orderBy(
+                    KempuMainModel::select('current_status')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                );
+                break;
+
+            case 'reused':
+                $query->orderBy(
+                    KempuMainModel::select('reused_count')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                );
+                break;
+
+            case 'photos':
+                $query->orderBy(
+                    KempuMainModel::selectRaw('(CASE WHEN foto_before_1 IS NOT NULL OR foto_1 IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN foto_before_2 IS NOT NULL OR foto_2 IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN foto_before_3 IS NOT NULL OR foto_3 IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN foto_before_4 IS NOT NULL OR foto_4 IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN foto_after_1 IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN foto_after_2 IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN foto_after_3 IS NOT NULL THEN 1 ELSE 0 END + CASE WHEN foto_after_4 IS NOT NULL THEN 1 ELSE 0 END)')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                );
+                break;
+
+            case 'condition':
+                $query->orderBy(
+                    KempuMainModel::select('condition')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                )->orderBy(
+                    KempuMainModel::selectRaw('(CAST(has_barcode AS UNSIGNED) + CAST(has_rfid AS UNSIGNED) + CAST(has_nti AS UNSIGNED))')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                );
+                break;
+
+            case 'last_scanned_at':
+            default:
+                $query->orderBy(
+                    KempuMainModel::selectRaw('COALESCE(last_scanned_at, updated_at)')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->limit(1),
+                    $sortDir
+                )->orderBy('kempu_master.updated_at', $sortDir);
+                break;
+        }
+
+        return $query->orderBy('kempu_master.id', $sortDir);
+    }
+
+    /**
      * 4. Mengambil Data Tabel List Kempu dengan Filter Lengkap + Ringkasan Foto Before/After & No PO
      */
     public function getData(Request $request)
     {
         try {
-            $query = $this->buildFilteredQuery($request);
+            $query = $this->applyTableSorting($this->buildFilteredQuery($request), $request);
 
             $perPage = (int) ($request->get('per_page', 25));
             if ($perPage < 5 || $perPage > 200) {
                 $perPage = 25;
             }
 
-            $paginated = $query->latest('updated_at')->paginate($perPage);
+            $paginated = $query->paginate($perPage);
 
             $items = collect($paginated->items())->map(function ($kempu) {
                 $main = $kempu->main;
@@ -1016,7 +1103,7 @@ class KempuDashboardController extends Controller
      */
     public function exportData(Request $request): StreamedResponse
     {
-        $records = $this->buildFilteredQuery($request)->latest('updated_at')->get();
+        $records = $this->applyTableSorting($this->buildFilteredQuery($request), $request)->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();

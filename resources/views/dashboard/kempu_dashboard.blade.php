@@ -1024,6 +1024,38 @@
                 object-fit: contain;
                 border-radius: 8px;
             }
+
+            .km-sortable-th {
+                cursor: pointer;
+                user-select: none;
+                white-space: nowrap;
+                transition: background-color 0.15s ease, color 0.15s ease;
+            }
+
+            .km-sortable-th:hover {
+                background-color: rgba(79, 70, 229, 0.08);
+                color: var(--km-text-strong);
+            }
+
+            .km-sortable-th.sort-active {
+                color: #4f46e5;
+            }
+
+            [data-layout-mode="dark"] .km-sortable-th.sort-active {
+                color: #818cf8;
+            }
+
+            .km-sort-icon {
+                font-size: 13px;
+                opacity: 0.45;
+                vertical-align: middle;
+                transition: opacity 0.15s ease;
+            }
+
+            .km-sortable-th:hover .km-sort-icon,
+            .km-sortable-th.sort-active .km-sort-icon {
+                opacity: 1;
+            }
         </style>
         <style>
             body {
@@ -1655,14 +1687,14 @@
                                     <thead>
                                         <tr>
                                             <th class="ps-3" style="width:45px">No</th>
-                                            <th>ID Kempu</th>
-                                            <th>RFID / SPB / No. PO</th>
-                                            <th>Lokasi</th>
-                                            <th>Status</th>
-                                            <th style="min-width:130px">Siklus Reused</th>
-                                            <th>Dokumentasi Foto (Before/After)</th>
-                                            <th>Fisik &amp; Tag</th>
-                                            <th>Aktivitas Terakhir</th>
+                                            <th class="km-sortable-th" data-sort="id_kempu">ID Kempu <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="no_po">RFID / SPB / No. PO <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="location">Lokasi <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="status">Status <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="reused" style="min-width:130px">Siklus Reused <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="photos">Dokumentasi Foto (Before/After) <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="condition">Fisik &amp; Tag <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="last_scanned_at">Aktivitas Terakhir <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
                                             <th class="text-center pe-3" style="width:110px">Aksi</th>
                                         </tr>
                                     </thead>
@@ -2496,6 +2528,8 @@
 
                 const state = {
                     currentPage: 1,
+                    sortBy: 'last_scanned_at',
+                    sortDir: 'desc',
                     storyPage: 1,
                     storyActionName: 'all',
                     trendDays: 7,
@@ -3239,6 +3273,8 @@
                     return {
                         page: page || state.currentPage,
                         per_page: 25,
+                        sort_by: state.sortBy,
+                        sort_dir: state.sortDir,
                         search: $('#filterSearch').val() || '',
                         location: $('#filterLocation').val() || 'all',
                         special_filter: $('#filterSpecial').val() || 'all',
@@ -3246,6 +3282,22 @@
                         condition: $('#filterCondition').val() || 'all',
                         tag_issue: $('#filterTagIssue').val() || 'all',
                     };
+                }
+
+                function updateSortHeaderIcons() {
+                    $('#paneMasterAssets .km-sortable-th').each(function() {
+                        const col = $(this).data('sort');
+                        const $icon = $(this).find('.km-sort-icon');
+                        if (col === state.sortBy) {
+                            $(this).addClass('sort-active');
+                            $icon.attr('class', state.sortDir === 'asc'
+                                ? 'ri-arrow-up-s-fill km-sort-icon ms-1'
+                                : 'ri-arrow-down-s-fill km-sort-icon ms-1');
+                        } else {
+                            $(this).removeClass('sort-active');
+                            $icon.attr('class', 'ri-arrow-up-down-line km-sort-icon ms-1');
+                        }
+                    });
                 }
 
                 function loadTable(page, silent) {
@@ -4239,8 +4291,27 @@
                             .val('all');
                         $('.station-node, .flow-node-pill').removeClass('active-filter');
                         $('#btnResetStationFilter').addClass('d-none');
+                        state.sortBy = 'last_scanned_at';
+                        state.sortDir = 'desc';
+                        updateSortHeaderIcons();
                         loadTable(1);
                     });
+
+                    // Table Header Sorting
+                    $('#paneMasterAssets').on('click', '.km-sortable-th', function() {
+                        const col = $(this).data('sort');
+                        if (!col) return;
+                        if (state.sortBy === col) {
+                            state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
+                        } else {
+                            state.sortBy = col;
+                            state.sortDir = ['reused', 'photos', 'last_scanned_at'].includes(col) ? 'desc' : 'asc';
+                        }
+                        updateSortHeaderIcons();
+                        loadTable(1);
+                    });
+
+                    updateSortHeaderIcons();
 
                     // Pagination
                     $(document).on('click', '#paginationContainer .page-link', function(e) {
