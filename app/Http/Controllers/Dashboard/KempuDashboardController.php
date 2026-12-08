@@ -1320,6 +1320,95 @@ class KempuDashboardController extends Controller
     }
 
     /**
+     * Helper: Terapkan sorting kolom server-side untuk Story / Riwayat Scan.
+     */
+    private function applyScanHistorySorting($query, Request $request)
+    {
+        $sortBy = strtolower(trim((string) $request->get('sort_by', 'created_at')));
+        $sortDir = strtolower(trim((string) $request->get('sort_dir', 'desc'))) === 'asc' ? 'asc' : 'desc';
+
+        switch ($sortBy) {
+            case 'id_kempu':
+                $query->orderByRaw("CAST(kempu_tracking_history.id_kempu AS UNSIGNED) {$sortDir}, kempu_tracking_history.id_kempu {$sortDir}");
+                break;
+
+            case 'stage':
+                $query->orderBy('kempu_tracking_history.stage', $sortDir);
+                break;
+
+            case 'action':
+                $query->orderBy('kempu_tracking_history.action', $sortDir);
+                break;
+
+            case 'action_result':
+                $query->orderBy('kempu_tracking_history.action_result', $sortDir);
+                break;
+
+            case 'route':
+                $query->orderBy('kempu_tracking_history.from_location', $sortDir)
+                    ->orderBy('kempu_tracking_history.to_location', $sortDir);
+                break;
+
+            case 'reused_count':
+                $query->orderBy('kempu_tracking_history.reused_count', $sortDir);
+                break;
+
+            case 'operator':
+                $query->orderBy(
+                    \App\Models\User::selectRaw('COALESCE(nama_lengkap, username)')
+                        ->whereColumn('users.id', 'kempu_tracking_history.created_by')
+                        ->limit(1),
+                    $sortDir
+                );
+                break;
+
+            case 'notes':
+                $query->orderBy('kempu_tracking_history.notes', $sortDir);
+                break;
+
+            case 'created_at':
+            default:
+                $query->orderBy('kempu_tracking_history.created_at', $sortDir);
+                break;
+        }
+
+        return $query->orderBy('kempu_tracking_history.id', $sortDir);
+    }
+
+    /**
+     * Helper: Terapkan sorting kolom server-side untuk Stock by Date (00:00 WIB).
+     */
+    private function applyStockByDateSorting($query, Request $request)
+    {
+        $sortBy = strtolower(trim((string) $request->get('sort_by', 'tanggal')));
+        $sortDir = strtolower(trim((string) $request->get('sort_dir', 'desc'))) === 'asc' ? 'asc' : 'desc';
+
+        $allowedColumns = [
+            'tanggal',
+            'qty_wpm',
+            'qty_prd',
+            'qty_wfg',
+            'qty_pas',
+            'qty_qc_pm',
+            'qty_qc_proses',
+            'qty_eng',
+            'total_active',
+            'qty_scrap',
+            'total_all',
+            'snapshot_at',
+        ];
+
+        $column = in_array($sortBy, $allowedColumns, true) ? $sortBy : 'tanggal';
+        $query->orderBy($column, $sortDir);
+
+        if ($column !== 'tanggal') {
+            $query->orderBy('tanggal', $sortDir);
+        }
+
+        return $query;
+    }
+
+    /**
      * 8. Story / Riwayat Scan Kempu per Periode Tanggal & Area (WPM, QC PM, Produksi, QC Proses, WFG, PAS, ENG)
      */
     public function getScanHistory(Request $request)
@@ -1350,7 +1439,7 @@ class KempuDashboardController extends Controller
                 $perPage = 25;
             }
 
-            $paginated = $baseQuery->latest('created_at')->latest('id')->paginate($perPage);
+            $paginated = $this->applyScanHistorySorting($baseQuery, $request)->paginate($perPage);
 
             $items = collect($paginated->items())->map(function ($h) {
                 $photoUrls = $h->photo_urls ?? [];
@@ -1425,7 +1514,7 @@ class KempuDashboardController extends Controller
      */
     public function exportScanHistory(Request $request): StreamedResponse
     {
-        $records = $this->buildScanHistoryQuery($request)->latest('created_at')->latest('id')->limit(5000)->get();
+        $records = $this->applyScanHistorySorting($this->buildScanHistoryQuery($request), $request)->limit(5000)->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();
@@ -1557,7 +1646,7 @@ class KempuDashboardController extends Controller
             $query->whereDate('tanggal', '>=', Carbon::today()->subDays(29)->toDateString());
         }
 
-        $records = $query->orderBy('tanggal', 'desc')
+        $records = $this->applyStockByDateSorting($query, $request)
             ->get()
             ->map(function (KempuStockByDateModel $row) {
                 return [
@@ -1666,7 +1755,7 @@ class KempuDashboardController extends Controller
             $query->whereDate('tanggal', '>=', Carbon::today()->subDays(29)->toDateString());
         }
 
-        $records = $query->orderBy('tanggal', 'desc')->get();
+        $records = $this->applyStockByDateSorting($query, $request)->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet = $spreadsheet->getActiveSheet();

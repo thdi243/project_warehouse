@@ -1838,15 +1838,15 @@
                                     <thead>
                                         <tr>
                                             <th class="ps-3" style="width:45px">No</th>
-                                            <th>Waktu Scan</th>
-                                            <th>ID Kempu</th>
-                                            <th>Area / Stage</th>
-                                            <th>Aktivitas / Aksi</th>
-                                            <th>Status</th>
-                                            <th>Rute Perpindahan</th>
-                                            <th class="text-center">Siklus &amp; PO</th>
-                                            <th>Operator</th>
-                                            <th>Foto / Catatan</th>
+                                            <th class="km-sortable-th" data-sort="created_at">Waktu Scan <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="id_kempu">ID Kempu <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="stage">Area / Stage <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="action">Aktivitas / Aksi <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="action_result">Status <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="route">Rute Perpindahan <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="reused_count">Siklus &amp; PO <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="operator">Operator <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="notes">Foto / Catatan <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
                                             <th class="text-center pe-3" style="width:90px">Detail</th>
                                         </tr>
                                     </thead>
@@ -2008,18 +2008,18 @@
                                     <thead>
                                         <tr>
                                             <th class="ps-3 text-center" style="width:45px">No</th>
-                                            <th class="text-center">Tanggal</th>
-                                            <th class="text-center">WPM</th>
-                                            <th class="text-center">PRD</th>
-                                            <th class="text-center">WFG</th>
-                                            <th class="text-center">PAS</th>
-                                            <th class="text-center">QC PM</th>
-                                            <th class="text-center">QC Proses</th>
-                                            <th class="text-center">ENG Workshop</th>
-                                            <th class="text-center">Total Aktif</th>
-                                            <th class="text-center">Scrap</th>
-                                            <th class="text-center">Total Aset</th>
-                                            <th class="text-center pe-3">Waktu Snapshot</th>
+                                            <th class="text-center km-sortable-th" data-sort="tanggal">Tanggal <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_wpm">WPM <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_prd">PRD <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_wfg">WFG <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_pas">PAS <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_qc_pm">QC PM <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_qc_proses">QC Proses <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_eng">ENG Workshop <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="total_active">Total Aktif <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_scrap">Scrap <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="total_all">Total Aset <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center pe-3 km-sortable-th" data-sort="snapshot_at">Waktu Snapshot <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
                                         </tr>
                                     </thead>
                                     <tbody id="tableStockByDateBody">
@@ -2531,6 +2531,10 @@
                     sortBy: 'last_scanned_at',
                     sortDir: 'desc',
                     storyPage: 1,
+                    storySortBy: 'created_at',
+                    storySortDir: 'desc',
+                    sbdSortBy: 'tanggal',
+                    sbdSortDir: 'desc',
                     storyActionName: 'all',
                     trendDays: 7,
                     photoFilter: 'all',
@@ -3284,13 +3288,13 @@
                     };
                 }
 
-                function updateSortHeaderIcons() {
-                    $('#paneMasterAssets .km-sortable-th').each(function() {
+                function updatePaneSortIcons(paneSelector, activeCol, activeDir) {
+                    $(paneSelector + ' .km-sortable-th').each(function() {
                         const col = $(this).data('sort');
                         const $icon = $(this).find('.km-sort-icon');
-                        if (col === state.sortBy) {
+                        if (col === activeCol) {
                             $(this).addClass('sort-active');
-                            $icon.attr('class', state.sortDir === 'asc'
+                            $icon.attr('class', activeDir === 'asc'
                                 ? 'ri-arrow-up-s-fill km-sort-icon ms-1'
                                 : 'ri-arrow-down-s-fill km-sort-icon ms-1');
                         } else {
@@ -3298,6 +3302,12 @@
                             $icon.attr('class', 'ri-arrow-up-down-line km-sort-icon ms-1');
                         }
                     });
+                }
+
+                function updateSortHeaderIcons() {
+                    updatePaneSortIcons('#paneMasterAssets', state.sortBy, state.sortDir);
+                    updatePaneSortIcons('#paneStoryScan', state.storySortBy, state.storySortDir);
+                    updatePaneSortIcons('#paneStockByDate', state.sbdSortBy, state.sbdSortDir);
                 }
 
                 function loadTable(page, silent) {
@@ -3701,6 +3711,8 @@
                     return {
                         page: page || state.storyPage,
                         per_page: 25,
+                        sort_by: state.storySortBy,
+                        sort_dir: state.storySortDir,
                         start_date: $('#storyStartDate').val() || '',
                         end_date: $('#storyEndDate').val() || '',
                         stage: $('#storyStage').val() || 'all',
@@ -3891,6 +3903,8 @@
                     const end = $('#sbdEndDate').val();
                     const isAll = !start && !end;
                     return {
+                        sort_by: state.sbdSortBy,
+                        sort_dir: state.sbdSortDir,
                         start_date: start || '',
                         end_date: end || '',
                         all: isAll ? '1' : '0',
@@ -4173,6 +4187,9 @@
                         $('#storyResult').val('all');
                         $('#storySearch').val('');
                         state.storyActionName = 'all';
+                        state.storySortBy = 'created_at';
+                        state.storySortDir = 'desc';
+                        updateSortHeaderIcons();
                         $('.btn-story-preset').removeClass('active');
                         $('.btn-story-preset[data-preset="today"]').addClass('active');
                         loadScanHistory(1, false);
@@ -4297,7 +4314,7 @@
                         loadTable(1);
                     });
 
-                    // Table Header Sorting
+                    // Table Header Sorting (Tab 1, Tab 2, Tab 3)
                     $('#paneMasterAssets').on('click', '.km-sortable-th', function() {
                         const col = $(this).data('sort');
                         if (!col) return;
@@ -4309,6 +4326,32 @@
                         }
                         updateSortHeaderIcons();
                         loadTable(1);
+                    });
+
+                    $('#paneStoryScan').on('click', '.km-sortable-th', function() {
+                        const col = $(this).data('sort');
+                        if (!col) return;
+                        if (state.storySortBy === col) {
+                            state.storySortDir = state.storySortDir === 'asc' ? 'desc' : 'asc';
+                        } else {
+                            state.storySortBy = col;
+                            state.storySortDir = ['created_at', 'reused_count'].includes(col) ? 'desc' : 'asc';
+                        }
+                        updateSortHeaderIcons();
+                        loadScanHistory(1, false);
+                    });
+
+                    $('#paneStockByDate').on('click', '.km-sortable-th', function() {
+                        const col = $(this).data('sort');
+                        if (!col) return;
+                        if (state.sbdSortBy === col) {
+                            state.sbdSortDir = state.sbdSortDir === 'asc' ? 'desc' : 'asc';
+                        } else {
+                            state.sbdSortBy = col;
+                            state.sbdSortDir = 'desc';
+                        }
+                        updateSortHeaderIcons();
+                        loadStockByDate(false);
                     });
 
                     updateSortHeaderIcons();
