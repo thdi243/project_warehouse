@@ -71,6 +71,10 @@
                                 Control)
                             </h4>
                             <div class="vehicle-table-controls">
+                                <button type="button" class="btn btn-warning btn-sm fw-semibold shadow-sm text-nowrap"
+                                    id="btnFollowUpTimbangan">
+                                    <i class="ri-alarm-warning-line me-1 align-middle"></i> Follow Up Timbangan
+                                </button>
                                 @if ($canSyncQueue)
                                     <button type="button" class="btn btn-info btn-sm fw-semibold shadow-sm text-nowrap"
                                         id="btnSyncAntrian" title="Sinkronkan ulang nomor antrian QC aktif secara berurutan (ASC)">
@@ -756,6 +760,22 @@
                     });
                 });
             });
+
+            // Follow Up Timbangan Click Handler (Tambah Data & Kesalahan Data)
+            $('#btnFollowUpTimbangan').on('click', function() {
+                window.openFollowUpTimbanganModal({
+                    area: 'QC',
+                    areaLabel: 'QC',
+                    defaultJenis: 'bongkaran',
+                    activeVehicles: allQcData || [],
+                    vendors: @json($vendors ?? []),
+                    items: @json($items ?? []),
+                    allItems: @json($allItems ?? []),
+                    targetLocations: @json($targetLocations ?? []),
+                    preselectTxId: null,
+                });
+            });
         });
     </script>
+    @include('vehicle.monitoring.partials.follow_up_timbangan_modal')
 @endsection

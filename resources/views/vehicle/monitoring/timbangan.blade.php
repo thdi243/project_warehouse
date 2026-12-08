@@ -291,6 +291,13 @@
                                     <i class="ri-scales-3-line me-1 align-middle"></i>Siap Check-Out: <strong
                                         id="countReadyCheckout">0</strong>
                                 </span>
+                                <button type="button"
+                                    class="btn btn-danger btn-sm fw-semibold shadow-sm d-none"
+                                    id="btnPendingFollowUps"
+                                    title="Lihat dan proses daftar Follow Up dari Area yang masih menunggu">
+                                    <i class="ri-alarm-warning-line me-1 align-middle"></i>
+                                    Pending Follow Up (<span id="pendingFollowUpCount">0</span>)
+                                </button>
                             </div>
                             <div class="timbangan-table-controls">
                                 <div class="timbangan-filter-wrap">
@@ -366,6 +373,7 @@
                     @csrf
                     @method('PUT')
                     <div class="modal-body p-4">
+                        <div id="editCorrectionNotice" class="alert alert-warning d-none py-2 px-3 small mb-3"></div>
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label for="edit_no_pol" class="form-label">No. Polisi <span
@@ -965,9 +973,13 @@
                             allTransactions = response;
                         } else {
                             allTransactions = response.transactions || response.data || [];
-                            if (response.pending_followups && response.pending_followups.length > 0) {
-                                response.pending_followups.forEach(function(fu) {
-                                    triggerTimbanganFollowUpAlert(fu);
+                            latestPendingFollowUps = Array.isArray(response.pending_followups)
+                                ? response.pending_followups
+                                : [];
+                            updatePendingFollowUpBadge();
+                            if (latestPendingFollowUps.length > 0) {
+                                latestPendingFollowUps.forEach(function(fu) {
+                                    triggerTimbanganFollowUpAlert(fu, false);
                                 });
                             }
                         }
@@ -1776,70 +1788,79 @@
                 }
             }
 
-            // Edit button handler (supports dynamically rendered elements)
-            $(document).on('click', '.btn-edit-ajax', function() {
-                const id = $(this).data('id');
-                const btn = $(this);
+            function openEditModalForTransaction(id, btn, suggestedData, correctionSummaryHtml) {
+                if (btn) btn.prop('disabled', true);
 
-                // Disable button to prevent double clicks
-                btn.prop('disabled', true);
+                const $notice = $('#editCorrectionNotice');
+                if (correctionSummaryHtml) {
+                    $notice.removeClass('d-none').html(correctionSummaryHtml);
+                } else {
+                    $notice.addClass('d-none').empty();
+                }
 
                 $.ajax({
                     url: `{{ url('vehicle-monitoring/timbangan/show') }}/${id}`,
                     type: 'GET',
                     success: function(response) {
-                        btn.prop('disabled', false);
+                        if (btn) btn.prop('disabled', false);
 
                         if (response.success && response.data) {
                             const tx = response.data;
+                            const s = suggestedData || {};
 
-                            $('#edit_no_pol').val(tx.no_pol);
-                            $('#edit_jenis').val(tx.jenis.toLowerCase());
+                            $('#edit_no_pol').val(s.no_pol || tx.no_pol);
+                            const finalJenis = (s.jenis || tx.jenis || 'bongkaran').toLowerCase();
+                            $('#edit_jenis').val(finalJenis);
                             filterTargetLocations('#edit_jenis', '#edit_target_location_id');
-                            $('#edit_target_location_id').val(tx.target_loc);
+                            const finalTargetLoc = s.target_location_id || tx.target_loc;
+                            $('#edit_target_location_id').val(finalTargetLoc);
                             filterItemsByLocation('#edit_target_location_id', '#edit_item_id');
-                            $('#edit_item_id').val(tx.item_id).trigger('change');
+                            const finalItemId = s.item_id || tx.item_id;
+                            $('#edit_item_id').val(finalItemId).trigger('change');
 
-                            if (tx.vendor) {
-                                if ($("#edit_vendor").find("option[value='" + tx.vendor + "']")
+                            const finalVendor = s.vendor || tx.vendor;
+                            if (finalVendor) {
+                                if ($("#edit_vendor").find("option[value='" + finalVendor + "']")
                                     .length === 0) {
-                                    var newOption = new Option(tx.vendor, tx.vendor, true,
+                                    var newOption = new Option(finalVendor, finalVendor, true,
                                         true);
                                     $("#edit_vendor").append(newOption).trigger('change');
                                 } else {
-                                    $("#edit_vendor").val(tx.vendor).trigger('change');
+                                    $("#edit_vendor").val(finalVendor).trigger('change');
                                 }
                             } else {
                                 $("#edit_vendor").val(null).trigger('change');
                             }
 
-                            $('#edit_no_spb').val(tx.no_spb === '-' ? '' : tx.no_spb);
-                            $('#edit_qty_spb').val(tx.qty_spb === '-' ? '' : tx.qty_spb);
+                            const rawSpb = s.no_spb != null ? s.no_spb : (tx.no_spb === '-' ? '' : tx.no_spb);
+                            const rawQty = s.qty_spb != null ? s.qty_spb : (tx.qty_spb === '-' ? '' : tx.qty_spb);
+                            $('#edit_no_spb').val(rawSpb);
+                            $('#edit_qty_spb').val(rawQty);
                             $('#edit_nama_driver').val(tx.nama_driver || '');
                             $('#edit_no_hp_driver').val(tx.no_hp_driver || '');
                             $('#edit_checkin_pos1').val(tx.checkin_pos1 || '');
                             $('#edit_trnvisitorid').val(tx.trnvisitorid || '');
 
-                            // Set form action route dynamically
-                            const actionUrl =
-                                `{{ url('vehicle-monitoring/timbangan/update') }}/${id}`;
+                            const actionUrl = `{{ url('vehicle-monitoring/timbangan/update') }}/${id}`;
                             $('#editForm').attr('action', actionUrl);
 
-                            // Show modal
-                            var myModal = new bootstrap.Modal(document.getElementById(
-                                'editModal'));
+                            var myModal = new bootstrap.Modal(document.getElementById('editModal'));
                             myModal.show();
                         } else {
-                            Swal.fire('Error!', response.message ||
-                                'Gagal memuat data transaksi.', 'error');
+                            Swal.fire('Error!', response.message || 'Gagal memuat data transaksi.', 'error');
                         }
                     },
                     error: function(xhr) {
-                        btn.prop('disabled', false);
-                        Swal.fire('Error!', xhr.responseJSON?.message ||
-                            'Gagal mengambil data dari server.', 'error');
+                        if (btn) btn.prop('disabled', false);
+                        Swal.fire('Error!', xhr.responseJSON?.message || 'Gagal mengambil data dari server.', 'error');
                     }
                 });
+            }
+
+            // Edit button handler (supports dynamically rendered elements)
+            $(document).on('click', '.btn-edit-ajax', function() {
+                const id = $(this).data('id');
+                openEditModalForTransaction(id, $(this), null, null);
             });
 
             // Intercept Edit Form Submit
@@ -2171,27 +2192,219 @@
             }
 
             const handledTimbanganFollowUps = new Set();
+            const followUpAlertQueue = [];
+            let isFollowUpSwalShowing = false;
+            let latestPendingFollowUps = [];
 
-            function triggerTimbanganFollowUpAlert(payload) {
-                const alertKey = (payload.no_pol || '') + '_' + (payload.timestamp || payload.time || '');
-                if (handledTimbanganFollowUps.has(alertKey)) return;
+            function getFollowUpIdentity(payload) {
+                if (payload && payload.followup_key) return String(payload.followup_key);
+                const action = payload && payload.action ? String(payload.action) : 'unregistered_vehicle';
+                if (action === 'data_correction' && payload && payload.transaction_id) {
+                    return 'correction_' + payload.transaction_id;
+                }
+                const np = String((payload && payload.no_pol) || '').toUpperCase().replace(/\s+/g, '');
+                return 'unregistered_' + np;
+            }
+
+            function getFollowUpAlertKey(payload) {
+                return getFollowUpIdentity(payload) + '_' + (payload.timestamp || payload.time || '');
+            }
+
+            function updatePendingFollowUpBadge() {
+                const count = latestPendingFollowUps.length;
+                $('#pendingFollowUpCount').text(count);
+                if (count > 0) {
+                    $('#btnPendingFollowUps').removeClass('d-none');
+                } else {
+                    $('#btnPendingFollowUps').addClass('d-none');
+                }
+            }
+
+            function upsertPendingFollowUp(payload) {
+                const identity = getFollowUpIdentity(payload);
+                latestPendingFollowUps = latestPendingFollowUps.filter(item => getFollowUpIdentity(item) !== identity);
+                latestPendingFollowUps.push(payload);
+                updatePendingFollowUpBadge();
+            }
+
+            function removePendingFollowUp(noPol, followupKey) {
+                const cleanNoPol = String(noPol || '').toUpperCase().replace(/\s+/g, '');
+                const cleanKey = String(followupKey || '');
+                latestPendingFollowUps = latestPendingFollowUps.filter(item => {
+                    if (cleanKey && getFollowUpIdentity(item) === cleanKey) return false;
+                    if (!cleanKey && cleanNoPol && String(item.no_pol || '').toUpperCase().replace(/\s+/g, '') === cleanNoPol) return false;
+                    return true;
+                });
+                for (let i = followUpAlertQueue.length - 1; i >= 0; i--) {
+                    const item = followUpAlertQueue[i];
+                    if (cleanKey && getFollowUpIdentity(item) === cleanKey) {
+                        followUpAlertQueue.splice(i, 1);
+                    } else if (!cleanKey && cleanNoPol && String(item.no_pol || '').toUpperCase().replace(/\s+/g, '') === cleanNoPol) {
+                        followUpAlertQueue.splice(i, 1);
+                    }
+                }
+                updatePendingFollowUpBadge();
+            }
+
+            function finishFollowUpAlertAndNext(delayMs) {
+                isFollowUpSwalShowing = false;
+                if (followUpAlertQueue.length > 0 && !$('#editModal').hasClass('show')) {
+                    setTimeout(processNextFollowUpAlert, delayMs || 250);
+                }
+            }
+
+            $('#editModal').on('hidden.bs.modal', function() {
+                if (!isFollowUpSwalShowing && followUpAlertQueue.length > 0) {
+                    setTimeout(processNextFollowUpAlert, 300);
+                }
+            });
+
+            $('#btnPendingFollowUps').on('click', function() {
+                if (!latestPendingFollowUps.length) return;
+                latestPendingFollowUps.forEach(function(fu) {
+                    triggerTimbanganFollowUpAlert(fu, true);
+                });
+            });
+
+            function triggerTimbanganFollowUpAlert(payload, forceShow = false) {
+                upsertPendingFollowUp(payload);
+
+                const alertKey = getFollowUpAlertKey(payload);
+                if (!forceShow && handledTimbanganFollowUps.has(alertKey)) return;
                 handledTimbanganFollowUps.add(alertKey);
 
+                const identity = getFollowUpIdentity(payload);
+                const alreadyInQueue = followUpAlertQueue.some(item => getFollowUpIdentity(item) === identity && getFollowUpAlertKey(item) === alertKey);
+                if (!alreadyInQueue) {
+                    // Replace old stale entry for the same identity if any, then push latest
+                    for (let i = followUpAlertQueue.length - 1; i >= 0; i--) {
+                        if (getFollowUpIdentity(followUpAlertQueue[i]) === identity) {
+                            followUpAlertQueue.splice(i, 1);
+                        }
+                    }
+                    followUpAlertQueue.push(payload);
+                }
+
+                processNextFollowUpAlert();
+            }
+
+            function processNextFollowUpAlert() {
+                if (isFollowUpSwalShowing || followUpAlertQueue.length === 0) return;
+                if ($('#editModal').hasClass('show')) return;
+
+                const payload = followUpAlertQueue.shift();
+                isFollowUpSwalShowing = true;
                 playTimbanganFollowUpSound();
+
+                const remainingCount = followUpAlertQueue.length;
+                const queueBadgeHtml = remainingCount > 0
+                    ? `<span class="badge bg-soft-danger text-danger ms-2 fs-11">+${remainingCount} antrean lagi</span>`
+                    : '';
 
                 const sourceArea = payload.source_area || 'AREA';
                 const noPol = payload.no_pol || 'N/A';
+                const time = payload.time || '';
+                const notes = payload.notes || '';
+                const isCorrection = (payload.follow_up_type === 'data_correction' || payload.action === 'data_correction');
+
+                if (isCorrection) {
+                    const changes = Array.isArray(payload.changes) ? payload.changes : [];
+                    const changesListHtml = changes.length > 0
+                        ? `<ul class="mb-2 ps-3 small">${changes.map(c => `<li><strong>${c.field}:</strong> <span class="text-danger text-decoration-line-through">${c.from}</span> &rarr; <span class="text-success fw-bold">${c.to}</span></li>`).join('')}</ul>`
+                        : '';
+                    const noticeSummaryHtml = `<strong><i class="ri-error-warning-line me-1"></i>Laporan Koreksi dari ${sourceArea} (${noPol}):</strong>`
+                        + (changesListHtml ? `<div class="mt-1">${changesListHtml}</div>` : '')
+                        + (notes ? `<div class="mt-1">Catatan: "${notes}"</div>` : '');
+
+                    Swal.fire({
+                        title: `<span class="text-warning fw-bold"><i class="ri-error-warning-line me-1"></i> KOREKSI DATA DARI ${sourceArea}!</span>${queueBadgeHtml}`,
+                        html: `
+                            <div class="text-start">
+                                <div class="alert alert-warning border-0 mb-3 py-2 px-3">
+                                    <strong>Laporan Kesalahan Data dari ${sourceArea}:</strong> Kendaraan <strong>${noPol}</strong> (${payload.no_transaction || '-'}) dilaporkan memiliki data yang tidak sesuai.
+                                </div>
+                                <div class="card bg-light border-0 mb-3 p-3">
+                                    <p class="mb-2"><strong>No. Polisi:</strong> <span class="badge bg-primary fs-13">${noPol}</span></p>
+                                    ${changesListHtml ? `<div class="mb-1"><strong class="small d-block mb-1">Perubahan yang Diusulkan:</strong>${changesListHtml}</div>` : ''}
+                                    ${notes ? `<p class="mb-1 text-danger small"><strong>Catatan ${sourceArea}:</strong> "${notes}"</p>` : ''}
+                                    <p class="mb-0 text-muted small"><i class="ri-time-line me-1"></i>Waktu Lapor: ${time} (${payload.sender || sourceArea})</p>
+                                </div>
+                                <p class="text-muted small mb-0">Klik <strong>Edit &amp; Terapkan Usulan</strong> untuk membuka form edit yang sudah terisi usulan perbaikan.${remainingCount > 0 ? ` <strong>(${remainingCount} follow up lain menunggu di antrean)</strong>` : ''}</p>
+                            </div>
+                        `,
+                        icon: 'warning',
+                        showConfirmButton: true,
+                        showDenyButton: true,
+                        showCancelButton: true,
+                        confirmButtonColor: '#f7b84b',
+                        denyButtonColor: '#f06548',
+                        cancelButtonColor: '#6c757d',
+                        confirmButtonText: '<i class="ri-edit-line me-1"></i> Edit & Terapkan Usulan',
+                        denyButtonText: '<i class="ri-delete-bin-line me-1"></i> Hapus Follow Up',
+                        cancelButtonText: '<i class="ri-close-line me-1"></i> Tutup',
+                        allowOutsideClick: false
+                    }).then((result) => {
+                        if (result.isConfirmed) {
+                            isFollowUpSwalShowing = false;
+                            openEditModalForTransaction(payload.transaction_id, null, payload.suggested_data || {}, noticeSummaryHtml);
+                        } else if (result.isDenied) {
+                            Swal.fire({
+                                title: 'Hapus Follow Up Koreksi?',
+                                text: `Hapus peringatan koreksi data untuk truk ${noPol}?`,
+                                icon: 'warning',
+                                showCancelButton: true,
+                                confirmButtonColor: '#f06548',
+                                cancelButtonColor: '#6c757d',
+                                confirmButtonText: '<i class="ri-delete-bin-line me-1"></i> Ya, Hapus',
+                                cancelButtonText: 'Batal'
+                            }).then((confirmDel) => {
+                                if (!confirmDel.isConfirmed) {
+                                    finishFollowUpAlertAndNext(250);
+                                    return;
+                                }
+                                $.ajax({
+                                    url: "{{ route('vehicle.monitoring.dismiss_follow_up_timbangan') }}",
+                                    type: 'POST',
+                                    data: {
+                                        _token: "{{ csrf_token() }}",
+                                        followup_key: payload.followup_key || '',
+                                        transaction_id: payload.transaction_id || '',
+                                        no_pol: noPol
+                                    },
+                                    success: function(res) {
+                                        if (res.success) {
+                                            removePendingFollowUp(noPol, payload.followup_key);
+                                            if (window.toastr) toastr.success(res.message, 'Berhasil Dihapus');
+                                            else Swal.fire('Berhasil!', res.message, 'success');
+                                            fetchTransactions();
+                                        } else {
+                                            Swal.fire('Gagal!', res.message || 'Gagal menghapus follow up.', 'error');
+                                        }
+                                    },
+                                    error: function(xhr) {
+                                        Swal.fire('Error!', xhr.responseJSON?.message || 'Terjadi kesalahan sistem.', 'error');
+                                    },
+                                    complete: function() {
+                                        finishFollowUpAlertAndNext(300);
+                                    }
+                                });
+                            });
+                        } else {
+                            finishFollowUpAlertAndNext(250);
+                        }
+                    });
+                    return;
+                }
+
                 const vendor = payload.vendor && payload.vendor !== '-' ? payload.vendor : '';
                 const jenis = payload.jenis || 'bongkaran';
                 const itemName = payload.item_name && payload.item_name !== '-' ? payload.item_name : '';
                 const itemId = payload.item_id || '';
                 const noSpb = payload.no_spb || '';
                 const qtySpb = payload.qty_spb != null ? payload.qty_spb : '';
-                const notes = payload.notes || '';
-                const time = payload.time || '';
 
                 Swal.fire({
-                    title: `<span class="text-danger fw-bold"><i class="ri-alarm-warning-line me-1"></i> FOLLOW UP DARI ${sourceArea}!</span>`,
+                    title: `<span class="text-danger fw-bold"><i class="ri-alarm-warning-line me-1"></i> FOLLOW UP DARI ${sourceArea}!</span>${queueBadgeHtml}`,
                     html: `
                         <div class="text-start">
                             <div class="alert alert-danger border-0 mb-3 py-2 px-3">
@@ -2207,7 +2420,7 @@
                                 ${notes ? `<p class="mb-1 text-danger"><strong>Catatan:</strong> "${notes}"</p>` : ''}
                                 <p class="mb-0 text-muted small"><i class="ri-time-line me-1"></i>Waktu Lapor: ${time}</p>
                             </div>
-                            <p class="text-muted small mb-0">Pilih tindakan di bawah: proses form Check-In, hapus/batalkan follow up jika salah lapor, atau tutup sementara.</p>
+                            <p class="text-muted small mb-0">Pilih tindakan di bawah: proses form Check-In, hapus/batalkan follow up jika salah lapor, atau tutup sementara.${remainingCount > 0 ? ` <strong>(${remainingCount} follow up lain menunggu di antrean)</strong>` : ''}</p>
                         </div>
                     `,
                     icon: 'warning',
@@ -2282,6 +2495,7 @@
                                 `Form Check-In berhasil diisi untuk Truk ${noPol}. Silakan lengkapi lalu Simpan.`,
                                 'Follow Up Diproses');
                         }
+                        finishFollowUpAlertAndNext(300);
                     } else if (result.isDenied) {
                         // User klik Hapus Follow Up
                         Swal.fire({
@@ -2294,33 +2508,42 @@
                             confirmButtonText: '<i class="ri-delete-bin-line me-1"></i> Ya, Hapus',
                             cancelButtonText: 'Batal'
                         }).then((confirmDel) => {
-                            if (confirmDel.isConfirmed) {
-                                $.ajax({
-                                    url: "{{ route('vehicle.monitoring.dismiss_follow_up_timbangan') }}",
-                                    type: 'POST',
-                                    data: {
-                                        _token: "{{ csrf_token() }}",
-                                        no_pol: noPol
-                                    },
-                                    success: function(res) {
-                                        if (res.success) {
-                                            if (window.toastr) {
-                                                toastr.success(res.message, 'Berhasil Dihapus');
-                                            } else {
-                                                Swal.fire('Berhasil!', res.message, 'success');
-                                            }
-                                            fetchTransactions();
-                                        } else {
-                                            Swal.fire('Gagal!', res.message || 'Gagal menghapus follow up.', 'error');
-                                        }
-                                    },
-                                    error: function(xhr) {
-                                        const errMsg = xhr.responseJSON ? xhr.responseJSON.message : 'Terjadi kesalahan sistem.';
-                                        Swal.fire('Error!', errMsg, 'error');
-                                    }
-                                });
+                            if (!confirmDel.isConfirmed) {
+                                finishFollowUpAlertAndNext(250);
+                                return;
                             }
+                            $.ajax({
+                                url: "{{ route('vehicle.monitoring.dismiss_follow_up_timbangan') }}",
+                                type: 'POST',
+                                data: {
+                                    _token: "{{ csrf_token() }}",
+                                    followup_key: payload.followup_key || '',
+                                    no_pol: noPol
+                                },
+                                success: function(res) {
+                                    if (res.success) {
+                                        removePendingFollowUp(noPol, payload.followup_key);
+                                        if (window.toastr) {
+                                            toastr.success(res.message, 'Berhasil Dihapus');
+                                        } else {
+                                            Swal.fire('Berhasil!', res.message, 'success');
+                                        }
+                                        fetchTransactions();
+                                    } else {
+                                        Swal.fire('Gagal!', res.message || 'Gagal menghapus follow up.', 'error');
+                                    }
+                                },
+                                error: function(xhr) {
+                                    const errMsg = xhr.responseJSON ? xhr.responseJSON.message : 'Terjadi kesalahan sistem.';
+                                    Swal.fire('Error!', errMsg, 'error');
+                                },
+                                complete: function() {
+                                    finishFollowUpAlertAndNext(300);
+                                }
+                            });
                         });
+                    } else {
+                        finishFollowUpAlertAndNext(250);
                     }
                 });
             }
@@ -2341,9 +2564,10 @@
                             console.log('Echo event received in Timbangan:', data);
                             if (data.type === 'follow_up_timbangan' || (data.target_area === 'TIMBANGAN' && data
                                     .type === 'follow_up_timbangan') || data.action ===
-                                'unregistered_vehicle') {
-                                triggerTimbanganFollowUpAlert(data);
+                                'unregistered_vehicle' || data.action === 'data_correction') {
+                                triggerTimbanganFollowUpAlert(data, false);
                             } else if (data.type === 'dismiss_follow_up_timbangan') {
+                                removePendingFollowUp(data.no_pol, data.followup_key);
                                 if (window.toastr && data.message) {
                                     toastr.info(data.message, 'Pembaruan Follow Up');
                                 }

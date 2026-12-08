@@ -1484,7 +1484,12 @@ class VehicleTrackingController extends Controller
      */
     public function qcIndex()
     {
-        return view('vehicle.monitoring.qc');
+        $vendors = VehicleVendor::orderBy('name')->get();
+        $items = VehicleItem::orderBy('name')->get();
+        $targetLocations = Location::where('s_loc', '!=', 'TMB')->get();
+        $allItems = $items;
+
+        return view('vehicle.monitoring.qc', compact('vendors', 'items', 'targetLocations', 'allItems'));
     }
 
     /**
@@ -2864,10 +2869,163 @@ class VehicleTrackingController extends Controller
     }
 
     /**
-     * Follow up from Area (WFG / SMU / etc.) to Timbangan for unregistered vehicles.
+     * Follow up from Area (WFG / SMU / WRM / WPM / QC) to Timbangan:
+     * 1. unregistered   : Truk sudah berada di area namun belum terdaftar di Timbangan
+     * 2. data_correction: Usulan koreksi kesalahan data (vendor, item, jenis, lokasi tujuan, no_pol, no_spb, qty_spb)
      */
     public function followUpTimbangan(Request $request)
     {
+        $followUpType = strtolower(trim((string) $request->input('follow_up_type', 'unregistered')));
+        $now = Carbon::now();
+
+        if ($followUpType === 'data_correction') {
+            $request->validate([
+                'transaction_id'             => 'required|exists:vehicle_transactions,id',
+                'area'                       => 'required|string|max:50',
+                'corrected_no_pol'           => 'nullable|string|max:20',
+                'corrected_vendor'           => 'nullable|string|max:100',
+                'corrected_item_id'          => 'nullable|exists:vehicle_items,id',
+                'corrected_jenis'            => 'nullable|string|in:bongkaran,slipsheet,curah,retur',
+                'corrected_target_location_id' => 'nullable|exists:locations,id',
+                'corrected_no_spb'           => 'nullable|string|max:100',
+                'corrected_qty_spb'          => 'nullable|numeric|min:0',
+                'notes'                      => 'nullable|string|max:500',
+            ]);
+
+            try {
+                $tx = VehicleTransaction::with(['vehicle', 'item', 'targetLocation'])->findOrFail($request->transaction_id);
+                $area = strtoupper(trim((string) $request->area));
+                $notes = trim((string) ($request->notes ?? ''));
+
+                $curNoPol = strtoupper(str_replace(' ', '', (string) ($tx->vehicle ? $tx->vehicle->no_pol : '')));
+                $curVendor = trim((string) ($tx->vendor ?? ''));
+                $curJenis = strtolower(trim((string) ($tx->jenis ?? '')));
+                $curItemId = $tx->item_id ? (int) $tx->item_id : null;
+                $curItemName = $tx->item ? $tx->item->name : '-';
+                $curTargetId = $tx->target_location_id ? (int) $tx->target_location_id : null;
+                $curTargetName = $tx->targetLocation ? "{$tx->targetLocation->name} ({$tx->targetLocation->s_loc})" : '-';
+                $curNoSpb = trim((string) ($tx->no_spb ?? ''));
+                $curQtySpb = $tx->qty_spb !== null ? (float) $tx->qty_spb : null;
+
+                $corrNoPol = $request->filled('corrected_no_pol')
+                    ? strtoupper(str_replace(' ', '', (string) $request->corrected_no_pol))
+                    : null;
+                $corrVendor = $request->filled('corrected_vendor') ? trim((string) $request->corrected_vendor) : null;
+                $corrJenis = $request->filled('corrected_jenis') ? strtolower(trim((string) $request->corrected_jenis)) : null;
+                $corrItemId = $request->filled('corrected_item_id') ? (int) $request->corrected_item_id : null;
+                $corrItem = $corrItemId ? VehicleItem::find($corrItemId) : null;
+                $corrTargetId = $request->filled('corrected_target_location_id') ? (int) $request->corrected_target_location_id : null;
+                $corrTargetLoc = $corrTargetId ? Location::find($corrTargetId) : null;
+                $corrNoSpb = $request->filled('corrected_no_spb') ? trim((string) $request->corrected_no_spb) : null;
+                $corrQtySpb = $request->filled('corrected_qty_spb') ? (float) $request->corrected_qty_spb : null;
+
+                $changes = [];
+                if ($corrNoPol !== null && $corrNoPol !== '' && $corrNoPol !== $curNoPol) {
+                    $changes[] = ['field' => 'No. Polisi', 'from' => $curNoPol ?: '-', 'to' => $corrNoPol];
+                }
+                if ($corrVendor !== null && $corrVendor !== '' && strcasecmp($corrVendor, $curVendor) !== 0) {
+                    $changes[] = ['field' => 'Vendor', 'from' => $curVendor ?: '-', 'to' => $corrVendor];
+                }
+                if ($corrItemId !== null && $corrItemId !== $curItemId && $corrItem) {
+                    $changes[] = ['field' => 'Item', 'from' => $curItemName ?: '-', 'to' => $corrItem->name];
+                }
+                if ($corrJenis !== null && $corrJenis !== '' && $corrJenis !== $curJenis) {
+                    $changes[] = ['field' => 'Jenis Aktivitas', 'from' => $curJenis ? ucfirst($curJenis) : '-', 'to' => ucfirst($corrJenis)];
+                }
+                if ($corrTargetId !== null && $corrTargetId !== $curTargetId && $corrTargetLoc) {
+                    $changes[] = ['field' => 'Lokasi Tujuan', 'from' => $curTargetName ?: '-', 'to' => "{$corrTargetLoc->name} ({$corrTargetLoc->s_loc})"];
+                }
+                if ($corrNoSpb !== null && $corrNoSpb !== '' && $corrNoSpb !== $curNoSpb) {
+                    $changes[] = ['field' => 'No. SPB', 'from' => $curNoSpb ?: '-', 'to' => $corrNoSpb];
+                }
+                if ($corrQtySpb !== null && $corrQtySpb !== $curQtySpb) {
+                    $changes[] = [
+                        'field' => 'Qty SPB',
+                        'from'  => $curQtySpb !== null ? number_format($curQtySpb, 2) : '-',
+                        'to'    => number_format($corrQtySpb, 2),
+                    ];
+                }
+
+                if (empty($changes) && $notes === '') {
+                    return response()->json([
+                        'success' => false,
+                        'message' => 'Isi minimal satu usulan perubahan data atau keterangan kesalahan.',
+                    ], 422);
+                }
+
+                $senderName = Auth::user()->nama_lengkap ?? Auth::user()->name ?? 'Operator ' . $area;
+                $followupKey = 'correction_' . $tx->id;
+
+                $changesSummaryText = !empty($changes)
+                    ? implode(', ', array_map(fn($c) => "{$c['field']}: {$c['from']} -> {$c['to']}", $changes))
+                    : 'Catatan Koreksi: ' . $notes;
+
+                $followUpPayload = [
+                    'followup_key'   => $followupKey,
+                    'type'           => 'follow_up_timbangan',
+                    'follow_up_type' => 'data_correction',
+                    'action'         => 'data_correction',
+                    'transaction_id' => $tx->id,
+                    'no_transaction' => $tx->no_transaction,
+                    'no_pol'         => $curNoPol ?: 'N/A',
+                    'current_data'   => [
+                        'no_pol'               => $curNoPol,
+                        'vendor'               => $curVendor,
+                        'jenis'                => $curJenis,
+                        'item_id'              => $curItemId,
+                        'item_name'            => $curItemName,
+                        'target_location_id'   => $curTargetId,
+                        'target_location_name' => $curTargetName,
+                        'no_spb'               => $curNoSpb,
+                        'qty_spb'              => $curQtySpb,
+                    ],
+                    'suggested_data' => [
+                        'no_pol'               => ($corrNoPol !== null && $corrNoPol !== '') ? $corrNoPol : null,
+                        'vendor'               => ($corrVendor !== null && $corrVendor !== '') ? $corrVendor : null,
+                        'jenis'                => ($corrJenis !== null && $corrJenis !== '') ? $corrJenis : null,
+                        'item_id'              => $corrItemId,
+                        'item_name'            => $corrItem ? $corrItem->name : null,
+                        'target_location_id'   => $corrTargetId,
+                        'target_location_name' => $corrTargetLoc ? "{$corrTargetLoc->name} ({$corrTargetLoc->s_loc})" : null,
+                        'no_spb'               => ($corrNoSpb !== null && $corrNoSpb !== '') ? $corrNoSpb : null,
+                        'qty_spb'              => $corrQtySpb,
+                    ],
+                    'changes'        => $changes,
+                    'source_area'    => $area,
+                    'target_area'    => 'TIMBANGAN',
+                    'notes'          => $notes ?: null,
+                    'sender'         => $senderName,
+                    'message'        => "Koreksi Data dari {$area} untuk Truk {$curNoPol}: {$changesSummaryText}.",
+                    'time'           => $now->format('H:i:s'),
+                    'timestamp'      => $now->timestamp,
+                ];
+
+                $followUpList = Cache::get('unregistered_vehicle_followups', []);
+                $followUpList = array_values(array_filter($followUpList, function ($item) use ($followupKey, $tx) {
+                    $existingKey = $item['followup_key'] ?? '';
+                    if ($existingKey !== '') {
+                        return $existingKey !== $followupKey;
+                    }
+                    return (int) ($item['transaction_id'] ?? 0) !== (int) $tx->id;
+                }));
+                $followUpList[] = $followUpPayload;
+                Cache::put('unregistered_vehicle_followups', $followUpList, 86400);
+
+                event(new VehicleStatusUpdated($followUpPayload));
+
+                return response()->json([
+                    'success' => true,
+                    'message' => "Laporan kesalahan data untuk truk {$curNoPol} berhasil dikirim ke Timbangan.",
+                ]);
+            } catch (\Exception $e) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Gagal mengirim koreksi data ke Timbangan: ' . $e->getMessage(),
+                ], 500);
+            }
+        }
+
+        // Default Mode: unregistered (Tambah Data Truk Belum Terdaftar)
         $request->validate([
             'no_pol' => 'required|string|max:20',
             'vendor' => 'nullable|string|max:100',
@@ -2890,16 +3048,18 @@ class VehicleTrackingController extends Controller
             $itemId = $request->item_id;
             $item = $itemId ? VehicleItem::find($itemId) : null;
             $itemName = $item ? $item->name : null;
-            $now = Carbon::now();
 
             if ($vendor) {
                 VehicleVendor::firstOrCreate(['name' => $vendor]);
             }
 
-            $senderName = Auth::user()->name ?? 'Operator ' . $area;
+            $senderName = Auth::user()->nama_lengkap ?? Auth::user()->name ?? 'Operator ' . $area;
+            $followupKey = 'unregistered_' . $noPol;
 
             $followUpPayload = [
+                'followup_key' => $followupKey,
                 'type' => 'follow_up_timbangan',
+                'follow_up_type' => 'unregistered',
                 'action' => 'unregistered_vehicle',
                 'no_pol' => $noPol,
                 'vendor' => $vendor ?: '-',
@@ -2919,8 +3079,12 @@ class VehicleTrackingController extends Controller
 
             // Simpan data follow up ke Cache agar tidak hilang jika operator merefresh atau sebelum event ditangkap
             $followUpList = Cache::get('unregistered_vehicle_followups', []);
-            $followUpList = array_values(array_filter($followUpList, function ($item) use ($noPol) {
-                return strtoupper(str_replace(' ', '', $item['no_pol'] ?? '')) !== $noPol;
+            $followUpList = array_values(array_filter($followUpList, function ($item) use ($noPol, $followupKey) {
+                if (!empty($item['followup_key'])) {
+                    return $item['followup_key'] !== $followupKey;
+                }
+                return !(strtoupper(str_replace(' ', '', $item['no_pol'] ?? '')) === $noPol
+                    && ($item['action'] ?? 'unregistered_vehicle') === 'unregistered_vehicle');
             }));
             $followUpList[] = $followUpPayload;
             Cache::put('unregistered_vehicle_followups', $followUpList, 86400);
@@ -2941,35 +3105,64 @@ class VehicleTrackingController extends Controller
     }
 
     /**
-     * Dismiss / hapus data follow up kendaraan yang belum terdaftar dari Cache Timbangan.
+     * Dismiss / hapus data follow up Timbangan (baik unregistered maupun koreksi data) dari Cache Timbangan.
      */
     public function dismissFollowUpTimbangan(Request $request)
     {
         $request->validate([
-            'no_pol' => 'required|string|max:20',
+            'no_pol'         => 'nullable|string|max:20',
+            'followup_key'   => 'nullable|string|max:60',
+            'transaction_id' => 'nullable|integer',
         ]);
 
+        if (!$request->filled('followup_key') && !$request->filled('transaction_id') && !$request->filled('no_pol')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Parameter followup_key, transaction_id, atau no_pol wajib diisi.'
+            ], 422);
+        }
+
         try {
-            $noPol = strtoupper(str_replace(' ', '', $request->no_pol));
+            $noPol = $request->filled('no_pol') ? strtoupper(str_replace(' ', '', $request->no_pol)) : '';
+            $followupKey = trim((string) ($request->followup_key ?? ''));
+            $txId = $request->filled('transaction_id') ? (int) $request->transaction_id : 0;
 
             $followUpList = Cache::get('unregistered_vehicle_followups', []);
-            $filteredFollowUps = array_values(array_filter($followUpList, function ($item) use ($noPol) {
-                return strtoupper(str_replace(' ', '', $item['no_pol'] ?? '')) !== $noPol;
+            $filteredFollowUps = array_values(array_filter($followUpList, function ($item) use ($noPol, $followupKey, $txId) {
+                if ($followupKey !== '') {
+                    if (!empty($item['followup_key']) && $item['followup_key'] === $followupKey) {
+                        return false;
+                    }
+                    if ($txId > 0 && (int) ($item['transaction_id'] ?? 0) === $txId && ($item['action'] ?? '') === 'data_correction') {
+                        return false;
+                    }
+                    return true;
+                }
+                if ($txId > 0 && (int) ($item['transaction_id'] ?? 0) === $txId) {
+                    return false;
+                }
+                if ($noPol !== '' && strtoupper(str_replace(' ', '', $item['no_pol'] ?? '')) === $noPol) {
+                    return false;
+                }
+                return true;
             }));
 
             Cache::put('unregistered_vehicle_followups', $filteredFollowUps, 86400);
 
+            $labelNoPol = $noPol !== '' ? $noPol : ($txId > 0 ? "TX #{$txId}" : $followupKey);
+
             // Broadcast status update event
             event(new VehicleStatusUpdated([
                 'type' => 'dismiss_follow_up_timbangan',
-                'no_pol' => $noPol,
-                'message' => "Follow up untuk truk {$noPol} telah dihapus/dibatalkan dari Timbangan.",
+                'followup_key' => $followupKey ?: null,
+                'no_pol' => $noPol ?: null,
+                'message' => "Follow up untuk truk {$labelNoPol} telah dihapus/dibatalkan dari Timbangan.",
                 'time' => Carbon::now()->format('H:i:s')
             ]));
 
             return response()->json([
                 'success' => true,
-                'message' => "Peringatan follow up untuk truk {$noPol} berhasil dihapus."
+                'message' => "Peringatan follow up untuk truk {$labelNoPol} berhasil dihapus."
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -3701,6 +3894,24 @@ class VehicleTrackingController extends Controller
                     'status' => $newStatus,
                     'qc_status' => $initialQcStatus
                 ]);
+            }
+
+            // Hapus pending follow up koreksi data jika transaksi ini baru saja diperbarui di Timbangan
+            $followUpList = Cache::get('unregistered_vehicle_followups', []);
+            if (!empty($followUpList)) {
+                $correctionKey = 'correction_' . $transaction->id;
+                $filteredFollowUps = array_values(array_filter($followUpList, function ($item) use ($correctionKey, $transaction) {
+                    if (!empty($item['followup_key']) && $item['followup_key'] === $correctionKey) {
+                        return false;
+                    }
+                    if ((int) ($item['transaction_id'] ?? 0) === (int) $transaction->id && ($item['action'] ?? '') === 'data_correction') {
+                        return false;
+                    }
+                    return true;
+                }));
+                if (count($filteredFollowUps) !== count($followUpList)) {
+                    Cache::put('unregistered_vehicle_followups', $filteredFollowUps, 86400);
+                }
             }
 
             // Broadcast change via Reverb
