@@ -18,7 +18,7 @@ class AutoTransferInPasKempu extends Command
      * @var string
      */
     protected $signature = 'kempu:auto-transfer-in-pas 
-                            {--hours=24 : Minimal durasi dalam jam sejak scan Transfer Out di WFG (default: 24 jam / H+1)}
+                            {--hours=2 : Minimal durasi dalam jam sejak scan Transfer Out di WFG (default: +2 jam)}
                             {--dry-run : Menampilkan daftar kempu yang akan diupdate tanpa mengubah database}';
 
     /**
@@ -26,24 +26,24 @@ class AutoTransferInPasKempu extends Command
      *
      * @var string
      */
-    protected $description = 'Auto update status kempu dari WFG_TRANSFER_OUT_TO_PAS menjadi Transfer in From BAS di Warehouse PAS setelah H+1';
+    protected $description = 'Auto update status kempu dari WFG_TRANSFER_OUT_TO_PAS menjadi Transfer in From BAS di Warehouse PAS setelah +2 jam';
 
     /**
      * Execute the console command.
      */
     public function handle()
     {
-        $hours = (int) ($this->option('hours') ?? 24);
+        $hours = (int) ($this->option('hours') ?? 2);
         $isDryRun = (bool) $this->option('dry-run');
         $threshold = Carbon::now()->subHours($hours);
 
-        $this->info("=== Auto Update Status Kempu WFG -> PAS (H+1) ===");
+        $this->info("=== Auto Update Status Kempu WFG -> PAS (+{$hours} Jam) ===");
         $this->line("Batas waktu (Threshold): <= " . $threshold->format('Y-m-d H:i:s') . " (minimal {$hours} jam lalu)");
         if ($isDryRun) {
             $this->warn("[DRY RUN MODE] Tidak ada perubahan yang akan disimpan ke database.");
         }
 
-        // Cari kempu dengan status WFG_TRANSFER_OUT_TO_PAS yang telah melewati H+1 (>= 24 jam)
+        // Cari kempu dengan status WFG_TRANSFER_OUT_TO_PAS yang telah melewati batas waktu (>= +2 jam)
         $candidates = KempuMainModel::with('masterKempu')
             ->where(function ($query) {
                 $query->where('current_status', MasterKempuModel::STATUS_WFG_TRANSFER_OUT_PAS)
@@ -62,7 +62,7 @@ class AutoTransferInPasKempu extends Command
         $total = $candidates->count();
 
         if ($total === 0) {
-            $this->info("Tidak ada kempu berstatus Transfer Out to PAS yang memenuhi syarat H+1 saat ini.");
+            $this->info("Tidak ada kempu berstatus Transfer Out to PAS yang memenuhi syarat (+{$hours} jam) saat ini.");
             return Command::SUCCESS;
         }
 
@@ -115,7 +115,7 @@ class AutoTransferInPasKempu extends Command
                     'to_location'     => MasterKempuModel::LOC_PAS,
                     'reused_count'    => $kempuMain->reused_count ?? 0,
                     'condition'       => $kempuMain->condition ?? 'OK',
-                    'notes'           => 'Auto update status H+1 dari scan Transfer Out to PAS di WFG (Scheduler)',
+                    'notes'           => "Auto update status (+{$hours} jam) dari scan Transfer Out to PAS di WFG (Scheduler)",
                     'metadata'        => [
                         'auto_schedule'   => true,
                         'previous_status' => $oldStatus,
