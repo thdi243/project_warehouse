@@ -219,16 +219,6 @@
                 background: var(--km-surface);
             }
 
-            .station-today-pill {
-                font-size: 10px;
-                font-weight: 600;
-                padding: 1px 6px;
-                border-radius: 99px;
-                background: var(--km-surface-alt);
-                color: var(--km-muted);
-                border: 1px solid var(--km-border);
-            }
-
             /* KPI Tiles */
             .kpi-tile {
                 background: var(--km-surface);
@@ -1216,8 +1206,6 @@
                         <div class="station-node" data-location="WPM" style="--node-color:#4f46e5">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold fs-11 text-primary">1. WPM</span>
-                                <span class="station-today-pill" title="Scan hari ini">+<span
-                                        id="stageTodayWpm">0</span></span>
                             </div>
                             <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountWpm">0</div>
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Gudang Packaging</div>
@@ -1226,8 +1214,6 @@
                         <div class="station-node" data-location="QC_PM" style="--node-color:#f59e0b">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold fs-11 text-warning">2. QC PM</span>
-                                <span class="station-today-pill" title="Scan hari ini">+<span
-                                        id="stageTodayQcPm">0</span></span>
                             </div>
                             <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountQcPm">0</div>
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Inspeksi Kemasan</div>
@@ -1236,8 +1222,6 @@
                         <div class="station-node" data-location="PRODUKSI" style="--node-color:#0ea5e9">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold fs-11 text-info">3. Produksi</span>
-                                <span class="station-today-pill" title="Scan hari ini">+<span
-                                        id="stageTodayProduksi">0</span></span>
                             </div>
                             <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountProduksi">0</div>
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Cuci / Filling</div>
@@ -1246,8 +1230,6 @@
                         <div class="station-node" data-location="QC_PROSES" style="--node-color:#d97706">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold fs-11 text-warning">4. QC Proses</span>
-                                <span class="station-today-pill" title="Scan hari ini">+<span
-                                        id="stageTodayQcProses">0</span></span>
                             </div>
                             <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountQcProses">0</div>
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Pre-Cuci / After Fill</div>
@@ -1256,8 +1238,6 @@
                         <div class="station-node" data-location="WFG" style="--node-color:#10b981">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold fs-11 text-success">5. WFG</span>
-                                <span class="station-today-pill" title="Scan hari ini">+<span
-                                        id="stageTodayWfg">0</span></span>
                             </div>
                             <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountWfg">0</div>
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Finish Goods</div>
@@ -1266,8 +1246,6 @@
                         <div class="station-node" data-location="WAREHOUSE_PAS" style="--node-color:#8b5cf6">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold fs-11" style="color:#8b5cf6">6. Whs PAS</span>
-                                <span class="station-today-pill" title="Scan hari ini">+<span
-                                        id="stageTodayPas">0</span></span>
                             </div>
                             <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountPas">0</div>
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Distribusi PT PAS</div>
@@ -1276,8 +1254,6 @@
                         <div class="station-node" data-location="ENGINEERING_WORKSHOP" style="--node-color:#64748b">
                             <div class="d-flex justify-content-between align-items-center mb-1">
                                 <span class="fw-bold fs-11 text-secondary">ENG Repair</span>
-                                <span class="station-today-pill" title="Scan hari ini">+<span
-                                        id="stageTodayEng">0</span></span>
                             </div>
                             <div class="fs-20 fw-bold km-text-strong lh-1" id="flowCountEng">0</div>
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Workshop Perbaikan</div>
@@ -2658,16 +2634,6 @@
                         $('#flowCountEng').text(fmt(locs.eng));
                         $('#flowCountScrap').text(fmt(locs.scrap));
                         $('#flowCountInTransit').text(fmt(locs.in_transit));
-
-                        // Today scans per stage
-                        const st = d.today?.stages || {};
-                        $('#stageTodayWpm').text(fmt(st.WPM));
-                        $('#stageTodayQcPm').text(fmt(st.QC_PM));
-                        $('#stageTodayProduksi').text(fmt(st.PRODUKSI));
-                        $('#stageTodayQcProses').text(fmt(st.QC_PROSES));
-                        $('#stageTodayWfg').text(fmt(st.WFG));
-                        $('#stageTodayPas').text(fmt(st.PAS));
-                        $('#stageTodayEng').text(fmt(st.ENG));
 
                         setLastUpdated();
                     });
