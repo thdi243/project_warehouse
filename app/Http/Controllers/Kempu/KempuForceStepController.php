@@ -901,7 +901,8 @@ class KempuForceStepController extends Controller
 
         $actionLabel = $isKeepStatus
             ? "[FORCE ADMIN] Koreksi Reused ({$oldReused}x -> {$newReused}x)"
-            : "[FORCE ADMIN] {$stepDef['label']}";
+            : "[FORCE ADMIN] " . MasterKempuModel::formatStatusLabel($stepDef['code']);
+        $actionLabel = mb_substr($actionLabel, 0, 50);
 
         $mainUpdate = [
             'current_status'   => $newStatus,
