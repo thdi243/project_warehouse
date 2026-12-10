@@ -861,6 +861,20 @@ class KempuQcController extends Controller
      */
     public static function validateQcFlow($kempu, string $qcType): array
     {
+        $result = self::evaluateQcFlow($kempu, $qcType);
+        if (empty($result['valid']) && !empty($result['message'])) {
+            $currentStatus = trim((string) ($kempu->main?->current_status ?? $kempu->current_status ?? ''));
+            $result['message'] = MasterKempuModel::appendNormalizedStatus((string) $result['message'], $currentStatus);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Evaluasi inti alur kempu untuk QC
+     */
+    private static function evaluateQcFlow($kempu, string $qcType): array
+    {
         $currentStatus = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
         $currentLocation = trim($kempu->main?->current_location ?? $kempu->current_location ?? '');
         $idKempu = $kempu->id_kempu;

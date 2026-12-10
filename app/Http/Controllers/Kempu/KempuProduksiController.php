@@ -565,6 +565,20 @@ class KempuProduksiController extends Controller
      */
     public static function validateProduksiFlow($kempu, string $cardKey): array
     {
+        $result = self::evaluateProduksiFlow($kempu, $cardKey);
+        if (empty($result['valid']) && !empty($result['message']) && ($result['status_code'] ?? null) !== 403) {
+            $latestStatus = trim((string) ($kempu->main?->current_status ?? $kempu->current_status ?? ''));
+            $result['message'] = MasterKempuModel::appendNormalizedStatus((string) $result['message'], $latestStatus);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Evaluasi inti alur kempu untuk card tertentu di Produksi
+     */
+    private static function evaluateProduksiFlow($kempu, string $cardKey): array
+    {
         $currentStatus   = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
         $currentLocation = trim($kempu->main?->current_location ?? $kempu->current_location ?? '');
         $idKempu         = $kempu->id_kempu;

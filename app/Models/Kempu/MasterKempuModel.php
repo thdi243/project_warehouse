@@ -526,10 +526,41 @@ class MasterKempuModel extends Model
     }
 
     /**
+     * Tambahkan informasi status kempu saat ini (sudah dinormalisasi) pada pesan error alur,
+     * tanpa menduplikasi jika pesan sudah memuat keterangan status saat ini.
+     */
+    public static function appendNormalizedStatus(string $message, ?string $currentStatus): string
+    {
+        $statusLabel = self::formatStatusLabel($currentStatus);
+        if ($statusLabel === '-' || $statusLabel === '') {
+            return $message;
+        }
+
+        if (stripos($message, 'status saat ini:') !== false || stripos($message, 'status kempu saat ini:') !== false) {
+            return $message;
+        }
+
+        return rtrim($message) . " (Status saat ini: {$statusLabel})";
+    }
+
+    /**
      * Dapatkan pesan petunjuk alur berikutnya berdasarkan status kempu saat ini.
      * Mengikuti rantai urutan siklus operasional kempu secara utuh dan presisi.
      */
     public static function getNextRequiredStepMessage(?string $currentStatus, ?string $currentLocation = null): ?string
+    {
+        $raw = self::resolveNextRequiredStepRaw($currentStatus, $currentLocation);
+        if ($raw === null) {
+            return null;
+        }
+
+        return self::appendNormalizedStatus($raw, $currentStatus);
+    }
+
+    /**
+     * Resolusi pesan dasar tahap berikutnya sebelum ditambahkan suffix status saat ini.
+     */
+    private static function resolveNextRequiredStepRaw(?string $currentStatus, ?string $currentLocation = null): ?string
     {
         $status = trim($currentStatus ?? '');
         $location = strtoupper(trim($currentLocation ?? ''));
@@ -726,7 +757,7 @@ class MasterKempuModel extends Model
      */
     public static function formatNextStepSuggestion(?string $currentStatus, ?string $currentLocation = null): ?string
     {
-        $flowMsg = self::getNextRequiredStepMessage($currentStatus, $currentLocation);
+        $flowMsg = self::resolveNextRequiredStepRaw($currentStatus, $currentLocation);
         if (!$flowMsg) {
             return null;
         }

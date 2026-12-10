@@ -261,6 +261,20 @@ class WfgKempuController extends Controller
      */
     public static function validateStatusFlow($kempu, string $cardKey, $user = null): array
     {
+        $result = self::evaluateStatusFlow($kempu, $cardKey, $user);
+        if (empty($result['valid']) && !empty($result['message'])) {
+            $currentStatus = trim((string) ($kempu->main?->current_status ?? $kempu->current_status ?? ''));
+            $result['message'] = MasterKempuModel::appendNormalizedStatus((string) $result['message'], $currentStatus);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Evaluasi inti alur urutan status dan pencegahan duplikat scan di WFG
+     */
+    private static function evaluateStatusFlow($kempu, string $cardKey, $user = null): array
+    {
         $user = $user ?? Auth::user();
         $currentStatus   = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
         $currentLocation = trim($kempu->main?->current_location ?? $kempu->current_location ?? '');

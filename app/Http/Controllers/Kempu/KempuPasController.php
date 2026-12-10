@@ -115,6 +115,20 @@ class KempuPasController extends Controller
      */
     public static function validateStatusFlow($kempu, string $cardKey): array
     {
+        $result = self::evaluateStatusFlow($kempu, $cardKey);
+        if (empty($result['valid']) && !empty($result['message'])) {
+            $currentStatus = trim((string) ($kempu->main?->current_status ?? $kempu->current_status ?? ''));
+            $result['message'] = MasterKempuModel::appendNormalizedStatus((string) $result['message'], $currentStatus);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Evaluasi inti alur urutan status dan pencegahan duplikat scan di Warehouse PAS
+     */
+    private static function evaluateStatusFlow($kempu, string $cardKey): array
+    {
         $currentStatus = trim($kempu->main?->current_status ?? $kempu->current_status ?? '');
         $idKempu = $kempu->id_kempu;
 
