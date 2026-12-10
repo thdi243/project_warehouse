@@ -246,7 +246,7 @@
 
                                 <div class="col-md-3">
                                     <div class="card border text-center p-3 h-100 {{ $order->verified_signature ? 'border-success bg-soft-success' : 'border-primary bg-soft-primary' }}">
-                                        <h6 class="fw-bold mb-1">Administrasi / Verifikasi</h6>
+                                        <h6 class="fw-bold mb-1">Foreman / Verifikasi</h6>
                                         <small class="text-muted d-block mb-2">{{ $order->verificator->username ?? '-' }}</small>
                                         @if ($order->verified_signature)
                                             <img src="{{ asset($order->verified_signature) }}" style="max-height: 50px;" class="mx-auto my-1">
@@ -381,7 +381,7 @@
             <div class="modal-dialog">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h5 class="modal-title">Verifikasi Akhir Administrasi</h5>
+                        <h5 class="modal-title">Verifikasi Akhir Foreman</h5>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <form action="{{ route('wpm.bongkar_muat.validate', $order->id) }}" method="POST">
@@ -392,7 +392,7 @@
                                 <textarea name="note" class="form-control" rows="2" placeholder="Catatan..."></textarea>
                             </div>
                             <div class="mb-3">
-                                <label class="form-label">Tanda Tangan Verifikator:</label>
+                                <label class="form-label">Tanda Tangan Foreman (Verifikator):</label>
                                 <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
                                     <canvas id="pad-verificator" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
                                     <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-verificator">Clear</button>

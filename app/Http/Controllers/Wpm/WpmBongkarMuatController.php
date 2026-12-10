@@ -643,21 +643,21 @@ class WpmBongkarMuatController extends Controller
     {
         return User::where('is_active', true)
             ->where(function ($q) {
-                // 1. User yang memiliki permission verifikasi / admin WPM (langsung atau via role)
+                // 1. User yang memiliki permission verifikasi WPM (langsung atau via role)
                 $q->whereHas('permissions', function ($pq) {
-                    $pq->whereIn('name', ['verifikasi-bongkar-muat-wpm', 'vms-admin-wpm']);
+                    $pq->whereIn('name', ['verifikasi-bongkar-muat-wpm']);
                 })
                 ->orWhereHas('roles', function ($rq) {
                     $rq->where('name', 'verificator-bongkar-muat-wpm')
                         ->orWhereHas('permissions', function ($rpq) {
-                            $rpq->whereIn('name', ['verifikasi-bongkar-muat-wpm', 'vms-admin-wpm']);
+                            $rpq->whereIn('name', ['verifikasi-bongkar-muat-wpm']);
                         });
                 })
-                // 2. Admin / Foreman Warehouse bagian Raw Material / Packaging Material
+                // 2. Foreman Warehouse bagian Raw Material / Packaging Material (skip Admin)
                 ->orWhere(function ($u) {
                     $u->where('departemen', 'warehouse')
                         ->whereIn('bagian', ['warehouse_raw_material', 'warehouse_packaging_material'])
-                        ->whereIn('jabatan', ['admin', 'foreman']);
+                        ->where('jabatan', 'foreman');
                 });
             })
             ->get()

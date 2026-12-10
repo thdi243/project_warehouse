@@ -420,15 +420,14 @@
         </tr>
     </table>
 
-    {{-- TANDA TANGAN (5 KOLOM: QC, PENGAWAS, SOPIR, ADMINISTRASI, FOREMAN/SPV) + CATATAN TKBM --}}
+    {{-- TANDA TANGAN (4 KOLOM: QC, PENGAWAS, SOPIR, FOREMAN/SPV) + CATATAN TKBM --}}
     <table class="bordered" style="margin-top: 4px;">
         <tr class="text-center" style="background: #f2f2f2; font-weight: bold;">
-            <td width="15%">Quality Control</td>
-            <td width="15%">Pengawas</td>
-            <td width="15%">Sopir</td>
-            <td width="15%">Administrasi</td>
-            <td width="16%">Foreman/ SPV</td>
-            <td width="24%">Catatan :</td>
+            <td width="18%">Quality Control</td>
+            <td width="18%">Pengawas</td>
+            <td width="18%">Sopir</td>
+            <td width="18%">Foreman/ SPV</td>
+            <td width="28%">Catatan :</td>
         </tr>
         <tr>
             <td style="height: 48px; text-align: center; vertical-align: middle;">
@@ -450,9 +449,6 @@
                 @if ($order->verified_signature)
                     <img src="{{ public_path($order->verified_signature) }}" style="max-height: 42px; max-width: 95%;">
                 @endif
-            </td>
-            <td style="text-align: center; vertical-align: middle;">
-                {{-- Foreman / SPV --}}
             </td>
             <td valign="top" style="font-size: 8.5px;">
                 <div style="font-style: italic; margin-bottom: 3px;">Proses muat tidak perlu tanda tangan QC</div>
@@ -480,10 +476,6 @@
             <td>
                 Nama: {{ $order->verificator->username ?? $order->verificator->name ?? '-' }}<br>
                 Tanggal: {{ $order->verified_at ? \Carbon\Carbon::parse($order->verified_at)->format('d/m/y') : '-' }}
-            </td>
-            <td>
-                Nama:<br>
-                Tanggal:
             </td>
             <td class="text-right" style="vertical-align: bottom; font-weight: bold; font-size: 8px;">
                 FRM/WPM/01/000/004-01
