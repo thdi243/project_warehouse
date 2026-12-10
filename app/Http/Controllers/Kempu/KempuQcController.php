@@ -169,12 +169,8 @@ class KempuQcController extends Controller
                 'location'    => MasterKempuModel::LOC_QC_PROSES,
                 'target_statuses' => [
                     MasterKempuModel::STATUS_PROD_FILLING_KEMPU,
-                    MasterKempuModel::STATUS_PROD_FILLING_DRAFT,
                     MasterKempuModel::STATUS_QC_AFTER_FILLING_PENDING,
                     MasterKempuModel::STATUS_QC_AFTER_FILLING_HOLD,
-                    'PROD_FILLING_DRAFT',
-                    'FILLING_DRAFT',
-                    'Filling Kempu (Draft)',
                     'SCAN1_FILLED',
                     'Scan 1: Filling / Pengisian Kempu',
                     'Scan 1 Filling Kempu',
@@ -1142,8 +1138,18 @@ class KempuQcController extends Controller
             }
         }
 
-        // b. Cek Duplikat di QC After Filling
+        // b. Cek Duplikat & Status Draft di QC After Filling
         if ($qcType === 'qc-after-filling') {
+            if (
+                in_array($cleanStatus, ['PROD_FILLING_DRAFT', 'FILLING_DRAFT', 'FILLING_KEMPU_DRAFT', 'PROD_FILLING_IN_PROGRESS'], true) ||
+                (str_contains($cleanStatus, 'FILLING') && str_contains($cleanStatus, 'DRAFT'))
+            ) {
+                return [
+                    'valid'   => false,
+                    'message' => "Flow Salah! Kempu {$idKempu} masih berstatus Filling Kempu (Draft) dan belum selesai. Silakan selesaikan proses Filling Kempu (lengkapi foto Before & After lalu konfirmasi selesai) oleh Tim Produksi terlebih dahulu.",
+                ];
+            }
+
             $isAfterFillingDone = (
                 in_array($cleanStatus, [
                     'QC_AFTER_FILLING_RELEASE',

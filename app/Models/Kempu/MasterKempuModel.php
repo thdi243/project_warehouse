@@ -683,9 +683,17 @@ class MasterKempuModel extends Model
             return "Flow Salah! Kempu belum scan Filling Kempu oleh Tim Produksi.";
         }
 
-        // 13. Filling Kempu (baik Simpan Sementara / Draft maupun Selesai Filling -> lanjut ke QC After Filling)
+        // 12b. Filling Kempu masih Draft (belum selesai filling -> wajib diselesaikan di Produksi sebelum QC After Filling)
         if (
-            in_array($clean, ['PROD_FILLING_KEMPU', 'PROD_FILLING_DRAFT', 'FILLING_DRAFT', 'PROD_FILLING_IN_PROGRESS', 'SCAN1_FILLED', 'SCAN_1_FILLED', 'SCAN_1_FILLING_KEMPU', 'QC_AFTER_FILLING_PENDING']) ||
+            in_array($clean, ['PROD_FILLING_DRAFT', 'FILLING_DRAFT', 'FILLING_KEMPU_DRAFT', 'PROD_FILLING_IN_PROGRESS']) ||
+            (str_contains($clean, 'FILLING') && str_contains($clean, 'DRAFT'))
+        ) {
+            return "Flow Salah! Kempu belum menyelesaikan Filling Kempu (masih Draft) oleh Tim Produksi.";
+        }
+
+        // 13. Selesai Filling Kempu -> lanjut ke QC After Filling
+        if (
+            in_array($clean, ['PROD_FILLING_KEMPU', 'SCAN1_FILLED', 'SCAN_1_FILLED', 'SCAN_1_FILLING_KEMPU', 'QC_AFTER_FILLING_PENDING']) ||
             str_contains($clean, 'FILLING') ||
             str_contains($clean, 'SCAN1') ||
             str_contains($clean, 'SCAN_1')
