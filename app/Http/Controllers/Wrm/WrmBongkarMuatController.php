@@ -628,12 +628,40 @@ class WrmBongkarMuatController extends Controller
         }
     }
 
+    private function normalizeStoredSignaturePath(string $path): string
+    {
+        $sig = ltrim(trim($path), '/');
+        if (!Str::startsWith($sig, ['storage/', 'http://', 'https://'])) {
+            $sig = 'storage/' . $sig;
+        }
+        return $sig;
+    }
+
     public function approveChecker(Request $request, $id)
     {
-        $request->validate(['signature' => 'required|string']);
         $order = WrmBongkarMuat::findOrFail($id);
 
-        $signaturePath = $this->saveSignature($request->signature, '/wrm/checker_' . $id);
+        $signaturePath = null;
+        if ($request->boolean('use_stored_signature')) {
+            $userSig = auth()->user()->signature;
+            if ($userSig && $userSig->signature) {
+                $signaturePath = $this->normalizeStoredSignaturePath($userSig->signature);
+            } else {
+                return back()->with('error', 'Anda memilih gunakan TTD tersimpan, tetapi profil Anda belum memiliki TTD tersimpan.');
+            }
+        } else {
+            $request->validate(['signature' => 'required|string']);
+            $signaturePath = $this->saveSignature($request->signature, '/wrm/checker_' . $id);
+            if (!$signaturePath) {
+                return back()->with('error', 'Gagal menyimpan tanda tangan Pengawas.');
+            }
+
+            \App\Models\UserSignatureModel::firstOrCreate(
+                ['user_id' => Auth::id()],
+                ['signature' => $signaturePath]
+            );
+        }
+
         $order->update([
             'checker_signature' => $signaturePath,
             'approved_at' => Carbon::now(),
@@ -737,11 +765,24 @@ class WrmBongkarMuatController extends Controller
         }
 
         $signaturePath = null;
-        if ($request->boolean('use_stored_signature') && auth()->user()->signature) {
-            $signaturePath = auth()->user()->signature->signature;
+        if ($request->boolean('use_stored_signature')) {
+            $userSig = auth()->user()->signature;
+            if ($userSig && $userSig->signature) {
+                $signaturePath = $this->normalizeStoredSignaturePath($userSig->signature);
+            } else {
+                return back()->with('error', 'Anda memilih gunakan TTD tersimpan, tetapi profil Anda belum memiliki TTD tersimpan.');
+            }
         } else {
             $request->validate(['signature' => 'required|string']);
             $signaturePath = $this->saveSignature($request->signature, '/wrm/verificator_' . $id);
+            if (!$signaturePath) {
+                return back()->with('error', 'Gagal menyimpan tanda tangan Verifikator.');
+            }
+
+            \App\Models\UserSignatureModel::firstOrCreate(
+                ['user_id' => Auth::id()],
+                ['signature' => $signaturePath]
+            );
         }
 
         // Hapus semua notifikasi terkait order ini untuk semua verificator

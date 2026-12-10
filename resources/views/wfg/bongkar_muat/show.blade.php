@@ -423,7 +423,36 @@
                                                 value="{{ auth()->user()->username }}" readonly disabled>
                                             <input type="hidden" name="checker_id" value="{{ auth()->user()->id }}">
                                         </div>
-                                        <div class="mb-3">
+                                        @php
+                                            $checkerUserSignature = auth()->user()->signature;
+                                            $checkerSigPath = null;
+                                            if ($checkerUserSignature && $checkerUserSignature->signature) {
+                                                $checkerSigPath = ltrim(trim($checkerUserSignature->signature), '/');
+                                                if (!\Illuminate\Support\Str::startsWith($checkerSigPath, ['storage/', 'http://', 'https://'])) {
+                                                    $checkerSigPath = 'storage/' . $checkerSigPath;
+                                                }
+                                            }
+                                        @endphp
+                                        @if ($checkerSigPath)
+                                            <div class="mb-3 text-center border rounded bg-light p-3">
+                                                <label class="form-label d-block fw-bold text-muted">TTD Profil Anda Saat Ini:</label>
+                                                <div class="p-2 border rounded bg-white d-inline-block shadow-sm mb-3">
+                                                    <img src="{{ asset($checkerSigPath) }}" alt="Saved Signature"
+                                                        style="max-height: 90px; filter: grayscale(1) contrast(2);">
+                                                </div>
+                                                <div class="form-check form-switch justify-content-center d-flex align-items-center">
+                                                    <input class="form-check-input me-2" type="checkbox"
+                                                        name="use_stored_signature" id="useStoredCheckerSignature"
+                                                        value="1" checked>
+                                                    <label class="form-check-label fw-bold text-success"
+                                                        for="useStoredCheckerSignature">
+                                                        Gunakan TTD Tersimpan dari Profil
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        @endif
+                                        <div class="mb-3" id="checker-pad-wrapper"
+                                            style="{{ $checkerSigPath ? 'display: none;' : '' }}">
                                             <label class="form-label">Signature <span class="text-danger">*</span></label>
                                             <div class="signature-container border border-dark shadow-sm"
                                                 style="width: 100%; height: 200px; position: relative;">
@@ -753,8 +782,30 @@
             @if ($order->status == 'submitted')
                 const checkerPad = initSignature('checker-signature-pad', 'checker-signature-data',
                     'clear-checker-sig');
+
+                $('#useStoredCheckerSignature').on('change', function() {
+                    if (this.checked) {
+                        $('#checker-pad-wrapper').slideUp();
+                    } else {
+                        $('#checker-pad-wrapper').slideDown(200, function() {
+                            if (checkerPad) {
+                                const canvas = document.getElementById('checker-signature-pad');
+                                const ratio = Math.max(window.devicePixelRatio || 1, 1);
+                                canvas.width = canvas.offsetWidth * ratio;
+                                canvas.height = canvas.offsetHeight * ratio;
+                                canvas.getContext("2d").scale(ratio, ratio);
+                                checkerPad.clear();
+                            }
+                        });
+                    }
+                });
+
                 $('#checker-approval-form').on('submit', function(e) {
-                    if (checkerPad.isEmpty()) {
+                    const useStored = $('#useStoredCheckerSignature').is(':checked');
+                    if (useStored) {
+                        return true;
+                    }
+                    if (!checkerPad || checkerPad.isEmpty()) {
                         e.preventDefault();
                         Swal.fire('Error', 'Signature is required.', 'error');
                     } else {

@@ -9,6 +9,14 @@
         $insp = is_array($order->inspection_data) ? $order->inspection_data : [];
         $canVerifyWrm = auth()->user()->can('permission', 'verifikasi-bongkar-muat-wrm') ||
             auth()->user()->hasRole('verificator-bongkar-muat-wrm');
+        $userSignature = auth()->user()->signature;
+        $storedSigPath = null;
+        if ($userSignature && $userSignature->signature) {
+            $storedSigPath = ltrim(trim($userSignature->signature), '/');
+            if (!\Illuminate\Support\Str::startsWith($storedSigPath, ['storage/', 'http://', 'https://'])) {
+                $storedSigPath = 'storage/' . $storedSigPath;
+            }
+        }
     @endphp
     <div class="page-content">
         <div class="container-fluid">
@@ -295,13 +303,27 @@
                 <form action="{{ route('wrm.bongkar_muat.approve_checker', $order->id) }}" method="POST">
                     @csrf
                     <div class="modal-body">
-                        <div class="mb-3">
+                        @if ($storedSigPath)
+                            <div class="mb-3 text-center border-bottom pb-3">
+                                <label class="form-label d-block fw-bold text-muted">TTD Profil Anda Saat Ini:</label>
+                                <div class="p-2 border rounded bg-white d-inline-block shadow-sm mb-2">
+                                    <img src="{{ asset($storedSigPath) }}" alt="TTD Tersimpan" style="max-height: 80px; filter: grayscale(1) contrast(2);">
+                                </div>
+                                <div class="form-check form-switch justify-content-center d-flex align-items-center">
+                                    <input class="form-check-input me-2" type="checkbox" name="use_stored_signature" id="useStoredSigChecker" value="1" checked>
+                                    <label class="form-check-label fw-bold text-success" for="useStoredSigChecker">
+                                        Gunakan TTD Tersimpan dari Profil
+                                    </label>
+                                </div>
+                            </div>
+                        @endif
+                        <div class="mb-3" id="checker-pad-wrapper" style="{{ $storedSigPath ? 'display: none;' : '' }}">
                             <label class="form-label">Tanda Tangan:</label>
                             <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
                                 <canvas id="pad-checker" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
                                 <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-checker">Clear</button>
                             </div>
-                            <input type="hidden" name="signature" id="sig-data-checker" required>
+                            <input type="hidden" name="signature" id="sig-data-checker">
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -387,17 +409,31 @@
                     <form action="{{ route('wrm.bongkar_muat.validate', $order->id) }}" method="POST">
                         @csrf
                         <div class="modal-body">
+                            @if ($storedSigPath)
+                                <div class="mb-3 text-center border-bottom pb-3">
+                                    <label class="form-label d-block fw-bold text-muted">TTD Profil Anda Saat Ini:</label>
+                                    <div class="p-2 border rounded bg-white d-inline-block shadow-sm mb-2">
+                                        <img src="{{ asset($storedSigPath) }}" alt="TTD Tersimpan" style="max-height: 80px; filter: grayscale(1) contrast(2);">
+                                    </div>
+                                    <div class="form-check form-switch justify-content-center d-flex align-items-center">
+                                        <input class="form-check-input me-2" type="checkbox" name="use_stored_signature" id="useStoredSigVerificator" value="1" checked>
+                                        <label class="form-check-label fw-bold text-success" for="useStoredSigVerificator">
+                                            Gunakan TTD Tersimpan dari Profil
+                                        </label>
+                                    </div>
+                                </div>
+                            @endif
                             <div class="mb-3">
                                 <label class="form-label">Catatan Verifikator (Opsional):</label>
                                 <textarea name="note" class="form-control" rows="2" placeholder="Catatan..."></textarea>
                             </div>
-                            <div class="mb-3">
+                            <div class="mb-3" id="verificator-pad-wrapper" style="{{ $storedSigPath ? 'display: none;' : '' }}">
                                 <label class="form-label">Tanda Tangan Foreman (Verifikator):</label>
                                 <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
                                     <canvas id="pad-verificator" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
                                     <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-verificator">Clear</button>
                                 </div>
-                                <input type="hidden" name="signature" id="sig-data-verificator" required>
+                                <input type="hidden" name="signature" id="sig-data-verificator">
                             </div>
                         </div>
                         <div class="modal-footer">
@@ -415,11 +451,12 @@
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
     <script>
         $(document).ready(function() {
-            function setupPad(canvasId, clearBtnId, hiddenInputId, submitBtnId) {
+            function setupPad(canvasId, clearBtnId, hiddenInputId, submitBtnId, useStoredCheckboxId = null, padWrapperId = null) {
                 let canvas = document.getElementById(canvasId);
                 if (!canvas) return null;
 
                 function resize() {
+                    if (!canvas.offsetWidth || !canvas.offsetHeight) return;
                     let ratio = Math.max(window.devicePixelRatio || 1, 1);
                     canvas.width = canvas.offsetWidth * ratio;
                     canvas.height = canvas.offsetHeight * ratio;
@@ -430,13 +467,33 @@
 
                 $('#' + clearBtnId).on('click', function() { pad.clear(); });
 
+                if (useStoredCheckboxId && padWrapperId) {
+                    $('#' + useStoredCheckboxId).on('change', function() {
+                        if (this.checked) {
+                            $('#' + padWrapperId).slideUp();
+                        } else {
+                            $('#' + padWrapperId).slideDown(200, function() {
+                                resize();
+                                pad.clear();
+                            });
+                        }
+                    });
+                }
+
                 let modal = $(canvas).closest('.modal');
                 modal.on('shown.bs.modal', function() {
-                    resize();
-                    pad.clear();
+                    const useStored = useStoredCheckboxId && $('#' + useStoredCheckboxId).is(':checked');
+                    if (!useStored) {
+                        resize();
+                        pad.clear();
+                    }
                 });
 
                 $(submitBtnId).closest('form').on('submit', function(e) {
+                    const useStored = useStoredCheckboxId && $('#' + useStoredCheckboxId).is(':checked');
+                    if (useStored) {
+                        return true;
+                    }
                     if (pad.isEmpty()) {
                         e.preventDefault();
                         Swal.fire({ icon: 'warning', title: 'Tanda tangan kosong!' });
@@ -448,10 +505,10 @@
                 return pad;
             }
 
-            setupPad('pad-checker', 'clear-checker', 'sig-data-checker', '#btn-submit-checker');
+            setupPad('pad-checker', 'clear-checker', 'sig-data-checker', '#btn-submit-checker', 'useStoredSigChecker', 'checker-pad-wrapper');
             setupPad('pad-qc', 'clear-qc', 'sig-data-qc', '#btn-submit-qc');
             setupPad('pad-driver', 'clear-driver', 'sig-data-driver', '#btn-submit-driver');
-            setupPad('pad-verificator', 'clear-verificator', 'sig-data-verificator', '#btn-submit-verificator');
+            setupPad('pad-verificator', 'clear-verificator', 'sig-data-verificator', '#btn-submit-verificator', 'useStoredSigVerificator', 'verificator-pad-wrapper');
         });
     </script>
 @endsection

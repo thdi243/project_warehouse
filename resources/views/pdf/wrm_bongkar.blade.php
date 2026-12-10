@@ -437,7 +437,11 @@
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 @if ($order->checker_signature)
-                    <img src="{{ public_path($order->checker_signature) }}" style="max-height: 42px; max-width: 95%;">
+                    @php
+                        $cSig = ltrim($order->checker_signature, '/');
+                        if (!\Illuminate\Support\Str::startsWith($cSig, 'storage/')) $cSig = 'storage/' . $cSig;
+                    @endphp
+                    <img src="{{ public_path($cSig) }}" style="max-height: 42px; max-width: 95%;">
                 @endif
             </td>
             <td style="text-align: center; vertical-align: middle;">
@@ -447,7 +451,11 @@
             </td>
             <td style="text-align: center; vertical-align: middle;">
                 @if ($order->verified_signature)
-                    <img src="{{ public_path($order->verified_signature) }}" style="max-height: 42px; max-width: 95%;">
+                    @php
+                        $vSig = ltrim($order->verified_signature, '/');
+                        if (!\Illuminate\Support\Str::startsWith($vSig, 'storage/')) $vSig = 'storage/' . $vSig;
+                    @endphp
+                    <img src="{{ public_path($vSig) }}" style="max-height: 42px; max-width: 95%;">
                 @endif
             </td>
             <td valign="top" style="font-size: 8.5px;">

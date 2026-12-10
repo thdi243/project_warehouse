@@ -1256,7 +1256,6 @@ class BongkarMuatController extends Controller
     {
         $request->validate([
             'checker_id' => 'required|exists:users,id',
-            'signature' => 'required|string', // Base64 signature
         ]);
 
         $order = BongkarMuat::findOrFail($id);
@@ -1269,9 +1268,32 @@ class BongkarMuatController extends Controller
             return back()->with('error', 'Anda bukan checker yang ditugaskan untuk Bongkar Muat ini.');
         }
 
-        // Save signature to storage
-        $signatureData = $request->signature;
-        $signaturePath = $this->saveSignature($signatureData, '/checker/checker_' . $id);
+        $signaturePath = null;
+        if ($request->boolean('use_stored_signature')) {
+            $userSig = auth()->user()->signature;
+            if ($userSig && $userSig->signature) {
+                $sig = ltrim(trim($userSig->signature), '/');
+                if (!Str::startsWith($sig, ['storage/', 'http://', 'https://'])) {
+                    $sig = 'storage/' . $sig;
+                }
+                $signaturePath = $sig;
+            } else {
+                return back()->with('error', 'Anda mencentang gunakan TTD tersimpan, tetapi profil Anda belum memiliki TTD tersimpan.');
+            }
+        } else {
+            $request->validate([
+                'signature' => 'required|string',
+            ]);
+            $signaturePath = $this->saveSignature($request->signature, '/checker/checker_' . $id);
+            if (!$signaturePath) {
+                return back()->with('error', 'Gagal menyimpan tanda tangan Checker.');
+            }
+
+            \App\Models\UserSignatureModel::firstOrCreate(
+                ['user_id' => Auth::id()],
+                ['signature' => $signaturePath]
+            );
+        }
 
         $order->update([
             'checker_id' => $request->checker_id,
