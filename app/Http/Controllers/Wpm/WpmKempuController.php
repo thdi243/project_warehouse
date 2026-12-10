@@ -187,11 +187,12 @@ class WpmKempuController extends Controller
                 // 1. Cek duplikat scan (mencegah scan dobel pada status yang sama)
                 if (
                     strcasecmp($currentStatus, MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS) === 0 ||
+                    strcasecmp($currentStatus, 'WPM_TRANSFER_IN_PAS') === 0 ||
                     strcasecmp($currentStatus, 'Transfer In From PAS') === 0
                 ) {
                     return [
                         'valid'   => false,
-                        'message' => "Flow Salah! Kempu sudah scan Transfer In From PAS. Silakan lanjutkan scan QC PM oleh Tim QC.",
+                        'message' => 'Flow Salah! Kempu sudah scan Transfer In From PAS. Silakan lanjutkan ke tahap QC PM oleh Tim QC.',
                     ];
                 }
 
@@ -255,12 +256,13 @@ class WpmKempuController extends Controller
                 if (
                     strcasecmp($currentStatus, 'Transfer Out To Produksi') === 0 ||
                     strcasecmp($currentStatus, MasterKempuModel::STATUS_WPM_TRANSFER_OUT_PROD) === 0 ||
+                    strcasecmp($currentStatus, 'WPM_TRANSFER_OUT_PROD') === 0 ||
                     strcasecmp($currentStatus, 'WPM_TRANSFER_OUT_TO_PROD') === 0 ||
                     strcasecmp($currentStatus, 'IN_TRANSIT_PRODUKSI') === 0
                 ) {
                     return [
                         'valid'   => false,
-                        'message' => "Flow Salah! Kempu sudah scan Transfer Out to Produksi.",
+                        'message' => 'Flow Salah! Kempu sudah scan Transfer Out to Produksi. Silakan lanjutkan ke tahap Transfer In from WPM oleh Tim Produksi.',
                     ];
                 }
 

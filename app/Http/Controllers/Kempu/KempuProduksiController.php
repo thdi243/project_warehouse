@@ -662,16 +662,17 @@ class KempuProduksiController extends Controller
         // - Jika sudah expired (> H+3) dan dikembalikan ke QC_PRE_CUCI_PENDING: wajib dicek QC Pre Cuci dulu.
         if ($cardKey === 'cuci-kempu') {
             if (self::isCuciKempuStatus($currentStatus)) {
-                $timing      = self::getCuciKempuTiming($kempu);
-                $hLabel      = $timing['h_label'] ?? "H+{$timing['diff_days']}";
-                $cuciDateStr = $timing['cuci_date'] ?? '-';
-                $maxDate     = $timing['max_date'] ?? '-';
+                $timing       = self::getCuciKempuTiming($kempu);
+                $hLabel       = $timing['h_label'] ?? "H+{$timing['diff_days']}";
+                $cuciDateStr  = $timing['cuci_date'] ?? '-';
+                $maxDate      = $timing['max_date'] ?? '-';
+                $earliestDate = $timing['earliest_date'] ?? '-';
 
                 return [
                     'valid'       => false,
                     'alert_type'  => 'warning',
                     'alert_title' => 'Kempu Sudah Dicuci',
-                    'message'     => "Kempu sudah dicuci pada {$cuciDateStr} ({$hLabel}), masa higienis masih berlaku hingga {$maxDate}.",
+                    'message'     => "Kempu sudah scan Cuci Kempu pada {$cuciDateStr} ({$hLabel}), masa higienis masih berlaku hingga {$maxDate}. Silakan lanjutkan ke tahap Filling Kempu (mulai {$earliestDate}, H+1 s/d H+3).",
                 ];
             }
 
@@ -686,6 +687,61 @@ class KempuProduksiController extends Controller
                     'alert_type'  => 'warning',
                     'alert_title' => 'Masa Higienis Kadaluarsa (> H+3)',
                     'message'     => 'Masa higienis Cuci Kempu kadaluarsa (> H+3). Kempu wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dapat dicuci ulang.',
+                ];
+            }
+        }
+
+        // Cek Duplikat Scan di Produksi agar pesan mengarahkan ke tahap selanjutnya dengan jelas
+        $cleanStatus = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '_', $currentStatus));
+        $lastAction  = trim((string) ($kempu->main?->last_action ?? ''));
+
+        if ($cardKey === 'transfer-in-from-wpm') {
+            if (in_array($cleanStatus, ['PROD_TRANSFER_IN_FROM_WPM', 'PROD_TRANSFER_IN_WPM', 'PROD_RECEIVED', 'TRANSFER_IN_FROM_WPM'], true)) {
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Kempu sudah scan Transfer In from WPM. Silakan lanjutkan ke tahap Cek Incoming & Pre Cuci oleh Tim QC.',
+                ];
+            }
+
+            if ($cleanStatus === 'QC_PRE_CUCI_PENDING') {
+                if (stripos($lastAction, 'repro') !== false) {
+                    return [
+                        'valid'   => false,
+                        'message' => 'Flow Salah! Kempu sudah scan Repro Kempu. Silakan lanjutkan ke tahap Cek Incoming & Pre Cuci oleh Tim QC.',
+                    ];
+                }
+
+                if ($isExpiredRewash || stripos($lastAction, 'expired') !== false) {
+                    return [
+                        'valid'   => false,
+                        'message' => 'Flow Salah! Kempu sudah berada di Produksi (masa higienis Cuci kadaluarsa > H+3). Silakan lanjutkan ke tahap Cek Incoming & Pre Cuci oleh Tim QC.',
+                    ];
+                }
+
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Kempu sudah scan Transfer In from WPM. Silakan lanjutkan ke tahap Cek Incoming & Pre Cuci oleh Tim QC.',
+                ];
+            }
+        } elseif ($cardKey === 'scan-1-filling-kempu') {
+            if (in_array($cleanStatus, ['PROD_FILLING_KEMPU', 'SCAN1_FILLED', 'SCAN_1_FILLED', 'SCAN_1_FILLING_KEMPU', 'QC_AFTER_FILLING_PENDING'], true)) {
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Kempu sudah scan Filling Kempu. Silakan lanjutkan ke tahap Cek After Filling oleh Tim QC.',
+                ];
+            }
+        } elseif ($cardKey === 'transfer-out-to-wfg') {
+            if (in_array($cleanStatus, ['PROD_TRANSFER_OUT_TO_WFG', 'PROD_TRANSFER_OUT_WFG', 'IN_TRANSIT_WFG', 'TRANSFER_OUT_TO_WFG'], true)) {
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Kempu sudah scan Transfer Out to WFG. Silakan lanjutkan ke tahap Transfer In From Produksi oleh Tim WFG.',
+                ];
+            }
+        } elseif ($cardKey === 'repro-kempu') {
+            if ($cleanStatus === 'QC_PRE_CUCI_PENDING' && stripos($lastAction, 'repro') !== false) {
+                return [
+                    'valid'   => false,
+                    'message' => 'Flow Salah! Kempu sudah scan Repro Kempu. Silakan lanjutkan ke tahap Cek Incoming & Pre Cuci oleh Tim QC.',
                 ];
             }
         }

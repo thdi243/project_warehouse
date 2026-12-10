@@ -320,12 +320,13 @@ class WfgKempuController extends Controller
                 if (
                     strcasecmp($currentStatus, 'Transfer in From Produksi') === 0 ||
                     strcasecmp($currentStatus, MasterKempuModel::STATUS_WFG_TRANSFER_IN_PROD) === 0 ||
+                    strcasecmp($currentStatus, 'WFG_TRANSFER_IN_PROD') === 0 ||
                     strcasecmp($currentStatus, MasterKempuModel::STATUS_WFG_RECEIVED) === 0
                 ) {
                     return [
                         'valid'     => false,
                         'is_bypass' => false,
-                        'message'   => "Flow Salah! Kempu sudah scan Transfer in From Produksi.",
+                        'message'   => 'Flow Salah! Kempu sudah scan Transfer In From Produksi. Silakan lanjutkan ke tahap Transfer Out to PAS oleh Tim WFG.',
                     ];
                 }
 
@@ -369,12 +370,13 @@ class WfgKempuController extends Controller
                 if (
                     strcasecmp($currentStatus, 'Transfer Out to PAS') === 0 ||
                     strcasecmp($currentStatus, MasterKempuModel::STATUS_WFG_TRANSFER_OUT_PAS) === 0 ||
+                    strcasecmp($currentStatus, 'WFG_TRANSFER_OUT_PAS') === 0 ||
                     strcasecmp($currentStatus, MasterKempuModel::STATUS_IN_TRANSIT_PAS) === 0
                 ) {
                     return [
                         'valid'     => false,
                         'is_bypass' => false,
-                        'message'   => "Flow Salah! Kempu sudah scan Transfer Out to PAS.",
+                        'message'   => 'Flow Salah! Kempu sudah scan Transfer Out to PAS. Silakan lanjutkan ke tahap Transfer In From BAS oleh Tim PAS.',
                     ];
                 }
 
@@ -422,7 +424,7 @@ class WfgKempuController extends Controller
                     return [
                         'valid'     => false,
                         'is_bypass' => false,
-                        'message'   => "Flow Salah! Kempu sudah scan Retur From PAS oleh Tim WFG.",
+                        'message'   => 'Flow Salah! Kempu sudah scan Retur From PAS. Silakan lanjutkan ke tahap Cek Retur oleh Tim QC.',
                     ];
                 }
 

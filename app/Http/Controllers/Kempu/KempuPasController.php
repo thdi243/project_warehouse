@@ -137,7 +137,7 @@ class KempuPasController extends Controller
                 ) {
                     return [
                         'valid'   => false,
-                        'message' => "Kempu {$idKempu} sudah berstatus 'Transfer in From BAS' (duplikat scan). Silakan lanjutkan ke tahap 'Transfer Out to BAS'.",
+                        'message' => 'Flow Salah! Kempu sudah scan Transfer in From BAS. Silakan lanjutkan ke tahap Transfer Out to BAS oleh Tim PAS.',
                     ];
                 }
 
@@ -199,7 +199,7 @@ class KempuPasController extends Controller
                 ) {
                     return [
                         'valid'   => false,
-                        'message' => "Flow Salah! Kempu sudah scan Transfer Out to BAS.",
+                        'message' => 'Flow Salah! Kempu sudah scan Transfer Out to BAS. Silakan lanjutkan ke tahap Transfer In From PAS oleh Tim WPM.',
                     ];
                 }
 

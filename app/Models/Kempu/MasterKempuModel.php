@@ -722,6 +722,23 @@ class MasterKempuModel extends Model
     }
 
     /**
+     * Ubah pesan "Flow Salah! Kempu belum scan X..." menjadi saran lanjutan "Silakan lanjutkan ke tahap X..."
+     */
+    public static function formatNextStepSuggestion(?string $currentStatus, ?string $currentLocation = null): ?string
+    {
+        $flowMsg = self::getNextRequiredStepMessage($currentStatus, $currentLocation);
+        if (!$flowMsg) {
+            return null;
+        }
+
+        if (str_starts_with($flowMsg, 'Flow Salah! Kempu belum scan ')) {
+            return 'Silakan lanjutkan ke tahap ' . substr($flowMsg, strlen('Flow Salah! Kempu belum scan '));
+        }
+
+        return null;
+    }
+
+    /**
      * Resolusi URL foto Filling Kempu dari path tersimpan di DB.
      * - Prefix "production:" -> file fisik disimpan di storage public repo production (PRODUCTION_URL/storage/...)
      * - Full URL http(s)://  -> langsung dikembalikan apa adanya

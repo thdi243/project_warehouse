@@ -1017,12 +1017,18 @@ class KempuQcController extends Controller
                 }
 
                 if (!$hasValidPrev) {
-                    // Kecualikan jika status adalah status internal QC PM yang sedang berjalan (QC_PM_PENDING / QC_PM_HOLD)
+                    // Kecualikan jika status adalah status internal QC PM yang sedang berjalan (QC_PM_PENDING / QC_PM_HOLD / QC_PM_RELEASE)
                     $qcPmInternalStatuses = [
                         MasterKempuModel::STATUS_QC_PM_PENDING,
                         MasterKempuModel::STATUS_QC_PM_HOLD,
+                        MasterKempuModel::STATUS_QC_PM_RELEASE,
+                        MasterKempuModel::STATUS_QC_PM_PASSED,
                         'QC_PM_PENDING',
                         'QC_PM_HOLD',
+                        'QC_PM_RELEASE',
+                        'QC_PM_PASSED',
+                        'QC PM Release',
+                        'QC PM Passed',
                     ];
                     $isInternalQcPm = false;
                     foreach ($qcPmInternalStatuses as $st) {
@@ -1032,7 +1038,24 @@ class KempuQcController extends Controller
                         }
                     }
 
-                    if (!$isInternalQcPm) {
+                    // Pada mode QC PM normal (bukan Force), biarkan kempu yang sudah melangkah melewati QC PM
+                    // (WPM Out / Produksi / WFG) diteruskan ke pesan duplikat/already-passed di bawah.
+                    $cleanForPmGuard = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '_', $currentStatus));
+                    $isAlreadyPastQcPmNormal = ($qcType === 'qc-pm') && (
+                        in_array($cleanForPmGuard, [
+                            'WPM_TRANSFER_OUT_TO_PROD',
+                            'WPM_TRANSFER_OUT_PROD',
+                            'IN_TRANSIT_PRODUKSI',
+                            'WFG_TRANSFER_IN_FROM_PROD',
+                            'WFG_TRANSFER_IN_PROD',
+                            'WFG_RECEIVED',
+                        ], true) ||
+                        str_starts_with($cleanForPmGuard, 'PROD_') ||
+                        str_starts_with($cleanForPmGuard, 'QC_PRE_CUCI_') ||
+                        str_starts_with($cleanForPmGuard, 'QC_AFTER_FILLING_')
+                    );
+
+                    if (!$isInternalQcPm && !$isAlreadyPastQcPmNormal) {
                         $requiredStatusLabel = MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS);
                         $currentStatusLabel  = MasterKempuModel::formatStatusLabel($currentStatus);
                         return [
@@ -1066,8 +1089,10 @@ class KempuQcController extends Controller
         }
 
         // 5. Cek Duplikat Scan & Alur Khusus per Tipe QC
-        $cleanStatus = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '_', $currentStatus));
-        $cleanLoc    = strtoupper(trim($currentLocation));
+        $cleanStatus        = strtoupper(preg_replace('/[^a-zA-Z0-9]/', '_', $currentStatus));
+        $cleanLoc           = strtoupper(trim($currentLocation));
+        $nextStepSuggestion = MasterKempuModel::formatNextStepSuggestion($currentStatus, $currentLocation);
+        $nextSuffix         = $nextStepSuggestion ? " {$nextStepSuggestion}" : '';
 
         // a. Cek Duplikat di QC Pre Cuci (Cek Incoming & Pre Cuci)
         if (in_array($qcType, ['qc-pre-cuci', 'qc-proses'])) {
@@ -1085,7 +1110,7 @@ class KempuQcController extends Controller
             if ($isPreCuciDone) {
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan Cek Incoming & Pre Cuci (Lolos/Release). Silakan lanjutkan ke tahap Cuci Kempu di Produksi.",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan Cek Incoming & Pre Cuci (Lolos/Release). Silakan lanjutkan ke tahap Cuci Kempu oleh Tim Produksi.",
                 ];
             }
 
@@ -1098,7 +1123,7 @@ class KempuQcController extends Controller
                 $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap Cek Incoming & Pre Cuci (Status saat ini: '{$currentStatusLabel}').",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap Cek Incoming & Pre Cuci (Status saat ini: '{$currentStatusLabel}').{$nextSuffix}",
                 ];
             }
         }
@@ -1117,14 +1142,14 @@ class KempuQcController extends Controller
             if ($isAfterFillingDone) {
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC After Filling (Lolos/Release). Silakan lanjutkan ke tahap Transfer Out to WFG di Produksi.",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC After Filling (Lolos/Release). Silakan lanjutkan ke tahap Transfer Out to WFG oleh Tim Produksi.",
                 ];
             }
 
             if (in_array($cleanStatus, ['QC_AFTER_FILLING_REPRO', 'AFTER_FILLING_REPRO', 'AFTER_FILLING_REPRO_PRODUK_REJECT'])) {
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah berstatus Repro di After Filling. Silakan proses Repro Kempu di bagian Produksi.",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC After Filling (Keputusan: Repro). Silakan lanjutkan ke tahap Repro Kempu oleh Tim Produksi.",
                 ];
             }
 
@@ -1143,7 +1168,7 @@ class KempuQcController extends Controller
                 $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC After Filling (Status saat ini: '{$currentStatusLabel}').",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC After Filling (Status saat ini: '{$currentStatusLabel}').{$nextSuffix}",
                 ];
             }
         }
@@ -1163,24 +1188,32 @@ class KempuQcController extends Controller
             if ($isPmDone) {
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC PM (Lolos/Release). Silakan lanjutkan ke tahap Transfer Out To Produksi di WPM.",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC PM (Lolos/Release). Silakan lanjutkan ke tahap Transfer Out To Produksi oleh Tim WPM.",
                 ];
             }
 
             if (
                 in_array($cleanStatus, [
                     'WPM_TRANSFER_OUT_TO_PROD',
+                    'WPM_TRANSFER_OUT_PROD',
                     'IN_TRANSIT_PRODUKSI',
                     'PROD_TRANSFER_IN_FROM_WPM',
                     'PROD_TRANSFER_IN_WPM',
                     'QC_PRE_CUCI_PENDING',
+                    'WFG_TRANSFER_IN_FROM_PROD',
+                    'WFG_TRANSFER_IN_PROD',
+                    'WFG_RECEIVED',
                 ]) ||
-                $cleanLoc === strtoupper(MasterKempuModel::LOC_PRODUKSI)
+                str_starts_with($cleanStatus, 'PROD_') ||
+                str_starts_with($cleanStatus, 'QC_PRE_CUCI_') ||
+                str_starts_with($cleanStatus, 'QC_AFTER_FILLING_') ||
+                $cleanLoc === strtoupper(MasterKempuModel::LOC_PRODUKSI) ||
+                $cleanLoc === strtoupper(MasterKempuModel::LOC_WFG)
             ) {
                 $currentStatusLabel = MasterKempuModel::formatStatusLabel($currentStatus);
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC PM (Status saat ini: '{$currentStatusLabel}').",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah melewati tahap QC PM (Status saat ini: '{$currentStatusLabel}').{$nextSuffix}",
                 ];
             }
         }
@@ -1190,14 +1223,14 @@ class KempuQcController extends Controller
             if (in_array($cleanStatus, ['PROD_REPRO_KEMPU', 'REPRO', 'QC_RETUR_REPRO_PRODUKSI'])) {
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC Retur (Keputusan: Repro). Silakan lanjutkan proses Repro Kempu di Produksi.",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC Retur (Keputusan: Repro). Silakan lanjutkan ke tahap Repro Kempu oleh Tim Produksi.",
                 ];
             }
 
             if (in_array($cleanStatus, ['ENG_REPAIR', 'REPAIR', 'QC_RETUR_REJECT_WORKSHOP'])) {
                 return [
                     'valid'   => false,
-                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC Retur (Keputusan: Reject Workshop). Menunggu perbaikan Tim Engineering.",
+                    'message' => "Flow Salah! Kempu {$idKempu} sudah scan QC Retur (Keputusan: Reject Workshop). Silakan lanjutkan ke tahap Repair oleh Tim Engineering.",
                 ];
             }
         }
