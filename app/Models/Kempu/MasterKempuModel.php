@@ -652,8 +652,8 @@ class MasterKempuModel extends Model
 
         // 9. Transfer Out to Produksi (In Transit dari WPM ke Produksi)
         if (
-            in_array($clean, ['WPM_TRANSFER_OUT_TO_PROD', 'WPM_TRANSFER_OUT_FROM_PROD', 'IN_TRANSIT_PRODUKSI', 'TRANSFER_OUT_TO_PRODUKSI']) ||
-            (str_contains($clean, 'TRANSFER_OUT') && (str_contains($clean, 'PROD') || str_contains($clean, 'PRODUKSI')))
+            in_array($clean, ['WPM_TRANSFER_OUT_TO_PROD', 'WPM_TRANSFER_OUT_FROM_PROD', 'WPM_TRANSFER_OUT_PROD', 'IN_TRANSIT_PRODUKSI', 'TRANSFER_OUT_TO_PRODUKSI']) ||
+            (!str_contains($clean, 'WFG') && str_contains($clean, 'TRANSFER_OUT') && (str_contains($clean, 'TO_PROD') || str_contains($clean, 'TO_PRODUKSI')))
         ) {
             return "Flow Salah! Kempu belum scan Transfer In from WPM oleh Tim Produksi.";
         }
@@ -661,7 +661,7 @@ class MasterKempuModel extends Model
         // 10. Transfer In from WPM (Sudah diterima di Produksi, belum Pre Cuci)
         if (
             in_array($clean, ['PROD_TRANSFER_IN_FROM_WPM', 'PROD_TRANSFER_IN_WPM', 'PROD_RECEIVED', 'TRANSFER_IN_FROM_WPM', 'QC_PRE_CUCI_PENDING']) ||
-            (str_contains($clean, 'TRANSFER_IN') && str_contains($clean, 'WPM')) ||
+            (!str_contains($clean, 'PAS') && str_contains($clean, 'TRANSFER_IN') && str_contains($clean, 'FROM_WPM')) ||
             str_contains($clean, 'PRE_CUCI_PENDING')
         ) {
             return "Flow Salah! Kempu belum scan QC Pre Cuci oleh Tim QC.";
@@ -691,17 +691,7 @@ class MasterKempuModel extends Model
             return "Flow Salah! Kempu belum menyelesaikan Filling Kempu (masih Draft) oleh Tim Produksi.";
         }
 
-        // 13. Selesai Filling Kempu -> lanjut ke QC After Filling
-        if (
-            in_array($clean, ['PROD_FILLING_KEMPU', 'SCAN1_FILLED', 'SCAN_1_FILLED', 'SCAN_1_FILLING_KEMPU', 'QC_AFTER_FILLING_PENDING']) ||
-            str_contains($clean, 'FILLING') ||
-            str_contains($clean, 'SCAN1') ||
-            str_contains($clean, 'SCAN_1')
-        ) {
-            return "Flow Salah! Kempu belum scan QC After Filling oleh Tim QC.";
-        }
-
-        // 14. Lolos QC After Filling (Siap dikirim ke WFG)
+        // 14. Lolos QC After Filling (Siap dikirim ke WFG — cek sebelum rule general FILLING)
         if (
             in_array($clean, ['QC_AFTER_FILLING_RELEASE', 'QC_AFTER_FILLING_PASSED', 'RELEASE_QC_AFTER_FILLING']) ||
             (str_contains($clean, 'AFTER_FILLING') && (str_contains($clean, 'RELEASE') || str_contains($clean, 'PASSED') || str_contains($clean, 'LOLOS')))
@@ -709,26 +699,36 @@ class MasterKempuModel extends Model
             return "Flow Salah! Kempu belum scan Transfer Out to WFG oleh Tim Produksi.";
         }
 
+        // 13. Selesai Filling Kempu -> lanjut ke QC After Filling
+        if (
+            in_array($clean, ['PROD_FILLING_KEMPU', 'SCAN1_FILLED', 'SCAN_1_FILLED', 'SCAN_1_FILLING_KEMPU', 'QC_AFTER_FILLING_PENDING']) ||
+            (str_contains($clean, 'FILLING') && !str_contains($clean, 'AFTER_FILLING')) ||
+            str_contains($clean, 'SCAN1') ||
+            str_contains($clean, 'SCAN_1')
+        ) {
+            return "Flow Salah! Kempu belum scan QC After Filling oleh Tim QC.";
+        }
+
         // 15. Transfer Out to WFG (In Transit dari Produksi ke WFG)
         if (
-            in_array($clean, ['PROD_TRANSFER_OUT_TO_WFG', 'PROD_TRANSFER_OUT_FROM_WFG', 'IN_TRANSIT_WFG', 'TRANSFER_OUT_TO_WFG']) ||
-            (str_contains($clean, 'TRANSFER_OUT') && str_contains($clean, 'WFG'))
+            in_array($clean, ['PROD_TRANSFER_OUT_TO_WFG', 'PROD_TRANSFER_OUT_FROM_WFG', 'PROD_TRANSFER_OUT_WFG', 'IN_TRANSIT_WFG', 'TRANSFER_OUT_TO_WFG']) ||
+            (!str_contains($clean, 'PAS') && str_contains($clean, 'TRANSFER_OUT') && str_contains($clean, 'TO_WFG'))
         ) {
             return "Flow Salah! Kempu belum scan Transfer In from Produksi oleh Tim WFG.";
         }
 
         // 16. Transfer In from Produksi (Diterima di WFG, siap dikirim ke PAS)
         if (
-            in_array($clean, ['WFG_TRANSFER_IN_FROM_PROD', 'WFG_RECEIVED', 'TRANSFER_IN_FROM_PRODUKSI', 'PICKING_FG']) ||
-            (str_contains($clean, 'TRANSFER_IN') && (str_contains($clean, 'PROD') || str_contains($clean, 'PRODUKSI')) && !str_contains($clean, 'WPM'))
+            in_array($clean, ['WFG_TRANSFER_IN_FROM_PROD', 'WFG_TRANSFER_IN_PROD', 'WFG_RECEIVED', 'TRANSFER_IN_FROM_PRODUKSI', 'PICKING_FG']) ||
+            (str_contains($clean, 'TRANSFER_IN') && (str_contains($clean, 'FROM_PROD') || str_contains($clean, 'FROM_PRODUKSI')))
         ) {
             return "Flow Salah! Kempu belum scan Transfer Out to PAS oleh Tim WFG.";
         }
 
         // 17. Transfer Out to PAS (In Transit dari WFG ke Warehouse PAS)
         if (
-            in_array($clean, ['WFG_TRANSFER_OUT_TO_PAS', 'IN_TRANSIT_PAS', 'TRANSFER_OUT_TO_PAS']) ||
-            (str_contains($clean, 'TRANSFER_OUT') && str_contains($clean, 'PAS'))
+            in_array($clean, ['WFG_TRANSFER_OUT_TO_PAS', 'WFG_TRANSFER_OUT_PAS', 'IN_TRANSIT_PAS', 'TRANSFER_OUT_TO_PAS']) ||
+            (str_contains($clean, 'TRANSFER_OUT') && str_contains($clean, 'TO_PAS'))
         ) {
             return "Flow Salah! Kempu belum scan Transfer in From BAS oleh Tim PAS.";
         }
@@ -736,7 +736,7 @@ class MasterKempuModel extends Model
         // 18. Transfer In from BAS (Diterima di Warehouse PAS, siap kirim balik ke BAS kosong)
         if (
             in_array($clean, ['PAS_TRANSFER_IN_FROM_BAS', 'PAS_RECEIVED', 'TRANSFER_IN_FROM_BAS']) ||
-            (str_contains($clean, 'PAS') && str_contains($clean, 'TRANSFER_IN'))
+            (str_contains($clean, 'TRANSFER_IN') && str_contains($clean, 'FROM_BAS'))
         ) {
             return "Flow Salah! Kempu belum scan Transfer in From PAS oleh Tim WPM.";
         }
@@ -744,7 +744,7 @@ class MasterKempuModel extends Model
         // 19. Transfer Out to BAS (In Transit kempu kosong dari PAS kembali ke BAS WPM)
         if (
             in_array($clean, ['PAS_TRANSFER_OUT_TO_BAS', 'IN_TRANSIT_WPM', 'TRANSFER_OUT_TO_BAS']) ||
-            (str_contains($clean, 'PAS') && str_contains($clean, 'TRANSFER_OUT'))
+            (str_contains($clean, 'TRANSFER_OUT') && str_contains($clean, 'TO_BAS'))
         ) {
             return "Flow Salah! Kempu belum scan Transfer In From PAS oleh Tim WPM.";
         }
@@ -752,7 +752,7 @@ class MasterKempuModel extends Model
         // 20. Transfer In from PAS (Telah diterima kembali di WPM, menunggu QC PM)
         if (
             in_array($clean, ['WPM_TRANSFER_IN_FROM_PAS', 'WPM_TRANSFER_IN_PAS', 'TRANSFER_IN_FROM_PAS']) ||
-            (str_contains($clean, 'WPM') && str_contains($clean, 'PAS'))
+            (str_contains($clean, 'TRANSFER_IN') && str_contains($clean, 'FROM_PAS'))
         ) {
             return "Flow Salah! Kempu belum scan QC PM oleh Tim QC.";
         }
