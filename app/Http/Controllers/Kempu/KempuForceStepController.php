@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kempu;
 
 use App\Http\Controllers\Controller;
+use App\Models\Kempu\KempuCycleFillingModel;
 use App\Models\Kempu\KempuTrackingHistoryModel;
 use App\Models\Kempu\MasterKempuModel;
 use Carbon\Carbon;
@@ -10,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -975,5 +977,698 @@ class KempuForceStepController extends Controller
             'new_reused'       => $newReused,
             'condition'        => $newCondition,
         ];
+    }
+
+    /**
+     * Halaman Rollback Step & Update Foto Filling Kempu Langsung (Admin Only).
+     */
+    public function rollbackPhotosIndex(Request $request)
+    {
+        $this->authorizeAdmin($request);
+
+        return view('kempu.admin_force.rollback_photos');
+    }
+
+    /**
+     * Resolusi status & lokasi target dari 1 baris history tracking kempu.
+     */
+    public static function resolveStateFromHistory(KempuTrackingHistoryModel $h): array
+    {
+        $meta = is_array($h->metadata) ? $h->metadata : [];
+        $reused = (int) ($h->reused_count ?? 0);
+        $condition = $h->condition ?: 'OK';
+        $noPo = $meta['no_po'] ?? null;
+
+        if (!empty($meta['new_status'])) {
+            return [
+                'status'       => (string) $meta['new_status'],
+                'location'     => (string) ($meta['new_location'] ?? $h->to_location ?: MasterKempuModel::LOC_WPM),
+                'reused_count' => $reused,
+                'condition'    => $condition,
+                'no_po'        => $noPo,
+            ];
+        }
+
+        $actionUpper = strtoupper(trim((string) $h->action));
+        $resultUpper = strtoupper(trim((string) $h->action_result));
+        $stageUpper  = strtoupper(trim((string) $h->stage));
+        $toLocUpper  = strtoupper(trim((string) $h->to_location));
+
+        $resolvedStatus = null;
+        $resolvedLoc = $h->to_location ?: MasterKempuModel::LOC_WPM;
+
+        if (str_contains($actionUpper, 'SCRAP') || $resultUpper === 'SCRAPPED' || $resultUpper === 'BA_SCRAP') {
+            $resolvedStatus = MasterKempuModel::STATUS_SCRAPPED;
+            $resolvedLoc = MasterKempuModel::LOC_SCRAP;
+        } elseif (str_contains($actionUpper, 'EXPIRED CUCI')) {
+            $resolvedStatus = MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING;
+            $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+        } elseif ($stageUpper === 'ENG' || str_contains($actionUpper, 'REPAIR')) {
+            if ($resultUpper === 'BISA_REPAIR') {
+                $resolvedStatus = MasterKempuModel::STATUS_QC_PM_PENDING;
+                $resolvedLoc = MasterKempuModel::LOC_WPM;
+            } elseif ($resultUpper === 'TIDAK_BISA_REPAIR') {
+                $resolvedStatus = MasterKempuModel::STATUS_ENG_SCRAP_PROD;
+                $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+            } else {
+                $resolvedStatus = MasterKempuModel::STATUS_ENG_REPAIR;
+                $resolvedLoc = MasterKempuModel::LOC_ENG;
+            }
+        } elseif ($stageUpper === 'QC_PM' || str_contains($actionUpper, 'QC PM')) {
+            if (in_array($resultUpper, ['OK', 'RELEASE', 'PASSED'], true)) {
+                $resolvedStatus = MasterKempuModel::STATUS_QC_PM_RELEASE;
+                $resolvedLoc = MasterKempuModel::LOC_WPM;
+            } elseif ($resultUpper === 'HOLD') {
+                $resolvedStatus = MasterKempuModel::STATUS_QC_PM_HOLD;
+                $resolvedLoc = MasterKempuModel::LOC_WPM;
+            } elseif (in_array($resultUpper, ['NOT_OK', 'REJECT'], true)) {
+                $resolvedStatus = MasterKempuModel::STATUS_ENG_REPAIR;
+                $resolvedLoc = MasterKempuModel::LOC_ENG;
+            } else {
+                $resolvedStatus = MasterKempuModel::STATUS_QC_PM_PENDING;
+                $resolvedLoc = MasterKempuModel::LOC_QC_PM;
+            }
+        } elseif ($stageUpper === 'WPM') {
+            if (str_contains($actionUpper, 'TRANSFER OUT')) {
+                $resolvedStatus = MasterKempuModel::STATUS_WPM_TRANSFER_OUT_PROD;
+                $resolvedLoc = MasterKempuModel::LOC_IN_TRANSIT;
+            } elseif (str_contains($actionUpper, 'TRANSFER IN')) {
+                $resolvedStatus = MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS;
+                $resolvedLoc = MasterKempuModel::LOC_WPM;
+            } elseif (str_contains($actionUpper, 'GR') || str_contains($actionUpper, 'REGISTR')) {
+                $resolvedStatus = MasterKempuModel::STATUS_QC_PM_PENDING;
+                $resolvedLoc = MasterKempuModel::LOC_WPM;
+            }
+        } elseif ($stageUpper === 'QC_PROSES' || str_contains($actionUpper, 'PRE CUCI') || str_contains($actionUpper, 'AFTER FILLING') || str_contains($actionUpper, 'RETUR')) {
+            if (str_contains($actionUpper, 'PRE CUCI') || str_contains($actionUpper, 'INCOMING')) {
+                if (in_array($resultUpper, ['OK', 'RELEASE', 'PASSED'], true)) {
+                    $resolvedStatus = MasterKempuModel::STATUS_QC_PRE_CUCI_RELEASE;
+                    $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+                } elseif ($resultUpper === 'HOLD') {
+                    $resolvedStatus = MasterKempuModel::STATUS_QC_PRE_CUCI_HOLD;
+                    $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+                } elseif (in_array($resultUpper, ['NOT_OK', 'REJECT'], true)) {
+                    $resolvedStatus = MasterKempuModel::STATUS_ENG_REPAIR;
+                    $resolvedLoc = MasterKempuModel::LOC_ENG;
+                }
+            } elseif (str_contains($actionUpper, 'AFTER FILLING')) {
+                if (in_array($resultUpper, ['OK', 'RELEASE', 'PASSED'], true)) {
+                    $resolvedStatus = MasterKempuModel::STATUS_QC_AFTER_FILLING_RELEASE;
+                    $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+                } elseif ($resultUpper === 'HOLD') {
+                    $resolvedStatus = MasterKempuModel::STATUS_QC_AFTER_FILLING_HOLD;
+                    $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+                } elseif ($resultUpper === 'REPRO') {
+                    $resolvedStatus = MasterKempuModel::STATUS_QC_AFTER_FILLING_REPRO;
+                    $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+                } elseif (in_array($resultUpper, ['NOT_OK', 'REJECT'], true)) {
+                    $resolvedStatus = MasterKempuModel::STATUS_ENG_REPAIR;
+                    $resolvedLoc = MasterKempuModel::LOC_ENG;
+                }
+            } elseif (str_contains($actionUpper, 'RETUR')) {
+                if ($resultUpper === 'REPRO') {
+                    $resolvedStatus = MasterKempuModel::STATUS_PROD_REPRO_KEMPU;
+                    $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+                } else {
+                    $resolvedStatus = MasterKempuModel::STATUS_ENG_REPAIR;
+                    $resolvedLoc = MasterKempuModel::LOC_ENG;
+                }
+            }
+        } elseif ($stageUpper === 'PRODUKSI') {
+            if (str_contains($actionUpper, 'TRANSFER IN FROM WPM')) {
+                $resolvedStatus = MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING;
+                $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+            } elseif (str_contains($actionUpper, 'CUCI KEMPU')) {
+                $resolvedStatus = MasterKempuModel::STATUS_PROD_CUCI_KEMPU;
+                $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+            } elseif (str_contains($actionUpper, 'FILLING') || str_contains($actionUpper, 'SCAN 1')) {
+                $resolvedStatus = ($resultUpper === 'DRAFT')
+                    ? MasterKempuModel::STATUS_PROD_FILLING_DRAFT
+                    : MasterKempuModel::STATUS_PROD_FILLING_KEMPU;
+                $resolvedLoc = MasterKempuModel::LOC_PRODUKSI;
+            } elseif (str_contains($actionUpper, 'TRANSFER OUT TO WFG')) {
+                $resolvedStatus = MasterKempuModel::STATUS_PROD_TRANSFER_OUT_WFG;
+                $resolvedLoc = MasterKempuModel::LOC_IN_TRANSIT;
+            } elseif (str_contains($actionUpper, 'REPRO')) {
+                $resolvedStatus = MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING;
+                $resolvedLoc = MasterKempuModel::LOC_QC_PROSES;
+            }
+        } elseif ($stageUpper === 'WFG') {
+            if (str_contains($actionUpper, 'TRANSFER IN FROM PRODUKSI')) {
+                $resolvedStatus = MasterKempuModel::STATUS_WFG_TRANSFER_IN_PROD;
+                $resolvedLoc = MasterKempuModel::LOC_WFG;
+            } elseif (str_contains($actionUpper, 'TRANSFER OUT TO PAS')) {
+                $resolvedStatus = MasterKempuModel::STATUS_WFG_TRANSFER_OUT_PAS;
+                $resolvedLoc = MasterKempuModel::LOC_IN_TRANSIT;
+            } elseif (str_contains($actionUpper, 'RETUR FROM PAS')) {
+                $resolvedStatus = MasterKempuModel::STATUS_WFG_RETUR_FROM_PAS;
+                $resolvedLoc = MasterKempuModel::LOC_WFG;
+            }
+        } elseif ($stageUpper === 'PAS') {
+            if (str_contains($actionUpper, 'TRANSFER IN')) {
+                $resolvedStatus = MasterKempuModel::STATUS_PAS_TRANSFER_IN_BAS;
+                $resolvedLoc = MasterKempuModel::LOC_PAS;
+            } elseif (str_contains($actionUpper, 'TRANSFER OUT')) {
+                $resolvedStatus = MasterKempuModel::STATUS_PAS_TRANSFER_OUT_BAS;
+                $resolvedLoc = MasterKempuModel::LOC_IN_TRANSIT;
+            }
+        }
+
+        if ($resolvedStatus === null && $toLocUpper !== '') {
+            $resolvedLoc = $h->to_location;
+        }
+
+        return [
+            'status'       => $resolvedStatus,
+            'location'     => $resolvedLoc,
+            'reused_count' => $reused,
+            'condition'    => $condition,
+            'no_po'        => $noPo,
+        ];
+    }
+
+    /**
+     * Lookup data lengkap Kempu (status, history untuk rollback, & daftar siklus foto filling).
+     */
+    public function rollbackPhotosLookup(Request $request)
+    {
+        $this->authorizeAdmin($request);
+
+        $request->validate([
+            'code' => 'required|string|max:120',
+        ]);
+
+        $code = strtoupper(trim((string) $request->input('code')));
+
+        $kempu = MasterKempuModel::withTrashed()
+            ->with('main')
+            ->where('id_kempu', $code)
+            ->orWhere('rfid', $code)
+            ->first();
+
+        if (!$kempu) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Kempu dengan ID / RFID '{$code}' tidak ditemukan di Master Kempu.",
+            ], 404);
+        }
+
+        $main = $kempu->main;
+        $currentStatus = $main?->current_status ?? MasterKempuModel::STATUS_QC_PM_PENDING;
+        $currentLocation = $main?->current_location ?? MasterKempuModel::LOC_WPM;
+        $currentReused = (int) ($main?->reused_count ?? 0);
+
+        $histories = KempuTrackingHistoryModel::with('createdBy:id,username,nama_lengkap')
+            ->where(function ($q) use ($kempu) {
+                $q->where('kempu_master_id', $kempu->id)
+                    ->orWhere('id_kempu', $kempu->id_kempu);
+            })
+            ->latest('id')
+            ->take(20)
+            ->get()
+            ->map(function (KempuTrackingHistoryModel $h) {
+                $meta = is_array($h->metadata) ? $h->metadata : [];
+                $resolved = self::resolveStateFromHistory($h);
+                $oldStatus = $meta['old_status'] ?? null;
+
+                return [
+                    'id'                   => $h->id,
+                    'time'                 => $h->created_at ? $h->created_at->format('d/m/Y H:i:s') : '-',
+                    'stage'                => $h->stage,
+                    'action'               => $h->action,
+                    'action_result'        => $h->action_result ?: 'OK',
+                    'from_location'        => $h->from_location ?: '-',
+                    'to_location'          => $h->to_location ?: '-',
+                    'reused_count'         => (int) ($h->reused_count ?? 0),
+                    'condition'            => $h->condition ?: 'OK',
+                    'operator'             => $h->operator_display_name,
+                    'notes'                => $h->notes ?: '-',
+                    'resolved_status'      => $resolved['status'],
+                    'resolved_status_label'=> $resolved['status'] ? MasterKempuModel::formatStatusLabel($resolved['status']) : '-',
+                    'resolved_location'    => $resolved['location'],
+                    'old_status'           => $oldStatus,
+                    'old_status_label'     => $oldStatus ? MasterKempuModel::formatStatusLabel($oldStatus) : null,
+                    'old_location'         => $meta['old_location'] ?? null,
+                    'old_reused'           => isset($meta['old_reused']) ? (int) $meta['old_reused'] : null,
+                    'can_rollback'         => !empty($resolved['status']),
+                ];
+            })
+            ->values();
+
+        // Daftar siklus filling untuk edit foto langsung (termasuk siklus saat ini jika belum ada di tabel)
+        $cycles = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
+            ->orderByDesc('reused_count')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function (KempuCycleFillingModel $c) {
+                return [
+                    'id'           => $c->id,
+                    'reused_count' => (int) $c->reused_count,
+                    'no_po'        => $c->no_po ?? '',
+                    'is_draft'     => (bool) $c->is_draft,
+                    'filled_at'    => $c->filled_at ? $c->filled_at->format('d/m/Y H:i') : '-',
+                    'photo_urls'   => $c->photo_urls,
+                ];
+            })
+            ->values()
+            ->toArray();
+
+        $hasCurrentCycle = collect($cycles)->contains(fn($c) => (int) $c['reused_count'] === $currentReused);
+        if (!$hasCurrentCycle) {
+            array_unshift($cycles, [
+                'id'           => null,
+                'reused_count' => $currentReused,
+                'no_po'        => $main?->no_po ?? '',
+                'is_draft'     => false,
+                'filled_at'    => '-',
+                'photo_urls'   => [
+                    'foto_before_1' => MasterKempuModel::resolvePhotoUrl($main?->foto_before_1 ?: $main?->foto_1),
+                    'foto_before_2' => MasterKempuModel::resolvePhotoUrl($main?->foto_before_2 ?: $main?->foto_2),
+                    'foto_before_3' => MasterKempuModel::resolvePhotoUrl($main?->foto_before_3 ?: $main?->foto_3),
+                    'foto_before_4' => MasterKempuModel::resolvePhotoUrl($main?->foto_before_4 ?: $main?->foto_4),
+                    'foto_after_1'  => MasterKempuModel::resolvePhotoUrl($main?->foto_after_1),
+                    'foto_after_2'  => MasterKempuModel::resolvePhotoUrl($main?->foto_after_2),
+                    'foto_after_3'  => MasterKempuModel::resolvePhotoUrl($main?->foto_after_3),
+                    'foto_after_4'  => MasterKempuModel::resolvePhotoUrl($main?->foto_after_4),
+                ],
+            ]);
+        }
+
+        return response()->json([
+            'status' => true,
+            'data'   => [
+                'id'               => $kempu->id,
+                'id_kempu'         => $kempu->id_kempu,
+                'rfid'             => $kempu->rfid ?: '-',
+                'master_status'    => $kempu->status,
+                'is_trashed'       => $kempu->trashed(),
+                'current_location' => $currentLocation,
+                'current_status'   => $currentStatus,
+                'status_label'     => MasterKempuModel::formatStatusLabel($currentStatus),
+                'reused_count'     => $currentReused,
+                'max_reused'       => (int) ($main?->max_reused ?? 21),
+                'condition'        => $main?->condition ?? 'OK',
+                'no_po'            => $main?->no_po ?? '',
+                'last_scanned_at'  => $main?->last_scanned_at ? $main->last_scanned_at->format('d/m/Y H:i:s') : '-',
+                'last_action'      => $main?->last_action ?? '-',
+                'histories'        => $histories,
+                'cycles'           => $cycles,
+            ],
+        ]);
+    }
+
+    /**
+     * Eksekusi Rollback Step Kempu ke titik riwayat tertentu atau Undo Step terakhir (Admin Only).
+     */
+    public function executeRollback(Request $request)
+    {
+        $this->authorizeAdmin($request);
+
+        $validated = $request->validate([
+            'id_kempu'   => 'required|string|max:120',
+            'history_id' => 'required|integer',
+            'mode'       => 'nullable|in:at_log,undo_last',
+            'notes'      => 'nullable|string|max:500',
+        ]);
+
+        $code = strtoupper(trim((string) $validated['id_kempu']));
+        $mode = $validated['mode'] ?? 'at_log';
+        $customNotes = trim((string) ($validated['notes'] ?? ''));
+
+        $kempu = MasterKempuModel::withTrashed()
+            ->with('main')
+            ->where('id_kempu', $code)
+            ->orWhere('rfid', $code)
+            ->first();
+
+        if (!$kempu) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Kempu '{$code}' tidak ditemukan.",
+            ], 404);
+        }
+
+        $history = KempuTrackingHistoryModel::where('id', $validated['history_id'])
+            ->where(function ($q) use ($kempu) {
+                $q->where('kempu_master_id', $kempu->id)
+                    ->orWhere('id_kempu', $kempu->id_kempu);
+            })
+            ->first();
+
+        if (!$history) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Data riwayat history untuk rollback tidak ditemukan.',
+            ], 404);
+        }
+
+        $main = $kempu->main;
+        $oldStatus = $main?->current_status ?? MasterKempuModel::STATUS_QC_PM_PENDING;
+        $oldLocation = $main?->current_location ?? MasterKempuModel::LOC_WPM;
+        $oldReused = (int) ($main?->reused_count ?? 0);
+
+        $meta = is_array($history->metadata) ? $history->metadata : [];
+
+        if ($mode === 'undo_last' && !empty($meta['old_status'])) {
+            $targetStatus = (string) $meta['old_status'];
+            $targetLocation = (string) ($meta['old_location'] ?? $history->from_location ?: $oldLocation);
+            $targetReused = isset($meta['old_reused']) ? (int) $meta['old_reused'] : $oldReused;
+            $targetCondition = $main?->condition ?? 'OK';
+            $targetNoPo = null;
+        } else {
+            $resolved = self::resolveStateFromHistory($history);
+            if (empty($resolved['status'])) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Titik history ini tidak memiliki informasi status target yang dapat di-rollback. Silakan pilih titik history lain atau gunakan Force Step.',
+                ], 422);
+            }
+            $targetStatus = $resolved['status'];
+            $targetLocation = $resolved['location'] ?: $oldLocation;
+            $targetReused = max(0, min(21, (int) $resolved['reused_count']));
+            $targetCondition = $resolved['condition'] ?: 'OK';
+            $targetNoPo = $resolved['no_po'];
+        }
+
+        $user = Auth::user();
+        $userId = $user?->id;
+        $userName = $user?->nama_lengkap ?? $user?->username ?? 'Admin';
+        $actionLabel = mb_substr('[ROLLBACK] ' . MasterKempuModel::formatStatusLabel($targetStatus), 0, 50);
+
+        $result = DB::transaction(function () use (
+            $kempu,
+            $main,
+            $history,
+            $mode,
+            $oldStatus,
+            $oldLocation,
+            $oldReused,
+            $targetStatus,
+            $targetLocation,
+            $targetReused,
+            $targetCondition,
+            $targetNoPo,
+            $actionLabel,
+            $customNotes,
+            $userId,
+            $userName
+        ) {
+            if ($targetStatus !== MasterKempuModel::STATUS_SCRAPPED && $kempu->trashed()) {
+                $kempu->restore();
+                $kempu->status = 'active';
+                $kempu->saveQuietly();
+                $kempu->refresh();
+                $main = $kempu->main;
+            } elseif ($targetStatus !== MasterKempuModel::STATUS_SCRAPPED && in_array(strtolower((string) $kempu->status), ['scrap', 'damaged', 'nonaktif'], true)) {
+                $kempu->status = 'active';
+                $kempu->saveQuietly();
+            } elseif ($targetStatus === MasterKempuModel::STATUS_SCRAPPED) {
+                $kempu->status = 'scrap';
+                $kempu->saveQuietly();
+            }
+
+            $mainUpdate = [
+                'current_status'   => $targetStatus,
+                'current_location' => $targetLocation,
+                'reused_count'     => $targetReused,
+                'condition'        => $targetCondition,
+                'last_scanned_at'  => now(),
+                'last_action'      => $actionLabel,
+            ];
+            if (!empty($targetNoPo)) {
+                $mainUpdate['no_po'] = $targetNoPo;
+            }
+
+            if (!$main) {
+                $kempu->main()->create(array_merge([
+                    'id_kempu'   => $kempu->id_kempu,
+                    'max_reused' => 21,
+                ], $mainUpdate));
+            } else {
+                $main->update($mainUpdate);
+            }
+
+            $kempu->load('main');
+
+            $notesText = "Rollback Step Admin ({$userName}) dari history #{$history->id} ({$history->action}) | "
+                . MasterKempuModel::formatStatusLabel($oldStatus) . ' -> ' . MasterKempuModel::formatStatusLabel($targetStatus)
+                . " | Reused: {$oldReused}x -> {$targetReused}x"
+                . ($customNotes !== '' ? " | Catatan: {$customNotes}" : '');
+
+            $kempu->recordTracking(
+                stage: 'ADMIN_FORCE',
+                action: $actionLabel,
+                actionResult: 'ROLLBACK',
+                fromLocation: $oldLocation,
+                toLocation: $targetLocation,
+                condition: $targetCondition,
+                notes: $notesText,
+                userId: $userId,
+                metadata: [
+                    'is_admin_force'      => true,
+                    'is_rollback'         => true,
+                    'rollback_mode'       => $mode,
+                    'rollback_history_id' => $history->id,
+                    'old_status'          => $oldStatus,
+                    'new_status'          => $targetStatus,
+                    'old_location'        => $oldLocation,
+                    'new_location'        => $targetLocation,
+                    'old_reused'          => $oldReused,
+                    'new_reused'          => $targetReused,
+                    'operator_name'       => $userName,
+                ]
+            );
+
+            return [
+                'id_kempu'         => $kempu->id_kempu,
+                'old_status_label' => MasterKempuModel::formatStatusLabel($oldStatus),
+                'new_status'       => $targetStatus,
+                'new_status_label' => MasterKempuModel::formatStatusLabel($targetStatus),
+                'new_location'     => $targetLocation,
+                'new_reused'       => $targetReused,
+            ];
+        });
+
+        return response()->json([
+            'status'  => true,
+            'message' => "Kempu {$result['id_kempu']} berhasil di-rollback ke '{$result['new_status_label']}' (Reused: {$result['new_reused']}x).",
+            'data'    => $result,
+        ]);
+    }
+
+    /**
+     * Update / Upload Foto Filling Kempu secara langsung (abaikan step alur saat ini).
+     */
+    public function updateFillingPhotos(Request $request)
+    {
+        $this->authorizeAdmin($request);
+
+        $photoKeys = [
+            'foto_before_1', 'foto_before_2', 'foto_before_3', 'foto_before_4',
+            'foto_after_1', 'foto_after_2', 'foto_after_3', 'foto_after_4',
+        ];
+
+        $rules = [
+            'id_kempu'       => 'required|string|max:120',
+            'reused_count'   => 'required|integer|min:0|max:21',
+            'no_po'          => 'nullable|string|max:100',
+            'sync_to_main'   => 'nullable|boolean',
+            'clear_photos'   => 'nullable|array',
+            'clear_photos.*' => 'string|in:' . implode(',', $photoKeys),
+            'notes'          => 'nullable|string|max:500',
+        ];
+        foreach ($photoKeys as $pKey) {
+            $rules[$pKey] = 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048';
+        }
+
+        $validated = $request->validate($rules);
+
+        $code = strtoupper(trim((string) $validated['id_kempu']));
+        $targetReused = (int) $validated['reused_count'];
+        $noPo = trim((string) ($validated['no_po'] ?? ''));
+        $clearPhotos = (array) ($validated['clear_photos'] ?? []);
+        $customNotes = trim((string) ($validated['notes'] ?? ''));
+
+        $kempu = MasterKempuModel::withTrashed()
+            ->with('main')
+            ->where('id_kempu', $code)
+            ->orWhere('rfid', $code)
+            ->first();
+
+        if (!$kempu) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Kempu '{$code}' tidak ditemukan.",
+            ], 404);
+        }
+
+        $main = $kempu->main;
+        $currentReused = (int) ($main?->reused_count ?? 0);
+        $syncToMain = $request->has('sync_to_main')
+            ? $request->boolean('sync_to_main')
+            : ($targetReused === $currentReused);
+
+        $existingCycle = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
+            ->where('reused_count', $targetReused)
+            ->first();
+
+        $user = Auth::user();
+        $userId = $user?->id;
+        $userName = $user?->nama_lengkap ?? $user?->username ?? 'Admin';
+
+        $finalPhotos = [];
+        $updatedSlots = [];
+        $clearedSlots = [];
+
+        foreach ($photoKeys as $pKey) {
+            if ($request->hasFile($pKey)) {
+                $finalPhotos[$pKey] = $request->file($pKey)->store('kempu/filling', 'public');
+                $updatedSlots[] = $pKey;
+            } elseif (in_array($pKey, $clearPhotos, true)) {
+                $finalPhotos[$pKey] = null;
+                $clearedSlots[] = $pKey;
+            } else {
+                $fallback = $existingCycle?->{$pKey} ?? ($syncToMain ? $main?->{$pKey} : null);
+                if (!$fallback && str_starts_with($pKey, 'foto_before_')) {
+                    $idx = substr($pKey, -1);
+                    $fallback = $existingCycle?->{"foto_{$idx}"} ?? ($syncToMain ? $main?->{"foto_{$idx}"} : null);
+                }
+                $finalPhotos[$pKey] = $fallback;
+            }
+        }
+
+        if (empty($updatedSlots) && empty($clearedSlots) && $noPo === '') {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Tidak ada perubahan foto atau No. PO yang dikirim.',
+            ], 422);
+        }
+
+        DB::transaction(function () use (
+            $kempu,
+            $main,
+            $existingCycle,
+            $targetReused,
+            $noPo,
+            $syncToMain,
+            $finalPhotos,
+            $updatedSlots,
+            $clearedSlots,
+            $customNotes,
+            $userId,
+            $userName
+        ) {
+            $cyclePayload = [
+                'id_kempu'      => $kempu->id_kempu,
+                'foto_before_1' => $finalPhotos['foto_before_1'],
+                'foto_before_2' => $finalPhotos['foto_before_2'],
+                'foto_before_3' => $finalPhotos['foto_before_3'],
+                'foto_before_4' => $finalPhotos['foto_before_4'],
+                'foto_after_1'  => $finalPhotos['foto_after_1'],
+                'foto_after_2'  => $finalPhotos['foto_after_2'],
+                'foto_after_3'  => $finalPhotos['foto_after_3'],
+                'foto_after_4'  => $finalPhotos['foto_after_4'],
+                'foto_1'        => $finalPhotos['foto_before_1'],
+                'foto_2'        => $finalPhotos['foto_before_2'],
+                'foto_3'        => $finalPhotos['foto_before_3'],
+                'foto_4'        => $finalPhotos['foto_before_4'],
+                'is_draft'      => false,
+                'filled_at'     => $existingCycle?->filled_at ?? now(),
+                'created_by'    => $existingCycle?->created_by ?? $userId,
+            ];
+            if ($noPo !== '') {
+                $cyclePayload['no_po'] = $noPo;
+            } elseif ($existingCycle?->no_po) {
+                $cyclePayload['no_po'] = $existingCycle->no_po;
+            } elseif ($main?->no_po) {
+                $cyclePayload['no_po'] = $main->no_po;
+            }
+
+            KempuCycleFillingModel::updateOrCreate(
+                [
+                    'kempu_master_id' => $kempu->id,
+                    'reused_count'    => $targetReused,
+                ],
+                $cyclePayload
+            );
+
+            if ($syncToMain) {
+                $mainUpdate = [
+                    'foto_before_1' => $finalPhotos['foto_before_1'],
+                    'foto_before_2' => $finalPhotos['foto_before_2'],
+                    'foto_before_3' => $finalPhotos['foto_before_3'],
+                    'foto_before_4' => $finalPhotos['foto_before_4'],
+                    'foto_after_1'  => $finalPhotos['foto_after_1'],
+                    'foto_after_2'  => $finalPhotos['foto_after_2'],
+                    'foto_after_3'  => $finalPhotos['foto_after_3'],
+                    'foto_after_4'  => $finalPhotos['foto_after_4'],
+                    'foto_1'        => $finalPhotos['foto_before_1'],
+                    'foto_2'        => $finalPhotos['foto_before_2'],
+                    'foto_3'        => $finalPhotos['foto_before_3'],
+                    'foto_4'        => $finalPhotos['foto_before_4'],
+                ];
+                if ($noPo !== '') {
+                    $mainUpdate['no_po'] = $noPo;
+                }
+
+                if (!$main) {
+                    $kempu->main()->create(array_merge([
+                        'id_kempu'         => $kempu->id_kempu,
+                        'current_location' => MasterKempuModel::LOC_WPM,
+                        'current_status'   => MasterKempuModel::STATUS_QC_PM_PENDING,
+                        'reused_count'     => $targetReused,
+                        'max_reused'       => 21,
+                        'condition'        => 'OK',
+                    ], $mainUpdate));
+                } else {
+                    $main->update($mainUpdate);
+                }
+            }
+
+            $kempu->load('main');
+            $curLoc = $kempu->main?->current_location ?? MasterKempuModel::LOC_PRODUKSI;
+            $curCond = $kempu->main?->condition ?? 'OK';
+            $actionLabel = mb_substr("[FORCE FOTO] Update Foto Filling ({$targetReused}x)", 0, 50);
+
+            $summaryParts = [];
+            if (!empty($updatedSlots)) {
+                $summaryParts[] = 'Upload: ' . implode(', ', $updatedSlots);
+            }
+            if (!empty($clearedSlots)) {
+                $summaryParts[] = 'Hapus: ' . implode(', ', $clearedSlots);
+            }
+            if ($noPo !== '') {
+                $summaryParts[] = "PO: {$noPo}";
+            }
+            if ($customNotes !== '') {
+                $summaryParts[] = "Catatan: {$customNotes}";
+            }
+
+            $kempu->recordTracking(
+                stage: 'ADMIN_FORCE',
+                action: $actionLabel,
+                actionResult: 'UPDATED',
+                fromLocation: $curLoc,
+                toLocation: $curLoc,
+                condition: $curCond,
+                notes: "Update Foto Filling Langsung ({$userName}) | Siklus: {$targetReused}x | " . implode(' | ', $summaryParts),
+                userId: $userId,
+                metadata: [
+                    'is_admin_force' => true,
+                    'is_photo_force' => true,
+                    'reused_count'   => $targetReused,
+                    'sync_to_main'   => $syncToMain,
+                    'updated_slots'  => $updatedSlots,
+                    'cleared_slots'  => $clearedSlots,
+                    'no_po'          => $noPo !== '' ? $noPo : ($cyclePayload['no_po'] ?? null),
+                    'operator_name'  => $userName,
+                ]
+            );
+        });
+
+        return response()->json([
+            'status'  => true,
+            'message' => "Foto Filling Kempu {$kempu->id_kempu} (Siklus {$targetReused}x) berhasil diperbarui.",
+        ]);
     }
 }

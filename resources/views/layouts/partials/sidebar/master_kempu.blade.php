@@ -50,9 +50,29 @@
 @endphp
 @if ($isKempuForceAdmin)
     <li class="nav-item">
-        <a href="{{ route('kempu.admin_force.index') }}"
-            class="nav-link menu-link {{ request()->routeIs('kempu.admin_force.*') ? 'active' : '' }}">
-            <i class="ri-shield-flash-line text-danger"></i> <span>Force Step Kempu</span>
+        <a class="nav-link menu-link {{ request()->routeIs('kempu.admin_force.*') ? 'active' : '' }}"
+            href="#sidebarKempuAdminForce" data-bs-toggle="collapse" role="button"
+            aria-expanded="{{ request()->routeIs('kempu.admin_force.*') ? 'true' : 'false' }}"
+            aria-controls="sidebarKempuAdminForce">
+            <i class="ri-shield-flash-line text-danger"></i>
+            <span>Admin Force Kempu</span>
         </a>
+        <div class="collapse menu-dropdown {{ request()->routeIs('kempu.admin_force.*') ? 'show' : '' }}"
+            id="sidebarKempuAdminForce">
+            <ul class="nav nav-sm flex-column">
+                <li class="nav-item">
+                    <a href="{{ route('kempu.admin_force.index') }}"
+                        class="nav-link {{ request()->routeIs('kempu.admin_force.index') ? 'active' : '' }}">
+                        <i class="bx bx-git-commit fs-12"></i><span>Force Step &amp; Reused</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a href="{{ route('kempu.admin_force.rollback_photos.index') }}"
+                        class="nav-link {{ request()->routeIs('kempu.admin_force.rollback_photos*') ? 'active' : '' }}">
+                        <i class="bx bx-git-commit fs-12"></i><span>Rollback &amp; Foto Filling</span>
+                    </a>
+                </li>
+            </ul>
+        </div>
     </li>
 @endif

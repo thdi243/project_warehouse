@@ -1196,6 +1196,12 @@ Route::middleware('auth')->group(function () {
             Route::get('/template', [KempuForceStepController::class, 'downloadTemplate'])->name('template');
             Route::post('/upload', [KempuForceStepController::class, 'upload'])->name('upload');
             Route::get('/logs', [KempuForceStepController::class, 'recentLogs'])->name('logs');
+
+            // Rollback Step & Update Foto Filling Langsung (Abaikan Step)
+            Route::get('/rollback-photos', [KempuForceStepController::class, 'rollbackPhotosIndex'])->name('rollback_photos.index');
+            Route::post('/rollback-photos/lookup', [KempuForceStepController::class, 'rollbackPhotosLookup'])->name('rollback_photos.lookup');
+            Route::post('/rollback-photos/rollback', [KempuForceStepController::class, 'executeRollback'])->name('rollback_photos.rollback');
+            Route::post('/rollback-photos/update-photos', [KempuForceStepController::class, 'updateFillingPhotos'])->name('rollback_photos.update_photos');
         });
 
         // Traceability & Reused 21x
