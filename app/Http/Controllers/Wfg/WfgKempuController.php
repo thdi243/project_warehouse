@@ -1055,10 +1055,10 @@ class WfgKempuController extends Controller
             if ($request->filled('search')) {
                 $s = trim($request->search);
                 $query->where(function ($q) use ($s) {
-                    $q->where('id_kempu', 'like', "%{$s}%")
-                        ->orWhere('rfid', 'like', "%{$s}%")
-                        ->orWhere('no_spb', 'like', "%{$s}%")
-                        ->orWhere('keterangan', 'like', "%{$s}%")
+                    $q->where('kempu_master.id_kempu', 'like', "%{$s}%")
+                        ->orWhere('kempu_master.rfid', 'like', "%{$s}%")
+                        ->orWhere('kempu_master.no_spb', 'like', "%{$s}%")
+                        ->orWhere('kempu_master.keterangan', 'like', "%{$s}%")
                         ->orWhereHas('main', function ($mq) use ($s) {
                             $mq->where('no_po', 'like', "%{$s}%")
                                 ->orWhere('last_action', 'like', "%{$s}%");
@@ -1080,12 +1080,25 @@ class WfgKempuController extends Controller
 
             // Summary dinamis mengikuti filter aktif
             $summaryBase = clone $query;
+            $poSummaryRows = (clone $summaryBase)
+                ->leftJoin('kempu_main as km_sum', 'km_sum.kempu_master_id', '=', 'kempu_master.id')
+                ->selectRaw("COALESCE(NULLIF(TRIM(km_sum.no_po), ''), NULLIF(TRIM(kempu_master.no_spb), ''), 'Tanpa PO') as po_number, COUNT(DISTINCT kempu_master.id_kempu) as kempu_count")
+                ->groupBy('po_number')
+                ->orderByDesc('kempu_count')
+                ->orderBy('po_number')
+                ->get();
+
             $summary = [
                 'total_filtered' => (clone $summaryBase)->count(),
                 'normal_count'   => (clone $summaryBase)->whereHas('main', fn($q) => $q->where('reused_count', '<', 18))->count(),
                 'warning_count'  => (clone $summaryBase)->whereHas('main', fn($q) => $q->whereBetween('reused_count', [18, 20]))->count(),
                 'max_count'      => (clone $summaryBase)->whereHas('main', fn($q) => $q->where('reused_count', '>=', 21))->count(),
                 'has_po_count'   => (clone $summaryBase)->whereHas('main', fn($q) => $q->whereNotNull('no_po')->where('no_po', '!=', ''))->count(),
+                'po_summary'     => [
+                    'rows'        => $poSummaryRows,
+                    'total_po'    => $poSummaryRows->filter(fn($r) => $r->po_number !== 'Tanpa PO')->count(),
+                    'grand_total' => (int) $poSummaryRows->sum('kempu_count'),
+                ],
             ];
 
             $sortBy    = $request->input('sort_by');
@@ -1145,8 +1158,8 @@ class WfgKempuController extends Controller
 
         // Default: Log Riwayat Scan WFG (Hanya scan yang berasal dari stasiun WFG)
         $query = KempuTrackingHistoryModel::where(function ($q) {
-            $q->where('stage', 'WFG')
-                ->orWhere('stage', 'like', 'WFG%');
+            $q->where('kempu_tracking_history.stage', 'WFG')
+                ->orWhere('kempu_tracking_history.stage', 'like', 'WFG%');
         })->with([
             'createdBy:id,username,nama_lengkap',
             'masterKempu:id,id_kempu,rfid,no_spb,status',
@@ -1154,23 +1167,23 @@ class WfgKempuController extends Controller
         ]);
 
         if ($request->filled('start_date')) {
-            $query->whereDate('created_at', '>=', $request->start_date);
+            $query->whereDate('kempu_tracking_history.created_at', '>=', $request->start_date);
         }
 
         if ($request->filled('end_date')) {
-            $query->whereDate('created_at', '<=', $request->end_date);
+            $query->whereDate('kempu_tracking_history.created_at', '<=', $request->end_date);
         }
 
         if ($request->filled('action') && $request->action !== 'all') {
-            $query->where('action', $request->action);
+            $query->where('kempu_tracking_history.action', $request->action);
         }
 
         if ($request->filled('search')) {
             $s = trim($request->search);
             $query->where(function ($q) use ($s) {
-                $q->where('id_kempu', 'like', "%{$s}%")
-                    ->orWhere('notes', 'like', "%{$s}%")
-                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.no_po')) LIKE ?", ["%{$s}%"])
+                $q->where('kempu_tracking_history.id_kempu', 'like', "%{$s}%")
+                    ->orWhere('kempu_tracking_history.notes', 'like', "%{$s}%")
+                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.no_po')) LIKE ?", ["%{$s}%"])
                     ->orWhereHas('masterKempu', function ($mq) use ($s) {
                         $mq->where('rfid', 'like', "%{$s}%")
                             ->orWhere('no_spb', 'like', "%{$s}%")
@@ -1185,13 +1198,27 @@ class WfgKempuController extends Controller
 
         // Summary dinamis mengikuti filter aktif
         $summaryBase = clone $query;
+        $poSummaryRows = (clone $summaryBase)
+            ->leftJoin('kempu_master as kmas_sum', 'kmas_sum.id', '=', 'kempu_tracking_history.kempu_master_id')
+            ->leftJoin('kempu_main as kmain_sum', 'kmain_sum.kempu_master_id', '=', 'kmas_sum.id')
+            ->selectRaw("COALESCE(NULLIF(NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.no_po'))), ''), 'null'), NULLIF(TRIM(kmain_sum.no_po), ''), NULLIF(TRIM(kmas_sum.no_spb), ''), 'Tanpa PO') as po_number, COUNT(DISTINCT kempu_tracking_history.id_kempu) as kempu_count")
+            ->groupBy('po_number')
+            ->orderByDesc('kempu_count')
+            ->orderBy('po_number')
+            ->get();
+
         $summary = [
             'total_filtered' => (clone $summaryBase)->count(),
-            'transfer_in'    => (clone $summaryBase)->where('action', 'like', '%Transfer in%')->count(),
-            'transfer_out'   => (clone $summaryBase)->where('action', 'like', '%Transfer Out%')->count(),
-            'retur_pas'      => (clone $summaryBase)->where('action', 'like', '%Retur%')->count(),
-            'unique_kempu'   => (clone $summaryBase)->distinct('id_kempu')->count('id_kempu'),
-            'reused_warning' => (clone $summaryBase)->where('reused_count', '>=', 18)->count(),
+            'transfer_in'    => (clone $summaryBase)->where('kempu_tracking_history.action', 'like', '%Transfer in%')->count(),
+            'transfer_out'   => (clone $summaryBase)->where('kempu_tracking_history.action', 'like', '%Transfer Out%')->count(),
+            'retur_pas'      => (clone $summaryBase)->where('kempu_tracking_history.action', 'like', '%Retur%')->count(),
+            'unique_kempu'   => (clone $summaryBase)->distinct('kempu_tracking_history.id_kempu')->count('kempu_tracking_history.id_kempu'),
+            'reused_warning' => (clone $summaryBase)->where('kempu_tracking_history.reused_count', '>=', 18)->count(),
+            'po_summary'     => [
+                'rows'        => $poSummaryRows,
+                'total_po'    => $poSummaryRows->filter(fn($r) => $r->po_number !== 'Tanpa PO')->count(),
+                'grand_total' => (int) $poSummaryRows->sum('kempu_count'),
+            ],
         ];
 
         $sortBy    = $request->input('sort_by');

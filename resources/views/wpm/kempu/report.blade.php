@@ -325,6 +325,16 @@
                                 </div>
                             </div>
 
+                            <div style="min-width: 115px;">
+                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Per Halaman</label>
+                                <select id="filterPerPage" class="form-select form-select-sm">
+                                    <option value="10">10 baris</option>
+                                    <option value="20" selected>20 baris</option>
+                                    <option value="50">50 baris</option>
+                                    <option value="100">100 baris</option>
+                                </select>
+                            </div>
+
                             <div>
                                 <button type="button" class="btn btn-sm btn-light border text-muted" id="btnResetFilter">
                                     <i class="ri-refresh-line me-1"></i>Reset
@@ -442,6 +452,10 @@
             let historySortOrder = 'desc';
             let currentSortBy = 'last_scanned_at';
             let currentSortOrder = 'desc';
+
+            function getPerPage() {
+                return parseInt($('#filterPerPage').val(), 10) || 20;
+            }
 
             function esc(str) {
                 return String(str ?? '')
@@ -655,6 +669,11 @@
                 if (activeTab === 'current') loadCurrent(1);
             });
 
+            $('#filterPerPage').on('change', function() {
+                if (activeTab === 'history') loadHistory(1);
+                else loadCurrent(1);
+            });
+
             $('#btnResetFilter').on('click', function() {
                 $('#filterSearch').val('');
                 $('#filterAction').val('all');
@@ -693,7 +712,7 @@
                 $.get("{{ route('wpm.kempu.report_data') }}", {
                     view_mode: 'history',
                     page: page,
-                    per_page: 20,
+                    per_page: getPerPage(),
                     start_date: $('#filterStartDate').val(),
                     end_date: $('#filterEndDate').val(),
                     action: $('#filterAction').val(),
@@ -768,7 +787,7 @@
                 $.get("{{ route('wpm.kempu.report_data') }}", {
                     view_mode: 'current',
                     page: page,
-                    per_page: 20,
+                    per_page: getPerPage(),
                     reused_status: $('#filterReusedStatus').val(),
                     search: $('#filterSearch').val(),
                     sort_by: currentSortBy,
