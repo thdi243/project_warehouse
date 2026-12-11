@@ -1496,11 +1496,12 @@ class WspPurchaseRequesitionController extends Controller
 
         $ttdPath = null;
 
-        if ($signatureBase64) {
-            $base64 = preg_replace('/^data:image\/\w+;base64,/', '', $signatureBase64);
-            $image = base64_decode($base64);
+        if ($signatureBase64 && preg_match('#^data:image/\w+;base64,#i', trim($signatureBase64))) {
+            $base64 = preg_replace('#^data:image/\w+;base64,#i', '', trim($signatureBase64));
+            $base64 = str_replace(' ', '+', $base64);
+            $image = base64_decode($base64, true);
 
-            if ($image !== false) {
+            if ($image !== false && @getimagesizefromstring($image) !== false) {
                 $fileName = "pengaju_{$pr->id}_" . Str::slug($pr->requested_by) . '.png';
                 $ttdPath = 'uploads/signatures_approval_pr/' . $fileName;
                 Storage::disk('public')->put($ttdPath, $image);
@@ -1774,11 +1775,12 @@ class WspPurchaseRequesitionController extends Controller
                 if ($userSig) {
                     $approval->ttd = $userSig->signature;
                 }
-            } elseif ($ttd) {
-                $base64 = preg_replace('/^data:image\/\w+;base64,/', '', $ttd);
-                $image = base64_decode($base64);
+            } elseif ($ttd && preg_match('#^data:image/\w+;base64,#i', trim($ttd))) {
+                $base64 = preg_replace('#^data:image/\w+;base64,#i', '', trim($ttd));
+                $base64 = str_replace(' ', '+', $base64);
+                $image = base64_decode($base64, true);
 
-                if ($image !== false) {
+                if ($image !== false && @getimagesizefromstring($image) !== false) {
                     $fileName = "approval_{$approval->id}_" . Auth::user()->username . '_' . time() . '.png';
                     $path = 'uploads/signatures_approval_pr/' . $fileName;
                     Storage::disk('public')->put($path, $image);
