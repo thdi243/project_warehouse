@@ -1142,13 +1142,17 @@
 
                         <div class="d-flex flex-wrap align-items-center gap-2">
                             {{-- Quick Trace Box --}}
-                            <div class="input-group input-group-sm" style="width: 270px;">
+                            <div class="input-group input-group-sm" style="width: 310px;">
                                 <span class="input-group-text km-input-addon border-end-0">
                                     <i class="ri-qr-scan-2-line text-primary"></i>
                                 </span>
                                 <input type="text" id="quickTraceInput"
                                     class="form-control border-start-0 border-end-0"
                                     placeholder="Scan ID Kempu / RFID / No. PO..." autocomplete="off">
+                                <button type="button" id="btnOpenCameraTrace" class="btn btn-outline-primary"
+                                    title="Scan Barcode / QR dengan Kamera">
+                                    <i class="ri-camera-lens-line"></i>
+                                </button>
                                 <button type="button" id="btnQuickTrace" class="btn btn-primary fw-semibold">
                                     <i class="ri-route-line me-1"></i>Lacak
                                 </button>
@@ -2230,10 +2234,34 @@
             </div>
         </div>
 
+        {{-- Camera Quick Trace Modal --}}
+        <div class="modal fade" id="modalCameraTrace" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content km-card border-0 shadow-lg">
+                    <div class="modal-header border-bottom py-2 px-3">
+                        <h6 class="modal-title fw-bold km-text-strong mb-0">
+                            <i class="ri-camera-lens-line text-primary me-1"></i> Scan Barcode / QR Kempu
+                        </h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <small class="km-text-muted" id="cameraTraceStatus">Mengaktifkan kamera...</small>
+                            <button type="button" class="btn btn-xs btn-outline-secondary" id="btnSwitchCamTrace">
+                                <i class="ri-camera-switch-line me-1"></i> Ganti Kamera
+                            </button>
+                        </div>
+                        <div id="dashboardKempuReader" class="rounded overflow-hidden bg-dark" style="min-height: 260px;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         {{-- 100% Local JS Dependencies --}}
         <script src="{{ asset('material/assets/js/jquery.min.js') }}"></script>
         <script src="{{ asset('material/assets/libs/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
         <script src="{{ asset('material/assets/libs/apexcharts/apexcharts.min.js') }}"></script>
+        <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 
         {{-- Top Bar Clock, Theme & Fullscreen Controller --}}
         <script>
@@ -4434,6 +4462,75 @@
                             e.preventDefault();
                             $('#btnQuickTrace').click();
                         }
+                    });
+
+                    // Camera Scanner for Quick Trace
+                    let traceQrScanner = null;
+                    let traceFacingMode = 'environment';
+                    let isTraceScannerRunning = false;
+
+                    async function stopTraceCamera() {
+                        if (traceQrScanner && isTraceScannerRunning) {
+                            try {
+                                await traceQrScanner.stop();
+                            } catch (err) {}
+                        }
+                        isTraceScannerRunning = false;
+                    }
+
+                    async function startTraceCamera() {
+                        await stopTraceCamera();
+                        if (typeof Html5Qrcode === 'undefined') {
+                            $('#cameraTraceStatus').text('Library kamera gagal dimuat.');
+                            return;
+                        }
+                        if (!traceQrScanner) {
+                            traceQrScanner = new Html5Qrcode('dashboardKempuReader');
+                        }
+                        $('#cameraTraceStatus').text('Arahkan kamera ke barcode / QR Kempu...');
+                        const config = { fps: 12, qrbox: { width: 240, height: 160 } };
+                        const onSuccess = async (decodedText) => {
+                            const code = String(decodedText || '').trim();
+                            if (!code) return;
+                            await stopTraceCamera();
+                            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCameraTrace')).hide();
+                            $('#quickTraceInput').val(code);
+                            openTraceabilityModal(code);
+                        };
+
+                        try {
+                            await traceQrScanner.start({ facingMode: traceFacingMode }, config, onSuccess, () => {});
+                            isTraceScannerRunning = true;
+                        } catch (err) {
+                            try {
+                                const cams = await Html5Qrcode.getCameras();
+                                if (cams && cams.length) {
+                                    await traceQrScanner.start(cams[0].id, config, onSuccess, () => {});
+                                    isTraceScannerRunning = true;
+                                } else {
+                                    $('#cameraTraceStatus').text('Kamera tidak ditemukan atau izin ditolak.');
+                                }
+                            } catch (e2) {
+                                $('#cameraTraceStatus').text('Gagal membuka kamera: ' + (e2?.message || e2));
+                            }
+                        }
+                    }
+
+                    $('#btnOpenCameraTrace').on('click', function() {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCameraTrace')).show();
+                    });
+
+                    $('#modalCameraTrace').on('shown.bs.modal', function() {
+                        startTraceCamera();
+                    });
+
+                    $('#modalCameraTrace').on('hidden.bs.modal', function() {
+                        stopTraceCamera();
+                    });
+
+                    $('#btnSwitchCamTrace').on('click', function() {
+                        traceFacingMode = (traceFacingMode === 'environment') ? 'user' : 'environment';
+                        startTraceCamera();
                     });
 
                     // Open Lightbox
