@@ -1035,7 +1035,7 @@ class WfgKempuController extends Controller
     }
 
     /**
-     * AJAX Endpoint untuk Data Report Kempu WFG (Server-side Pagination & Filtering)
+     * AJAX Endpoint untuk Data Report Kempu WFG (Server-side Pagination, Filtering & Dynamic Summary)
      */
     public function reportData(Request $request)
     {
@@ -1043,11 +1043,14 @@ class WfgKempuController extends Controller
         $perPage  = min(100, max(5, (int) $request->input('per_page', 20)));
 
         if ($viewMode === 'current') {
-            // Data kempu yang saat ini berada di lokasi WFG
+            // Data kempu yang saat ini berada di lokasi WFG (tanpa kolom foto agar ringan)
             $query = MasterKempuModel::whereHas('main', function ($q) {
                 $q->where('current_location', MasterKempuModel::LOC_WFG)
                     ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-            })->with(['main', 'createdBy:id,username,nama_lengkap']);
+            })->with([
+                'main:id,kempu_master_id,id_kempu,current_location,current_status,reused_count,max_reused,condition,has_barcode,has_rfid,has_nti,no_po,last_scanned_at,last_action,updated_at',
+                'createdBy:id,username,nama_lengkap',
+            ]);
 
             if ($request->filled('search')) {
                 $s = trim($request->search);
@@ -1055,7 +1058,11 @@ class WfgKempuController extends Controller
                     $q->where('id_kempu', 'like', "%{$s}%")
                         ->orWhere('rfid', 'like', "%{$s}%")
                         ->orWhere('no_spb', 'like', "%{$s}%")
-                        ->orWhere('keterangan', 'like', "%{$s}%");
+                        ->orWhere('keterangan', 'like', "%{$s}%")
+                        ->orWhereHas('main', function ($mq) use ($s) {
+                            $mq->where('no_po', 'like', "%{$s}%")
+                                ->orWhere('last_action', 'like', "%{$s}%");
+                        });
                 });
             }
 
@@ -1071,22 +1078,32 @@ class WfgKempuController extends Controller
                 });
             }
 
+            // Summary dinamis mengikuti filter aktif
+            $summaryBase = clone $query;
+            $summary = [
+                'total_filtered' => (clone $summaryBase)->count(),
+                'normal_count'   => (clone $summaryBase)->whereHas('main', fn($q) => $q->where('reused_count', '<', 18))->count(),
+                'warning_count'  => (clone $summaryBase)->whereHas('main', fn($q) => $q->whereBetween('reused_count', [18, 20]))->count(),
+                'max_count'      => (clone $summaryBase)->whereHas('main', fn($q) => $q->where('reused_count', '>=', 21))->count(),
+                'has_po_count'   => (clone $summaryBase)->whereHas('main', fn($q) => $q->whereNotNull('no_po')->where('no_po', '!=', ''))->count(),
+            ];
+
             $sortBy    = $request->input('sort_by');
             $sortOrder = strtolower($request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
             if ($sortBy === 'id_kempu') {
                 $query->orderBy('kempu_master.id_kempu', $sortOrder);
-            } elseif (in_array($sortBy, ['reused_count', 'reused', 'siklus_reused'])) {
+            } elseif ($sortBy === 'current_status') {
                 $query->orderBy(
-                    KempuMainModel::select('reused_count')
+                    KempuMainModel::select('current_status')
                         ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
                         ->latest('id')
                         ->limit(1),
                     $sortOrder
                 );
-            } elseif (in_array($sortBy, ['last_scanned_at', 'terakhir_di_scan', 'waktu_scan'])) {
+            } elseif (in_array($sortBy, ['reused_count', 'reused', 'siklus_reused'])) {
                 $query->orderBy(
-                    KempuMainModel::selectRaw('COALESCE(last_scanned_at, updated_at)')
+                    KempuMainModel::select('reused_count')
                         ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
                         ->latest('id')
                         ->limit(1),
@@ -1098,16 +1115,25 @@ class WfgKempuController extends Controller
                         ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
                         ->latest('id')
                         ->limit(1),
-                    'desc'
+                    $sortBy && in_array($sortBy, ['last_scanned_at', 'terakhir_di_scan', 'waktu_scan']) ? $sortOrder : 'desc'
                 );
             }
 
             $paginated = $query->orderByDesc('id')->paginate($perPage);
 
+            $items = collect($paginated->items())->map(function ($row) {
+                $main = $row->main;
+                $row->is_old_kempu = MasterKempuModel::isOldKempu($row->id_kempu);
+                $row->resolved_po = $main?->no_po ?: ($row->no_spb ?: '-');
+                $row->status_label = MasterKempuModel::formatStatusLabel($main?->current_status ?? 'WFG_TRANSFER_IN_FROM_PROD');
+                return $row;
+            });
+
             return response()->json([
                 'status'     => true,
                 'view_mode'  => 'current',
-                'data'       => $paginated->items(),
+                'summary'    => $summary,
+                'data'       => $items,
                 'pagination' => [
                     'current_page' => $paginated->currentPage(),
                     'last_page'    => $paginated->lastPage(),
@@ -1124,6 +1150,7 @@ class WfgKempuController extends Controller
         })->with([
             'createdBy:id,username,nama_lengkap',
             'masterKempu:id,id_kempu,rfid,no_spb,status',
+            'masterKempu.main:id,kempu_master_id,no_po',
         ]);
 
         if ($request->filled('start_date')) {
@@ -1143,9 +1170,11 @@ class WfgKempuController extends Controller
             $query->where(function ($q) use ($s) {
                 $q->where('id_kempu', 'like', "%{$s}%")
                     ->orWhere('notes', 'like', "%{$s}%")
+                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.no_po')) LIKE ?", ["%{$s}%"])
                     ->orWhereHas('masterKempu', function ($mq) use ($s) {
                         $mq->where('rfid', 'like', "%{$s}%")
-                            ->orWhere('no_spb', 'like', "%{$s}%");
+                            ->orWhere('no_spb', 'like', "%{$s}%")
+                            ->orWhereHas('main', fn($mm) => $mm->where('no_po', 'like', "%{$s}%"));
                     })
                     ->orWhereHas('createdBy', function ($uq) use ($s) {
                         $uq->where('username', 'like', "%{$s}%")
@@ -1153,6 +1182,17 @@ class WfgKempuController extends Controller
                     });
             });
         }
+
+        // Summary dinamis mengikuti filter aktif
+        $summaryBase = clone $query;
+        $summary = [
+            'total_filtered' => (clone $summaryBase)->count(),
+            'transfer_in'    => (clone $summaryBase)->where('action', 'like', '%Transfer in%')->count(),
+            'transfer_out'   => (clone $summaryBase)->where('action', 'like', '%Transfer Out%')->count(),
+            'retur_pas'      => (clone $summaryBase)->where('action', 'like', '%Retur%')->count(),
+            'unique_kempu'   => (clone $summaryBase)->distinct('id_kempu')->count('id_kempu'),
+            'reused_warning' => (clone $summaryBase)->where('reused_count', '>=', 18)->count(),
+        ];
 
         $sortBy    = $request->input('sort_by');
         $sortOrder = strtolower($request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
@@ -1167,10 +1207,18 @@ class WfgKempuController extends Controller
 
         $paginated = $query->latest('id')->paginate($perPage);
 
+        $items = collect($paginated->items())->map(function ($row) {
+            $meta = is_array($row->metadata) ? $row->metadata : [];
+            $row->is_old_kempu = MasterKempuModel::isOldKempu($row->id_kempu);
+            $row->resolved_po = $meta['no_po'] ?? ($row->masterKempu?->main?->no_po ?: ($row->masterKempu?->no_spb ?: '-'));
+            return $row;
+        });
+
         return response()->json([
             'status'     => true,
             'view_mode'  => 'history',
-            'data'       => $paginated->items(),
+            'summary'    => $summary,
+            'data'       => $items,
             'pagination' => [
                 'current_page' => $paginated->currentPage(),
                 'last_page'    => $paginated->lastPage(),
@@ -1191,6 +1239,7 @@ class WfgKempuController extends Controller
         })->with([
             'createdBy:id,username,nama_lengkap',
             'masterKempu:id,id_kempu,rfid,no_spb,status',
+            'masterKempu.main:id,kempu_master_id,no_po',
         ]);
 
         if ($request->filled('start_date')) {
@@ -1210,9 +1259,11 @@ class WfgKempuController extends Controller
             $query->where(function ($q) use ($s) {
                 $q->where('id_kempu', 'like', "%{$s}%")
                     ->orWhere('notes', 'like', "%{$s}%")
+                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.no_po')) LIKE ?", ["%{$s}%"])
                     ->orWhereHas('masterKempu', function ($mq) use ($s) {
                         $mq->where('rfid', 'like', "%{$s}%")
-                            ->orWhere('no_spb', 'like', "%{$s}%");
+                            ->orWhere('no_spb', 'like', "%{$s}%")
+                            ->orWhereHas('main', fn($mm) => $mm->where('no_po', 'like', "%{$s}%"));
                     })
                     ->orWhereHas('createdBy', function ($uq) use ($s) {
                         $uq->where('username', 'like', "%{$s}%")
@@ -1246,6 +1297,7 @@ class WfgKempuController extends Controller
                 'Tanggal & Waktu',
                 'ID Kempu',
                 'RFID',
+                'No. PO / SPB',
                 'Aksi / Status Flow',
                 'Dari Lokasi',
                 'Menuju Lokasi',
@@ -1257,11 +1309,14 @@ class WfgKempuController extends Controller
 
             $no = 1;
             foreach ($records as $row) {
+                $meta = is_array($row->metadata) ? $row->metadata : [];
+                $noPo = $meta['no_po'] ?? ($row->masterKempu?->main?->no_po ?: ($row->masterKempu?->no_spb ?: '-'));
                 fputcsv($file, [
                     $no++,
                     $row->created_at ? $row->created_at->format('d/m/Y H:i:s') : '-',
                     $row->id_kempu,
                     $row->masterKempu->rfid ?? '-',
+                    $noPo,
                     $row->action,
                     $row->from_location ?? '-',
                     $row->to_location ?? '-',
