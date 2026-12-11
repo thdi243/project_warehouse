@@ -97,11 +97,30 @@
             color: #0d9488;
         }
 
-        .location-badge-WFG { background-color: #ccfbf1; color: #115e59; }
-        .location-badge-PRODUKSI { background-color: #dbeafe; color: #1e40af; }
-        .location-badge-WAREHOUSE_PAS { background-color: #f3e8ff; color: #6b21a8; }
-        .location-badge-IN_TRANSIT { background-color: #e0f2fe; color: #0369a1; }
-        .location-badge-WPM { background-color: #e0e7ff; color: #3730a3; }
+        .location-badge-WFG {
+            background-color: #ccfbf1;
+            color: #115e59;
+        }
+
+        .location-badge-PRODUKSI {
+            background-color: #dbeafe;
+            color: #1e40af;
+        }
+
+        .location-badge-WAREHOUSE_PAS {
+            background-color: #f3e8ff;
+            color: #6b21a8;
+        }
+
+        .location-badge-IN_TRANSIT {
+            background-color: #e0f2fe;
+            color: #0369a1;
+        }
+
+        .location-badge-WPM {
+            background-color: #e0e7ff;
+            color: #3730a3;
+        }
 
         .timeline-container {
             position: relative;
@@ -139,8 +158,15 @@
             box-shadow: 0 0 0 2px #99f6e4;
         }
 
-        .timeline-dot.transfer-out { background: #7c3aed; box-shadow: 0 0 0 2px #ddd6fe; }
-        .timeline-dot.danger { background: #ef4444; box-shadow: 0 0 0 2px #fca5a5; }
+        .timeline-dot.transfer-out {
+            background: #7c3aed;
+            box-shadow: 0 0 0 2px #ddd6fe;
+        }
+
+        .timeline-dot.danger {
+            background: #ef4444;
+            box-shadow: 0 0 0 2px #fca5a5;
+        }
     </style>
 @endsection
 
@@ -154,7 +180,8 @@
                     <div class="page-title-box d-sm-flex align-items-center justify-content-between">
                         <div>
                             <h4 class="mb-sm-0 fw-bold">Report Traceability Kempu WFG</h4>
-                            <span class="text-muted fs-12">Monitoring alur Transfer In, Transfer Out &amp; Retur kempu WFG (ringan tanpa foto, summary dinamis mengikuti filter)</span>
+                            <span class="text-muted fs-12">Monitoring alur Transfer In, Transfer Out &amp; Retur kempu WFG
+                                (ringan tanpa foto, summary dinamis mengikuti filter)</span>
                         </div>
                         <div class="page-title-right d-flex align-items-center gap-2 mt-2 mt-sm-0">
                             <a href="{{ route('wfg.kempu.index') }}" class="btn btn-outline-teal btn-sm">
@@ -174,18 +201,21 @@
             <!-- Dynamic KPI Summary Cards (Mengikuti Filter Aktif) -->
             <div class="d-flex align-items-center justify-content-between mb-2">
                 <span class="badge bg-info-subtle text-info fs-11">
-                    <i class="ri-filter-3-line me-1"></i>Summary Dinamis (Mengikuti Filter Aktif): <strong id="summaryFilterTag">Semua Riwayat</strong>
+                    <i class="ri-filter-3-line me-1"></i>Summary Dinamis (Mengikuti Filter Aktif): <strong
+                        id="summaryFilterTag">Semua Riwayat</strong>
                 </span>
                 <span class="text-muted fs-11">Stok WFG saat ini: <strong>{{ $totalCurrentWfg }}</strong> Unit</span>
             </div>
 
             <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-5 g-3 mb-3">
                 <div class="col">
-                    <div class="card card-animate border-start border-3 h-100 shadow-sm" style="border-color: #0d9488 !important;">
+                    <div class="card card-animate border-start border-3 h-100 shadow-sm"
+                        style="border-color: #0d9488 !important;">
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel1">Total Scan (Filter)</p>
+                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel1">Total Scan
+                                        (Filter)</p>
                                     <h4 class="fs-22 fw-bold mb-0" style="color: #0d9488;" id="kpiVal1">0</h4>
                                     <span class="text-muted fs-11" id="kpiSub1">0 Kempu Unik</span>
                                 </div>
@@ -204,7 +234,8 @@
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel2">Transfer In (Produksi)</p>
+                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel2">Transfer In
+                                        (Produksi)</p>
                                     <h4 class="fs-22 fw-bold mb-0 text-success" id="kpiVal2">0</h4>
                                     <span class="text-muted fs-11" id="kpiSub2">Hasil filter aktif</span>
                                 </div>
@@ -223,7 +254,8 @@
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel3">Transfer Out (Ke PAS)</p>
+                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel3">Transfer Out
+                                        (Ke PAS)</p>
                                     <h4 class="fs-22 fw-bold mb-0 text-primary" id="kpiVal3">0</h4>
                                     <span class="text-muted fs-11" id="kpiSub3">Retur PAS: 0</span>
                                 </div>
@@ -242,7 +274,8 @@
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
-                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel4">Reused Warning (&ge;18x)</p>
+                                    <p class="text-uppercase fw-semibold text-muted mb-1 fs-11" id="kpiLabel4">Reused
+                                        Warning (&ge;18x)</p>
                                     <h4 class="fs-22 fw-bold mb-0 text-warning" id="kpiVal4">0</h4>
                                     <span class="text-muted fs-11" id="kpiSub4">Mendekati batas 21x</span>
                                 </div>
@@ -258,7 +291,8 @@
 
                 <div class="col">
                     <div class="card card-animate border-start border-info border-3 h-100 shadow-sm"
-                        style="cursor: pointer;" id="cardPoSummaryTrigger" title="Klik untuk melihat rincian count kempu per PO">
+                        style="cursor: pointer;" id="cardPoSummaryTrigger"
+                        title="Klik untuk melihat rincian count kempu per PO">
                         <div class="card-body p-3">
                             <div class="d-flex align-items-center justify-content-between">
                                 <div>
@@ -283,13 +317,15 @@
                     <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
                         <ul class="nav nav-pills nav-custom-pills" role="tablist">
                             <li class="nav-item">
-                                <a class="nav-link active" id="tabHistoryLink" data-bs-toggle="pill" href="#tabHistory" role="tab">
+                                <a class="nav-link active" id="tabHistoryLink" data-bs-toggle="pill" href="#tabHistory"
+                                    role="tab">
                                     <i class="ri-history-line fs-15"></i>
                                     <span>Log Riwayat Scan WFG</span>
                                 </a>
                             </li>
                             <li class="nav-item">
-                                <a class="nav-link" id="tabCurrentLink" data-bs-toggle="pill" href="#tabCurrent" role="tab">
+                                <a class="nav-link" id="tabCurrentLink" data-bs-toggle="pill" href="#tabCurrent"
+                                    role="tab">
                                     <i class="mdi mdi-warehouse fs-15"></i>
                                     <span>Stok Kempu di WFG Saat Ini</span>
                                     <span class="badge-counter">{{ $totalCurrentWfg }}</span>
@@ -308,16 +344,19 @@
                     <div class="bg-light-subtle border rounded-3 p-3 mb-3">
                         <div class="d-flex flex-wrap align-items-end gap-2">
                             <div style="min-width: 240px; flex: 1 1 240px;">
-                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Pencarian (ID / RFID / No. PO / Catatan)</label>
+                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Pencarian (ID / RFID
+                                    / No. PO / Catatan)</label>
                                 <div class="position-relative">
                                     <input type="text" id="filterSearch" class="form-control form-control-sm ps-4"
                                         placeholder="Cari ID Kempu, RFID, No. PO, Petugas...">
-                                    <i class="ri-search-line position-absolute top-50 start-0 translate-middle-y ms-2 text-muted fs-14"></i>
+                                    <i
+                                        class="ri-search-line position-absolute top-50 start-0 translate-middle-y ms-2 text-muted fs-14"></i>
                                 </div>
                             </div>
 
                             <div id="wrapperFilterAction" style="min-width: 200px;">
-                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Tipe Aksi / Flow</label>
+                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Tipe Aksi /
+                                    Flow</label>
                                 <select id="filterAction" class="form-select form-select-sm">
                                     <option value="all">Semua Aksi WFG</option>
                                     @foreach ($cards as $c)
@@ -327,7 +366,8 @@
                             </div>
 
                             <div id="wrapperFilterReused" class="d-none" style="min-width: 190px;">
-                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Siklus Reused</label>
+                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Siklus
+                                    Reused</label>
                                 <select id="filterReusedStatus" class="form-select form-select-sm">
                                     <option value="">Semua Siklus Reused</option>
                                     <option value="normal">Normal (&lt; 18x)</option>
@@ -337,7 +377,8 @@
                             </div>
 
                             <div id="wrapperFilterDate" style="min-width: 260px;">
-                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Rentang Tanggal</label>
+                                <label class="form-label fs-11 fw-bold text-uppercase text-muted mb-1">Rentang
+                                    Tanggal</label>
                                 <div class="input-group input-group-sm">
                                     <input type="date" id="filterStartDate" class="form-control">
                                     <span class="input-group-text px-2 text-muted">s/d</span>
@@ -356,14 +397,15 @@
                             </div>
 
                             <div>
-                                <button type="button" class="btn btn-sm btn-light border text-muted" id="btnResetFilter">
+                                <button type="button" class="btn btn-sm btn-outline-danger" id="btnResetFilter">
                                     <i class="ri-refresh-line me-1"></i>Reset
                                 </button>
                             </div>
                         </div>
 
                         <div class="d-flex flex-wrap align-items-center gap-2 mt-2 pt-2 border-top" id="wrapperQuickDate">
-                            <span class="fs-11 text-muted fw-semibold me-1"><i class="ri-calendar-event-line me-1"></i>Preset:</span>
+                            <span class="fs-11 text-muted fw-semibold me-1"><i
+                                    class="ri-calendar-event-line me-1"></i>Preset:</span>
                             <span class="date-chip" data-preset="today">Hari Ini</span>
                             <span class="date-chip" data-preset="yesterday">Kemarin</span>
                             <span class="date-chip" data-preset="last7">7 Hari Terakhir</span>
@@ -389,7 +431,8 @@
                                             <th>No. PO / SPB</th>
                                             <th>Aksi / Status Flow</th>
                                             <th>Rute Lokasi</th>
-                                            <th class="sortable-th" data-table="history" data-sort="reused_count" style="min-width: 145px;">
+                                            <th class="sortable-th" data-table="history" data-sort="reused_count"
+                                                style="min-width: 145px;">
                                                 Siklus Reused (Max 21x) <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
                                             <th>Kondisi &amp; Fisik</th>
@@ -400,13 +443,15 @@
                                     <tbody id="tbodyHistory">
                                         <tr>
                                             <td colspan="10" class="text-center py-4 text-muted">
-                                                <div class="spinner-border spinner-border-sm text-teal me-2" role="status"></div>Memuat data...
+                                                <div class="spinner-border spinner-border-sm text-teal me-2"
+                                                    role="status"></div>Memuat data...
                                             </td>
                                         </tr>
                                     </tbody>
                                 </table>
                             </div>
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
+                            <div
+                                class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
                                 <div class="text-muted fs-12" id="infoPaginationHistory">-</div>
                                 <ul class="pagination pagination-sm mb-0" id="pagesHistory"></ul>
                             </div>
@@ -427,7 +472,8 @@
                                             <th class="sortable-th" data-table="current" data-sort="current_status">
                                                 Status Saat Ini <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
-                                            <th class="sortable-th" data-table="current" data-sort="reused_count" style="min-width: 150px;">
+                                            <th class="sortable-th" data-table="current" data-sort="reused_count"
+                                                style="min-width: 150px;">
                                                 Siklus Reused (Max 21x) <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
                                             <th>Kondisi &amp; Fisik</th>
@@ -440,13 +486,15 @@
                                     <tbody id="tbodyCurrent">
                                         <tr>
                                             <td colspan="9" class="text-center py-4 text-muted">
-                                                <div class="spinner-border spinner-border-sm text-teal me-2" role="status"></div>Memuat stok kempu WFG...
+                                                <div class="spinner-border spinner-border-sm text-teal me-2"
+                                                    role="status"></div>Memuat stok kempu WFG...
                                             </td>
                                         </tr>
                                     </tbody>
                                 </table>
                             </div>
-                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
+                            <div
+                                class="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-3 border-top">
                                 <div class="text-muted fs-12" id="infoPaginationCurrent">-</div>
                                 <ul class="pagination pagination-sm mb-0" id="pagesCurrent"></ul>
                             </div>
@@ -466,7 +514,8 @@
                     <h6 class="modal-title fw-bold text-white mb-0">
                         <i class="ri-shopping-bag-3-line me-1"></i>Rincian Summary PO (Count Kempu Unik)
                     </h6>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
                 </div>
                 <div class="modal-body p-0">
                     <table class="table table-sm table-hover align-middle mb-0">
@@ -621,7 +670,11 @@
                     $('#kpiSub4').text('Batas siklus reused tercapai');
                 }
 
-                renderPoSummary(s.po_summary || { rows: [], total_po: 0, grand_total: 0 });
+                renderPoSummary(s.po_summary || {
+                    rows: [],
+                    total_po: 0,
+                    grand_total: 0
+                });
             }
 
             function renderPoSummary(poSum) {
@@ -634,7 +687,9 @@
 
                 const tbody = $('#tbodyPoSummary');
                 if (!rows.length) {
-                    tbody.html('<tr><td colspan="3" class="text-center py-3 text-muted fs-12">Tidak ada data PO pada filter aktif.</td></tr>');
+                    tbody.html(
+                        '<tr><td colspan="3" class="text-center py-3 text-muted fs-12">Tidak ada data PO pada filter aktif.</td></tr>'
+                    );
                     return;
                 }
 
@@ -743,7 +798,8 @@
                     $('#filterStartDate').val(p7.toISOString().split('T')[0]);
                     $('#filterEndDate').val(todayStr);
                 } else if (preset === 'month') {
-                    const first = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+                    const first = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[
+                        0];
                     $('#filterStartDate').val(first);
                     $('#filterEndDate').val(todayStr);
                 } else {
@@ -807,7 +863,9 @@
             function loadHistory(page = 1) {
                 historyPage = page;
                 const tbody = $('#tbodyHistory');
-                tbody.html('<tr><td colspan="10" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat data...</span></td></tr>');
+                tbody.html(
+                    '<tr><td colspan="10" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat data...</span></td></tr>'
+                );
 
                 $.get("{{ route('wfg.kempu.report_data') }}", {
                     view_mode: 'history',
@@ -822,7 +880,9 @@
                 }).done(function(res) {
                     updateDynamicSummary('history', res.summary);
                     if (!res.status || !res.data || res.data.length === 0) {
-                        tbody.html('<tr><td colspan="10" class="text-center py-4 text-muted">Belum ada data scan sesuai filter.</td></tr>');
+                        tbody.html(
+                            '<tr><td colspan="10" class="text-center py-4 text-muted">Belum ada data scan sesuai filter.</td></tr>'
+                        );
                         $('#infoPaginationHistory').text('Menampilkan 0 data');
                         $('#pagesHistory').empty();
                         return;
@@ -833,11 +893,13 @@
                     res.data.forEach((row, idx) => {
                         const meta = row.metadata || {};
                         const isIn = (row.action || '').toLowerCase().includes('in');
-                        const badgeStyle = isIn ? 'background:#dcfce7; color:#15803d;' : 'background:#ede9fe; color:#6d28d9;';
-                        const fmtTag = row.is_old_kempu
-                            ? '<span class="badge bg-warning-subtle text-warning fs-10 ms-1">LAMA</span>'
-                            : '<span class="badge bg-info-subtle text-info fs-10 ms-1">BARU</span>';
-                        const opName = row.created_by ? (row.created_by.nama_lengkap || row.created_by.username) : '-';
+                        const badgeStyle = isIn ? 'background:#dcfce7; color:#15803d;' :
+                            'background:#ede9fe; color:#6d28d9;';
+                        const fmtTag = row.is_old_kempu ?
+                            '<span class="badge bg-warning-subtle text-warning fs-10 ms-1">LAMA</span>' :
+                            '<span class="badge bg-info-subtle text-info fs-10 ms-1">BARU</span>';
+                        const opName = row.created_by ? (row.created_by.nama_lengkap || row
+                            .created_by.username) : '-';
 
                         html += `
                             <tr>
@@ -875,14 +937,18 @@
                     tbody.html(html);
                     renderPagination(res.pagination, 'History');
                 }).fail(function() {
-                    tbody.html('<tr><td colspan="10" class="text-center py-4 text-danger">Gagal memuat data log history.</td></tr>');
+                    tbody.html(
+                        '<tr><td colspan="10" class="text-center py-4 text-danger">Gagal memuat data log history.</td></tr>'
+                    );
                 });
             }
 
             function loadCurrent(page = 1) {
                 currentPage = page;
                 const tbody = $('#tbodyCurrent');
-                tbody.html('<tr><td colspan="9" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat stok...</span></td></tr>');
+                tbody.html(
+                    '<tr><td colspan="9" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat stok...</span></td></tr>'
+                );
 
                 $.get("{{ route('wfg.kempu.report_data') }}", {
                     view_mode: 'current',
@@ -895,7 +961,9 @@
                 }).done(function(res) {
                     updateDynamicSummary('current', res.summary);
                     if (!res.status || !res.data || res.data.length === 0) {
-                        tbody.html('<tr><td colspan="9" class="text-center py-4 text-muted">Tidak ada kempu di lokasi WFG sesuai filter.</td></tr>');
+                        tbody.html(
+                            '<tr><td colspan="9" class="text-center py-4 text-muted">Tidak ada kempu di lokasi WFG sesuai filter.</td></tr>'
+                        );
                         $('#infoPaginationCurrent').text('Menampilkan 0 data');
                         $('#pagesCurrent').empty();
                         return;
@@ -906,9 +974,9 @@
                     res.data.forEach((row, idx) => {
                         const main = row.main || {};
                         const loc = main.current_location || 'WFG';
-                        const fmtTag = row.is_old_kempu
-                            ? '<span class="badge bg-warning-subtle text-warning fs-10 ms-1">LAMA</span>'
-                            : '<span class="badge bg-info-subtle text-info fs-10 ms-1">BARU</span>';
+                        const fmtTag = row.is_old_kempu ?
+                            '<span class="badge bg-warning-subtle text-warning fs-10 ms-1">LAMA</span>' :
+                            '<span class="badge bg-info-subtle text-info fs-10 ms-1">BARU</span>';
 
                         html += `
                             <tr>
@@ -943,7 +1011,9 @@
                     tbody.html(html);
                     renderPagination(res.pagination, 'Current');
                 }).fail(function() {
-                    tbody.html('<tr><td colspan="9" class="text-center py-4 text-danger">Gagal memuat data stok kempu.</td></tr>');
+                    tbody.html(
+                        '<tr><td colspan="9" class="text-center py-4 text-danger">Gagal memuat data stok kempu.</td></tr>'
+                    );
                 });
             }
 
@@ -956,14 +1026,20 @@
                 pagesEl.empty();
                 if (pg.last_page <= 1) return;
 
-                pagesEl.append(`<li class="page-item ${pg.current_page === 1 ? 'disabled' : ''}"><a class="page-link" href="javascript:void(0);" data-page="${pg.current_page - 1}">&laquo;</a></li>`);
+                pagesEl.append(
+                    `<li class="page-item ${pg.current_page === 1 ? 'disabled' : ''}"><a class="page-link" href="javascript:void(0);" data-page="${pg.current_page - 1}">&laquo;</a></li>`
+                );
                 let startPage = Math.max(1, pg.current_page - 2);
                 let endPage = Math.min(pg.last_page, startPage + 4);
                 if (endPage - startPage < 4) startPage = Math.max(1, endPage - 4);
                 for (let p = startPage; p <= endPage; p++) {
-                    pagesEl.append(`<li class="page-item ${p === pg.current_page ? 'active' : ''}"><a class="page-link" href="javascript:void(0);" data-page="${p}">${p}</a></li>`);
+                    pagesEl.append(
+                        `<li class="page-item ${p === pg.current_page ? 'active' : ''}"><a class="page-link" href="javascript:void(0);" data-page="${p}">${p}</a></li>`
+                    );
                 }
-                pagesEl.append(`<li class="page-item ${pg.current_page === pg.last_page ? 'disabled' : ''}"><a class="page-link" href="javascript:void(0);" data-page="${pg.current_page + 1}">&raquo;</a></li>`);
+                pagesEl.append(
+                    `<li class="page-item ${pg.current_page === pg.last_page ? 'disabled' : ''}"><a class="page-link" href="javascript:void(0);" data-page="${pg.current_page + 1}">&raquo;</a></li>`
+                );
 
                 pagesEl.find('a').on('click', function() {
                     const p = parseInt($(this).data('page'), 10);
