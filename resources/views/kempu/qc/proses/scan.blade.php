@@ -1048,10 +1048,8 @@
                         $('#modalInputNotes').val('');
 
                         const isAfter = (k.qc_stage_context === 'after_filling' || Boolean(k.is_in_wfg));
-                        const isPreCuciContext = !['qc-pm', 'qc-pm-force'].includes(QC_TYPE) && (k.qc_stage_context ===
-                            'pre_cuci' || !isAfter);
-                        const isMaxReusedPreCuci = ['qc-pre-cuci', 'qc-proses', 'qc-proses-force', 'qc-force'].includes(
-                            QC_TYPE) && isPreCuciContext && (k.is_max_reused || (k.reused_count || 0) >= 21);
+                        const isMaxReusedQcProses = ['qc-pre-cuci', 'qc-proses', 'qc-after-filling', 'qc-retur', 'qc-proses-force', 'qc-force'].includes(
+                            QC_TYPE) && (k.is_max_reused || (k.reused_count || 0) >= 21);
 
                         // Inisialisasi Otoritas Manual Reused (Pre Cuci)
                         if ($('#checkManualReused').length) {
@@ -1063,7 +1061,7 @@
                             $('#badgeAutoNextReused').text(nextReused + '/21');
 
                             // Tampilkan hanya jika memiliki wewenang otoritas dan belum mencapai batas maksimal
-                            if (k.can_manual_reused && !isMaxReusedPreCuci) {
+                            if (k.can_manual_reused && !isMaxReusedQcProses) {
                                 $('#wrapperManualReused').removeClass('d-none');
                             } else {
                                 $('#wrapperManualReused').addClass('d-none');
@@ -1110,11 +1108,12 @@
                             }
                         }
 
-                        // Cek apakah mencapai batas maksimal reused di Pre Cuci (21x)
-                        if (isMaxReusedPreCuci) {
+                        // Cek apakah mencapai batas maksimal reused di QC Proses (21x) -> hanya konfirmasi Scrap
+                        if (isMaxReusedQcProses) {
                             $('#alertMaxReusedNotice').removeClass('d-none');
                             $('#alertPreCuciIncomingInfo').addClass('d-none');
                             if ($('#boxNormalButtons').length) $('#boxNormalButtons').addClass('d-none');
+                            if ($('#boxReturButtons').length) $('#boxReturButtons').addClass('d-none');
                             if ($('#boxForceButtons').length) $('#boxForceButtons').addClass('d-none');
                             if ($('#boxForceControls').length) $('#boxForceControls').addClass('d-none');
                             $('#boxMaxReusedScrapButton').removeClass('d-none');
@@ -1125,6 +1124,7 @@
                             $('#alertMaxReusedNotice').addClass('d-none');
                             $('#alertPreCuciIncomingInfo').removeClass('d-none');
                             if ($('#boxNormalButtons').length) $('#boxNormalButtons').removeClass('d-none');
+                            if ($('#boxReturButtons').length) $('#boxReturButtons').removeClass('d-none');
                             if ($('#boxForceButtons').length) $('#boxForceButtons').removeClass('d-none');
                             if ($('#boxForceControls').length) $('#boxForceControls').removeClass('d-none');
                             $('#boxMaxReusedScrapButton').addClass('d-none');
@@ -1493,10 +1493,10 @@
                                         }
 
                                         let infoReused = '';
-                                        if (res.data && res.data.reused_count !== undefined && (QC_TYPE ===
-                                                'qc-pre-cuci' || QC_TYPE === 'qc-proses' || QC_TYPE ===
-                                                'qc-force'
-                                            )) {
+                                        if (res.data && res.data.reused_count !== undefined && [
+                                                'qc-pre-cuci', 'qc-proses', 'qc-after-filling',
+                                                'qc-retur', 'qc-proses-force', 'qc-force'
+                                            ].includes(QC_TYPE)) {
                                             infoReused =
                                                 `<br><span class="badge bg-primary fs-12 mt-2 px-3 py-1">Siklus Reused: ${res.data.reused_count}/21x</span>`;
                                         }

@@ -1081,10 +1081,10 @@ class KempuQcController extends Controller
         // 3. Batas Maksimal Reused untuk QC
         $reused = (int)($kempu->main?->reused_count ?? 0);
 
-        // Khusus QC Pre-Cuci biasa (alur normal), jika kempu telah mencapai batas pemakaian (>= 21x),
+        // Khusus QC Proses (Pre-Cuci, After Filling, Retur, & Force Scan QC Proses), jika kempu telah mencapai batas pemakaian (>= 21x),
         // JANGAN kirim error alur. Izinkan scan berhasil agar QC dapat mengonfirmasi keputusan SCRAP.
-        if (!in_array($qcType, ['qc-pre-cuci', 'qc-proses'])) {
-            // Yang ke-22 (> 21) dilarang secara mutlak untuk pemeriksaan QC lainnya / force scan
+        if (!in_array($qcType, ['qc-pre-cuci', 'qc-proses', 'qc-after-filling', 'qc-retur', 'qc-proses-force', 'qc-force'])) {
+            // Yang ke-22 (> 21) dilarang secara mutlak untuk pemeriksaan QC PM
             if ($reused > 21) {
                 return [
                     'valid'   => false,
@@ -1703,6 +1703,12 @@ class KempuQcController extends Controller
                 $actionResult = 'OK';
                 $condition    = 'OK';
             } elseif ($decision === 'HOLD') {
+                if ($currentReused >= 21) {
+                    return response()->json([
+                        'status'  => false,
+                        'message' => "Kempu {$idKempu} telah mencapai batas pemakaian 21x Reused. Kempu tidak dapat di-Hold dan hanya dapat dikonfirmasi untuk SCRAP.",
+                    ], 422);
+                }
                 $nextStatus   = MasterKempuModel::STATUS_QC_PRE_CUCI_HOLD;
                 $nextLocation = MasterKempuModel::LOC_PRODUKSI;
                 $actionResult = 'HOLD';
@@ -1718,7 +1724,19 @@ class KempuQcController extends Controller
                 $notes        = $notes ?: 'Reject Cek Incoming & Pre Cuci - Menunggu Perbaikan Engineering';
             }
         } elseif ($qcType === 'qc-after-filling') {
-            if ($decision === 'OK') {
+            if ($decision === 'SCRAP') {
+                $nextStatus   = MasterKempuModel::STATUS_SCRAPPED;
+                $nextLocation = MasterKempuModel::LOC_SCRAP;
+                $actionResult = 'SCRAPPED';
+                $condition    = 'NOT_OK';
+                $actionTitle  = 'After Filling Scrap (Batas Maksimal 21x)';
+                $notes        = $notes ?: "Scrap Kempu di QC After Filling - Telah mencapai batas maksimal siklus pemakaian {$currentReused}/21x";
+            } elseif ($currentReused >= 21) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => "Kempu {$idKempu} telah mencapai batas pemakaian 21x Reused. Kempu tidak dapat diproses lagi dan hanya dapat dikonfirmasi untuk SCRAP.",
+                ], 422);
+            } elseif ($decision === 'OK') {
                 $nextStatus   = MasterKempuModel::STATUS_QC_AFTER_FILLING_RELEASE;
                 $nextLocation = MasterKempuModel::LOC_PRODUKSI;
                 $actionResult = 'OK';
@@ -1749,7 +1767,19 @@ class KempuQcController extends Controller
             }
         } elseif ($qcType === 'qc-retur') {
             $returDecision = strtoupper(trim($request->input('force_target', $decision)));
-            if ($returDecision === 'REPRO') {
+            if ($returDecision === 'SCRAP') {
+                $nextStatus   = MasterKempuModel::STATUS_SCRAPPED;
+                $nextLocation = MasterKempuModel::LOC_SCRAP;
+                $actionResult = 'SCRAPPED';
+                $condition    = 'NOT_OK';
+                $actionTitle  = 'QC Retur Scrap (Batas Maksimal 21x)';
+                $notes        = $notes ?: "Scrap Kempu di QC Cek Retur - Telah mencapai batas maksimal siklus pemakaian {$currentReused}/21x";
+            } elseif ($currentReused >= 21) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => "Kempu {$idKempu} telah mencapai batas pemakaian 21x Reused. Kempu tidak dapat di-Repro atau Reject Workshop dan hanya dapat dikonfirmasi untuk SCRAP.",
+                ], 422);
+            } elseif ($returDecision === 'REPRO') {
                 $nextStatus   = MasterKempuModel::STATUS_PROD_REPRO_KEMPU;
                 $nextLocation = MasterKempuModel::LOC_PRODUKSI;
                 $actionResult = 'REPRO';
@@ -1767,6 +1797,13 @@ class KempuQcController extends Controller
             }
         } elseif (in_array($qcType, ['qc-force', 'qc-pm-force', 'qc-proses-force'])) {
             $forceTarget = strtoupper(trim($request->input('force_target', $decision)));
+
+            if (in_array($qcType, ['qc-proses-force', 'qc-force']) && $currentReused >= 21 && $forceTarget !== 'SCRAP') {
+                return response()->json([
+                    'status'  => false,
+                    'message' => "Kempu {$idKempu} telah mencapai batas pemakaian 21x Reused. Force Scan tidak dapat diarahkan ke status lain dan hanya dapat dikonfirmasi untuk SCRAP.",
+                ], 422);
+            }
 
             switch ($forceTarget) {
                 case 'RELEASE':
