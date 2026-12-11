@@ -324,63 +324,79 @@ class KempuQcController extends Controller
     /**
      * API: Data Kartu & Pending Count untuk QC Proses
      */
-    public function prosesCardsApi()
+    /**
+     * Helper: Ambil daftar kempu pending untuk masing-masing stasiun QC Proses.
+     */
+    private static function getProsesPendingData(): array
     {
         $configs = self::getQcConfig();
-        $preCuciConfig = $configs['qc-pre-cuci'];
-        $afterFillingConfig = $configs['qc-after-filling'];
 
-        $totalPreCuciPending = MasterKempuModel::whereHas('main', function ($q) use ($preCuciConfig) {
-            $q->whereIn('current_status', $preCuciConfig['target_statuses'])
-                ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
+        $preCuciItems = MasterKempuModel::getPendingItemsByStatuses(
+            $configs['qc-pre-cuci']['target_statuses'] ?? [],
+            true
+        );
 
-        $totalAfterFillingPending = MasterKempuModel::whereHas('main', function ($q) use ($afterFillingConfig) {
-            $q->whereIn('current_status', $afterFillingConfig['target_statuses'])
-                ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
+        $afterFillingItems = MasterKempuModel::getPendingItemsByStatuses(
+            $configs['qc-after-filling']['target_statuses'] ?? [],
+            true
+        );
 
-        $totalReturPending = MasterKempuModel::whereHas('main', function ($q) {
-            $q->whereIn('current_status', [
-                MasterKempuModel::STATUS_WFG_RETUR_FROM_PAS,
-                'WFG_RETUR_FROM_PAS',
-                'PAS_RETUR_TO_WFG',
-                'Retur From PAS',
-            ])->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
+        $returItems = MasterKempuModel::getPendingItemsByStatuses([
+            MasterKempuModel::STATUS_WFG_RETUR_FROM_PAS,
+            'WFG_RETUR_FROM_PAS',
+            'PAS_RETUR_TO_WFG',
+            'Retur From PAS',
+        ], true);
+
+        return [
+            'qc-pre-cuci'      => $preCuciItems,
+            'qc-after-filling' => $afterFillingItems,
+            'qc-retur'         => $returItems,
+        ];
+    }
+
+    public function prosesCardsApi()
+    {
+        $pendingByStation = self::getProsesPendingData();
+        $totalPreCuciPending      = count($pendingByStation['qc-pre-cuci']);
+        $totalAfterFillingPending = count($pendingByStation['qc-after-filling']);
+        $totalReturPending        = count($pendingByStation['qc-retur']);
 
         return response()->json([
             'status' => true,
             'data'   => [
-                'total_pre_cuci_pending'     => $totalPreCuciPending,
+                'total_pre_cuci_pending'      => $totalPreCuciPending,
                 'total_after_filling_pending' => $totalAfterFillingPending,
-                'total_retur_pending'        => $totalReturPending,
-                'cards'                      => [
+                'total_retur_pending'         => $totalReturPending,
+                'cards'                       => [
                     'qc-pre-cuci' => [
-                        'key'         => 'qc-pre-cuci',
-                        'title'       => 'Cek Incoming & Pre Cuci',
-                        'subtitle'    => 'Pemeriksaan Masuk & Pre-Cuci',
-                        'description' => 'Pemeriksaan kempu masuk (Incoming dari WPM) atau pasca Repro untuk evaluasi kelayakan Pre-Cuci.',
-                        'count'       => $totalPreCuciPending,
-                        'count_label' => 'kempu siap periksa',
+                        'key'           => 'qc-pre-cuci',
+                        'title'         => 'Cek Incoming & Pre Cuci',
+                        'subtitle'      => 'Pemeriksaan Masuk & Pre-Cuci',
+                        'description'   => 'Pemeriksaan kempu masuk (Incoming dari WPM) atau pasca Repro untuk evaluasi kelayakan Pre-Cuci.',
+                        'count'         => $totalPreCuciPending,
+                        'count_label'   => 'kempu siap periksa',
+                        'pending_items' => $pendingByStation['qc-pre-cuci'],
                     ],
                     'qc-after-filling' => [
-                        'key'         => 'qc-after-filling',
-                        'title'       => 'Cek After Filling',
-                        'subtitle'    => 'Pemeriksaan Pasca Pengisian (OK / Hold / Repro / Reject)',
-                        'description' => 'Pemeriksaan kempu setelah pengisian muatan (Scan 1 Filling).',
-                        'count'       => $totalAfterFillingPending,
-                        'count_label' => 'kempu siap periksa',
+                        'key'           => 'qc-after-filling',
+                        'title'         => 'Cek After Filling',
+                        'subtitle'      => 'Pemeriksaan Pasca Pengisian (OK / Hold / Repro / Reject)',
+                        'description'   => 'Pemeriksaan kempu setelah pengisian muatan (Scan 1 Filling).',
+                        'count'         => $totalAfterFillingPending,
+                        'count_label'   => 'kempu siap periksa',
+                        'pending_items' => $pendingByStation['qc-after-filling'],
                     ],
                     'qc-retur' => [
-                        'key'         => 'qc-retur',
-                        'title'       => 'Cek Retur',
-                        'subtitle'    => 'Pemeriksaan Kempu Retur dari PAS (Repro / Reject)',
-                        'description' => 'Pemeriksaan kempu retur yang diterima dari PAS di WFG. Tentukan keputusan: Repro (Kirim ke Produksi) atau Reject (Kirim Workshop Engineering).',
-                        'badge_color' => 'warning',
-                        'icon'        => 'ri-reply-all-line',
-                        'count'       => $totalReturPending,
-                        'count_label' => 'kempu retur siap periksa',
+                        'key'           => 'qc-retur',
+                        'title'         => 'Cek Retur',
+                        'subtitle'      => 'Pemeriksaan Kempu Retur dari PAS (Repro / Reject)',
+                        'description'   => 'Pemeriksaan kempu retur yang diterima dari PAS di WFG. Tentukan keputusan: Repro (Kirim ke Produksi) atau Reject (Kirim Workshop Engineering).',
+                        'badge_color'   => 'warning',
+                        'icon'          => 'ri-reply-all-line',
+                        'count'         => $totalReturPending,
+                        'count_label'   => 'kempu retur siap periksa',
+                        'pending_items' => $pendingByStation['qc-retur'],
                     ],
                     'qc-force' => [
                         'key'         => 'qc-proses-force',
@@ -393,6 +409,35 @@ class KempuQcController extends Controller
                         'count_label' => 'Akses Terbatas',
                     ],
                 ],
+            ],
+        ]);
+    }
+
+    /**
+     * API: Get daftar kempu pending untuk satu stasiun scan QC.
+     */
+    public function pendingApi($type)
+    {
+        $pendingByStation = self::getProsesPendingData();
+        if (!array_key_exists($type, $pendingByStation)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Stasiun QC tidak memiliki antrean tetap atau tidak valid.',
+                'data'    => [
+                    'key'           => $type,
+                    'count'         => 0,
+                    'pending_items' => [],
+                ],
+            ], 200);
+        }
+
+        $items = $pendingByStation[$type];
+        return response()->json([
+            'status' => true,
+            'data'   => [
+                'key'           => $type,
+                'count'         => count($items),
+                'pending_items' => $items,
             ],
         ]);
     }
@@ -479,65 +524,47 @@ class KempuQcController extends Controller
      */
     public function prosesIndex()
     {
-        $configs = self::getQcConfig();
-        $preCuciConfig = $configs['qc-pre-cuci'];
-        $afterFillingConfig = $configs['qc-after-filling'];
-
-        // Jumlah kempu yang siap di-QC Pre Cuci
-        $totalPreCuciPending = MasterKempuModel::whereHas('main', function ($q) use ($preCuciConfig) {
-            $q->whereIn('current_status', $preCuciConfig['target_statuses'])
-                ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
-
-        // Jumlah kempu yang siap di-QC After Filling
-        $totalAfterFillingPending = MasterKempuModel::whereHas('main', function ($q) use ($afterFillingConfig) {
-            $q->whereIn('current_status', $afterFillingConfig['target_statuses'])
-                ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
-
-        // Jumlah kempu yang siap di-QC Retur
-        $totalReturPending = MasterKempuModel::whereHas('main', function ($q) {
-            $q->whereIn('current_status', [
-                MasterKempuModel::STATUS_WFG_RETUR_FROM_PAS,
-                'WFG_RETUR_FROM_PAS',
-                'PAS_RETUR_TO_WFG',
-                'Retur From PAS',
-            ])->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
+        $pendingByStation = self::getProsesPendingData();
+        $totalPreCuciPending      = count($pendingByStation['qc-pre-cuci']);
+        $totalAfterFillingPending = count($pendingByStation['qc-after-filling']);
+        $totalReturPending        = count($pendingByStation['qc-retur']);
 
         $cards = [
             'qc-pre-cuci' => [
-                'key'         => 'qc-pre-cuci',
-                'title'       => 'Cek Incoming & Pre Cuci',
-                'subtitle'    => 'Pemeriksaan Masuk & Pre-Cuci',
-                'description' => 'Pemeriksaan kempu masuk (Incoming dari WPM) sekaligus verifikasi kelayakan Pre-Cuci sebelum proses Cuci Kempu di Produksi.',
-                'icon'        => 'ri-shield-check-line',
-                'badge_color' => 'primary',
-                'route'       => route('kempu.qc.scan', 'qc-pre-cuci'),
-                'count'       => $totalPreCuciPending,
-                'count_label' => 'kempu siap periksa',
+                'key'           => 'qc-pre-cuci',
+                'title'         => 'Cek Incoming & Pre Cuci',
+                'subtitle'      => 'Pemeriksaan Masuk & Pre-Cuci',
+                'description'   => 'Pemeriksaan kempu masuk (Incoming dari WPM) sekaligus verifikasi kelayakan Pre-Cuci sebelum proses Cuci Kempu di Produksi.',
+                'icon'          => 'ri-shield-check-line',
+                'badge_color'   => 'primary',
+                'route'         => route('kempu.qc.scan', 'qc-pre-cuci'),
+                'count'         => $totalPreCuciPending,
+                'count_label'   => 'kempu siap periksa',
+                'pending_items' => $pendingByStation['qc-pre-cuci'],
             ],
             'qc-after-filling' => [
-                'key'         => 'qc-after-filling',
-                'title'       => 'Cek After Filling',
-                'subtitle'    => 'Pemeriksaan Pasca Pengisian (OK / Hold / Repro / Reject)',
-                'description' => 'Pemeriksaan kempu setelah pengisian muatan (Scan 1 Filling). Tentukan status Lolos (OK), Tahan (Hold), Repro (Produk Reject ke Produksi), atau Tidak OK (Repair).',
-                'icon'        => 'ri-flask-line',
-                'badge_color' => 'success',
-                'route'       => route('kempu.qc.scan', 'qc-after-filling'),
-                'count'       => $totalAfterFillingPending,
-                'count_label' => 'kempu siap periksa',
+                'key'           => 'qc-after-filling',
+                'title'         => 'Cek After Filling',
+                'subtitle'      => 'Pemeriksaan Pasca Pengisian (OK / Hold / Repro / Reject)',
+                'description'   => 'Pemeriksaan kempu setelah pengisian muatan (Scan 1 Filling). Tentukan status Lolos (OK), Tahan (Hold), Repro (Produk Reject ke Produksi), atau Tidak OK (Repair).',
+                'icon'          => 'ri-flask-line',
+                'badge_color'   => 'success',
+                'route'         => route('kempu.qc.scan', 'qc-after-filling'),
+                'count'         => $totalAfterFillingPending,
+                'count_label'   => 'kempu siap periksa',
+                'pending_items' => $pendingByStation['qc-after-filling'],
             ],
             'qc-retur' => [
-                'key'         => 'qc-retur',
-                'title'       => 'Cek Retur',
-                'subtitle'    => 'Pemeriksaan Kempu Retur PAS (Repro / Reject)',
-                'description' => 'Pemeriksaan kempu retur yang diterima dari PAS di WFG. Tentukan keputusan: Repro (Kirim ke Produksi) atau Reject (Kirim Workshop Engineering).',
-                'icon'        => 'ri-reply-all-line',
-                'badge_color' => 'warning',
-                'route'       => route('kempu.qc.scan', 'qc-retur'),
-                'count'       => $totalReturPending,
-                'count_label' => 'kempu retur siap periksa',
+                'key'           => 'qc-retur',
+                'title'         => 'Cek Retur',
+                'subtitle'      => 'Pemeriksaan Kempu Retur PAS (Repro / Reject)',
+                'description'   => 'Pemeriksaan kempu retur yang diterima dari PAS di WFG. Tentukan keputusan: Repro (Kirim ke Produksi) atau Reject (Kirim Workshop Engineering).',
+                'icon'          => 'ri-reply-all-line',
+                'badge_color'   => 'warning',
+                'route'         => route('kempu.qc.scan', 'qc-retur'),
+                'count'         => $totalReturPending,
+                'count_label'   => 'kempu retur siap periksa',
+                'pending_items' => $pendingByStation['qc-retur'],
             ],
             'qc-force' => [
                 'key'         => 'qc-force',
@@ -847,9 +874,11 @@ class KempuQcController extends Controller
         }
 
         $card = $cards[$type];
+        $pendingByStation = self::getProsesPendingData();
+        $pendingItems = $pendingByStation[$type] ?? [];
         $canManualInput = MasterKempuModel::canManualInput();
 
-        return view('kempu.qc.proses.scan', compact('card', 'cards', 'canManualInput'));
+        return view('kempu.qc.proses.scan', compact('card', 'cards', 'canManualInput', 'pendingItems'));
     }
 
     /**

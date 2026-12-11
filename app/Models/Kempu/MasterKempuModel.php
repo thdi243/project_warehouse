@@ -814,4 +814,53 @@ class MasterKempuModel extends Model
 
         return asset('storage/' . $relative);
     }
+
+    /**
+     * Mengambil daftar kempu yang sedang pending/antre pada sekumpulan status target.
+     * Dipakai oleh hub stasiun scan, halaman scanner, dan API cards agar operator/supervisor
+     * dapat langsung melihat ID Kempu yang menggantung di setiap stasiun.
+     */
+    public static function getPendingItemsByStatuses(
+        array $targetStatuses,
+        bool $excludeScrapped = true,
+        bool $excludeNonaktif = false
+    ): array {
+        if (empty($targetStatuses)) {
+            return [];
+        }
+
+        $query = self::with('main')
+            ->whereHas('main', function ($q) use ($targetStatuses, $excludeScrapped) {
+                $q->whereIn('current_status', $targetStatuses);
+                if ($excludeScrapped) {
+                    $q->where('current_status', '!=', self::STATUS_SCRAPPED);
+                }
+            });
+
+        if ($excludeNonaktif) {
+            $query->where('status', '!=', 'nonaktif');
+        }
+
+        return $query->orderByDesc('updated_at')
+            ->get()
+            ->map(function (self $kempu) {
+                $main = $kempu->main;
+                $updated = $main?->updated_at ?? $kempu->updated_at;
+
+                return [
+                    'id_kempu'         => $kempu->id_kempu,
+                    'rfid'             => $kempu->rfid,
+                    'current_status'   => $main?->current_status,
+                    'status_label'     => self::formatStatusLabel($main?->current_status),
+                    'current_location' => $main?->current_location,
+                    'reused_count'     => (int) ($main?->reused_count ?? 0),
+                    'no_po'            => $main?->no_po ?: $kempu->no_spb,
+                    'last_action'      => $main?->last_action,
+                    'updated_at'       => $updated ? $updated->format('d/m/Y H:i') : '-',
+                    'updated_ago'      => $updated ? $updated->diffForHumans() : '-',
+                ];
+            })
+            ->values()
+            ->all();
+    }
 }

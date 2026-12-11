@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Kempu;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Dashboard\KempuDashboardController;
 use App\Models\Kempu\MasterKempuModel;
 use App\Models\Kempu\KempuTrackingHistoryModel;
 use Illuminate\Http\Request;
@@ -120,6 +121,7 @@ class KempuTraceabilityController extends Controller
                     'total_wfg'        => $totalWfg,
                     'total_repair'     => $totalRepair,
                 ],
+                'pending_stations' => KempuDashboardController::getPendingStationsSummary(),
                 'charts' => [
                     'locations' => [
                         'labels' => array_keys($locationCounts),
@@ -191,6 +193,24 @@ class KempuTraceabilityController extends Controller
                     $q->where('reused_count', '<', 18);
                 }
             });
+        }
+
+        // Filter Stasiun Pending (Kempu Gantung per Stasiun)
+        if ($request->filled('station_filter')) {
+            $defs = KempuDashboardController::getPendingStationDefinitions();
+            $stKey = $request->station_filter;
+            if (isset($defs[$stKey])) {
+                $def = $defs[$stKey];
+                $query->whereHas('main', function ($q) use ($def) {
+                    $q->whereIn('current_status', $def['statuses']);
+                    if (!empty($def['exclude_scrapped'])) {
+                        $q->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
+                    }
+                });
+                if (!empty($def['exclude_nonaktif'])) {
+                    $query->where('status', '!=', 'nonaktif');
+                }
+            }
         }
 
         $list = $query->latest('updated_at')->get();

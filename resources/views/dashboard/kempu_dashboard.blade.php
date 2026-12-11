@@ -1268,6 +1268,40 @@
                             <div class="km-text-muted mt-1" style="font-size:10.5px">Nonaktif / Rusak</div>
                         </div>
                     </div>
+
+                    {{-- Antrean / Kempu Gantung per Stasiun Scan --}}
+                    <div class="mt-3 pt-2 border-top">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                            <span class="fw-semibold fs-12 km-text-strong">
+                                <i class="ri-time-line text-warning me-1"></i>
+                                Antrean / Kempu Gantung per Stasiun Scan
+                            </span>
+                            <small class="km-text-muted fs-11">Klik stasiun untuk langsung menampilkan ID Kempu di tabel</small>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2" id="pendingStationStrip">
+                            @php
+                                $pendingStationChips = [
+                                    ['key' => 'prod_transfer_in',  'label' => 'Transfer In WPM',  'color' => 'primary'],
+                                    ['key' => 'prod_cuci',         'label' => 'Cuci Kempu',       'color' => 'info'],
+                                    ['key' => 'prod_filling',      'label' => 'Filling Kempu',    'color' => 'success'],
+                                    ['key' => 'prod_transfer_out', 'label' => 'Transfer Out WFG', 'color' => 'primary'],
+                                    ['key' => 'prod_repro',        'label' => 'Repro Kempu',      'color' => 'warning'],
+                                    ['key' => 'prod_ba_scrap',     'label' => 'Create BA Scrap',  'color' => 'danger'],
+                                    ['key' => 'qc_pre_cuci',       'label' => 'QC Pre-Cuci',      'color' => 'primary'],
+                                    ['key' => 'qc_after_filling',  'label' => 'QC After Filling', 'color' => 'success'],
+                                    ['key' => 'qc_retur',          'label' => 'QC Cek Retur',     'color' => 'warning'],
+                                ];
+                            @endphp
+                            @foreach ($pendingStationChips as $stChip)
+                                <button type="button"
+                                    class="btn btn-xs btn-outline-{{ $stChip['color'] }} rounded-pill px-2 py-1 fs-11 pending-station-chip d-inline-flex align-items-center gap-1"
+                                    data-station="{{ $stChip['key'] }}">
+                                    <span>{{ $stChip['label'] }}</span>
+                                    <span class="badge bg-{{ $stChip['color'] }} text-white rounded-pill" id="pendingStCount_{{ $stChip['key'] }}">0</span>
+                                </button>
+                            @endforeach
+                        </div>
+                    </div>
                 </div>
 
                 {{-- ===================== 3. EXECUTIVE KPI STRIP (6 TILES) ===================== --}}
@@ -1617,6 +1651,24 @@
                                             @foreach ($locations as $locKey => $locLabel)
                                                 <option value="{{ $locKey }}">{{ $locLabel }}</option>
                                             @endforeach
+                                        </select>
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <select id="filterStation" class="form-select form-select-sm">
+                                            <option value="all">Semua Stasiun Pending</option>
+                                            <optgroup label="Produksi">
+                                                <option value="prod_transfer_in">Transfer In WPM</option>
+                                                <option value="prod_cuci">Cuci Kempu</option>
+                                                <option value="prod_filling">Filling Kempu</option>
+                                                <option value="prod_transfer_out">Transfer Out WFG</option>
+                                                <option value="prod_repro">Repro Kempu</option>
+                                                <option value="prod_ba_scrap">Create BA Scrap</option>
+                                            </optgroup>
+                                            <optgroup label="QC Proses">
+                                                <option value="qc_pre_cuci">QC Pre-Cuci</option>
+                                                <option value="qc_after_filling">QC After Filling</option>
+                                                <option value="qc_retur">QC Cek Retur</option>
+                                            </optgroup>
                                         </select>
                                     </div>
                                     <div class="col-6 col-md-2">
@@ -2635,6 +2687,12 @@
                         $('#flowCountScrap').text(fmt(locs.scrap));
                         $('#flowCountInTransit').text(fmt(locs.in_transit));
 
+                        // Pending per Scan Station Counts
+                        const pStations = d.pending_stations || {};
+                        Object.keys(pStations).forEach(function(stKey) {
+                            $('#pendingStCount_' + stKey).text(fmt(pStations[stKey]));
+                        });
+
                         setLastUpdated();
                     });
                 }
@@ -3247,6 +3305,7 @@
                         sort_dir: state.sortDir,
                         search: $('#filterSearch').val() || '',
                         location: $('#filterLocation').val() || 'all',
+                        station_filter: $('#filterStation').val() || 'all',
                         special_filter: $('#filterSpecial').val() || 'all',
                         reused_status: $('#filterReusedStatus').val() || 'all',
                         condition: $('#filterCondition').val() || 'all',
@@ -4182,9 +4241,10 @@
 
                     $('.station-node, .flow-node-pill').on('click', function() {
                         const loc = $(this).data('location');
-                        $('.station-node, .flow-node-pill').removeClass('active-filter');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
                         $(this).addClass('active-filter');
                         $('#filterLocation').val(loc);
+                        $('#filterStation').val('all');
                         $('#btnResetStationFilter').removeClass('d-none');
                         loadTable(1);
 
@@ -4195,10 +4255,26 @@
                         }
                     });
 
+                    $('.pending-station-chip').on('click', function() {
+                        const stKey = $(this).data('station');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
+                        $(this).addClass('active');
+                        $('#filterLocation').val('all');
+                        $('#filterStation').val(stKey);
+                        $('#btnResetStationFilter').removeClass('d-none');
+                        loadTable(1);
+
+                        const tableEl = document.getElementById('filterStation');
+                        if (tableEl) {
+                            tableEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    });
+
                     $('#btnResetStationFilter').on('click', function() {
-                        $('.station-node, .flow-node-pill').removeClass('active-filter');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
                         $(this).addClass('d-none');
                         $('#filterLocation').val('all');
+                        $('#filterStation').val('all');
                         $('#storyStage').val('all');
                         state.storyActionName = 'all';
                         loadTable(1);
@@ -4256,7 +4332,7 @@
                     });
 
                     // Table filters
-                    $('#filterLocation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue').on(
+                    $('#filterLocation, #filterStation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue').on(
                         'change',
                         function() {
                             loadTable(1);
@@ -4270,9 +4346,9 @@
 
                     $('#btnResetFilters').on('click', function() {
                         $('#filterSearch').val('');
-                        $('#filterLocation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue')
+                        $('#filterLocation, #filterStation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue')
                             .val('all');
-                        $('.station-node, .flow-node-pill').removeClass('active-filter');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
                         $('#btnResetStationFilter').addClass('d-none');
                         state.sortBy = 'last_scanned_at';
                         state.sortDir = 'desc';

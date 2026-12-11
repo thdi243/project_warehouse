@@ -254,6 +254,7 @@ Route::prefix('kempu')->name('api.kempu.')->group(function () {
         });
 
         // Pengecekan Biasa / Individual (QC PM, QC Pre Cuci, QC After Filling)
+        Route::get('/pending/{type}', [KempuQcController::class, 'pendingApi'])->name('pending');
         Route::post('/lookup', [KempuQcController::class, 'lookup'])->name('lookup');
         Route::post('/decision', [KempuQcController::class, 'decision'])->name('decision');
 
@@ -268,6 +269,7 @@ Route::prefix('kempu')->name('api.kempu.')->group(function () {
     // 2. API Produksi Kempu
     Route::prefix('produksi')->name('produksi.')->group(function () {
         Route::get('/cards', [KempuProduksiController::class, 'cardsApi'])->name('cards');
+        Route::get('/pending/{cardKey}', [KempuProduksiController::class, 'pendingApi'])->name('pending');
         Route::post('/lookup', [KempuProduksiController::class, 'lookup'])->name('lookup');
         Route::post('/confirm', [KempuProduksiController::class, 'confirm'])->name('confirm');
 

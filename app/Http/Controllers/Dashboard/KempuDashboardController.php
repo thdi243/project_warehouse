@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Dashboard;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Kempu\KempuProduksiController;
+use App\Http\Controllers\Kempu\KempuQcController;
 use App\Models\Kempu\KempuCycleFillingModel;
 use App\Models\Kempu\KempuMainModel;
 use App\Models\Kempu\KempuStockByDateModel;
@@ -347,6 +349,7 @@ class KempuDashboardController extends Controller
                         'outflow'     => $outflowToday,
                     ],
                     'force_scans_total' => $totalForceScansAll,
+                    'pending_stations'  => self::getPendingStationsSummary(),
                 ],
             ]);
         } catch (\Throwable $e) {
@@ -587,6 +590,107 @@ class KempuDashboardController extends Controller
     /**
      * Helper: Bangun base query dengan seluruh filter dashboard (digunakan oleh getData & exportData)
      */
+    /**
+     * Definisi stasiun scan beserta target status pending-nya (konsisten dengan Produksi & QC Proses).
+     */
+    public static function getPendingStationDefinitions(): array
+    {
+        $prodCards = KempuProduksiController::getCards();
+        $qcConfigs = KempuQcController::getQcConfig();
+
+        return [
+            'prod_transfer_in' => [
+                'label'            => 'Transfer in from WPM',
+                'group'            => 'Produksi',
+                'statuses'         => $prodCards['transfer-in-from-wpm']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => true,
+            ],
+            'prod_cuci' => [
+                'label'            => 'Cuci Kempu',
+                'group'            => 'Produksi',
+                'statuses'         => $prodCards['cuci-kempu']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => true,
+            ],
+            'prod_filling' => [
+                'label'            => 'Filling Kempu',
+                'group'            => 'Produksi',
+                'statuses'         => $prodCards['scan-1-filling-kempu']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => true,
+            ],
+            'prod_transfer_out' => [
+                'label'            => 'Transfer Out to WFG',
+                'group'            => 'Produksi',
+                'statuses'         => $prodCards['transfer-out-to-wfg']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => true,
+            ],
+            'prod_repro' => [
+                'label'            => 'Repro Kempu',
+                'group'            => 'Produksi',
+                'statuses'         => $prodCards['repro-kempu']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => true,
+            ],
+            'prod_ba_scrap' => [
+                'label'            => 'Create BA Scrap',
+                'group'            => 'Produksi',
+                'statuses'         => $prodCards['create-ba-scrap']['target_statuses'] ?? [],
+                'exclude_scrapped' => false,
+                'exclude_nonaktif' => true,
+            ],
+            'qc_pre_cuci' => [
+                'label'            => 'QC Pre-Cuci',
+                'group'            => 'QC Proses',
+                'statuses'         => $qcConfigs['qc-pre-cuci']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+            'qc_after_filling' => [
+                'label'            => 'QC After Filling',
+                'group'            => 'QC Proses',
+                'statuses'         => $qcConfigs['qc-after-filling']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+            'qc_retur' => [
+                'label'            => 'QC Cek Retur',
+                'group'            => 'QC Proses',
+                'statuses'         => [
+                    MasterKempuModel::STATUS_WFG_RETUR_FROM_PAS,
+                    'WFG_RETUR_FROM_PAS',
+                    'PAS_RETUR_TO_WFG',
+                    'Retur From PAS',
+                ],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+        ];
+    }
+
+    /**
+     * Hitung jumlah kempu gantung / pending untuk setiap stasiun scan.
+     */
+    public static function getPendingStationsSummary(): array
+    {
+        $summary = [];
+        foreach (self::getPendingStationDefinitions() as $key => $def) {
+            $q = MasterKempuModel::whereHas('main', function ($mq) use ($def) {
+                $mq->whereIn('current_status', $def['statuses']);
+                if (!empty($def['exclude_scrapped'])) {
+                    $mq->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
+                }
+            });
+            if (!empty($def['exclude_nonaktif'])) {
+                $q->where('status', '!=', 'nonaktif');
+            }
+            $summary[$key] = $q->count();
+        }
+        return $summary;
+    }
+
     private function buildFilteredQuery(Request $request)
     {
         $query = MasterKempuModel::query()->with([
@@ -621,6 +725,24 @@ class KempuDashboardController extends Controller
                     $q->where('current_location', $loc)
                         ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
                 });
+            }
+        }
+
+        // Filter Stasiun Scan Pending (Kempu Gantung per Stasiun)
+        if ($request->filled('station_filter') && $request->station_filter !== 'all') {
+            $defs = self::getPendingStationDefinitions();
+            $stKey = $request->station_filter;
+            if (isset($defs[$stKey])) {
+                $def = $defs[$stKey];
+                $query->whereHas('main', function ($q) use ($def) {
+                    $q->whereIn('current_status', $def['statuses']);
+                    if (!empty($def['exclude_scrapped'])) {
+                        $q->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
+                    }
+                });
+                if (!empty($def['exclude_nonaktif'])) {
+                    $query->where('status', '!=', 'nonaktif');
+                }
             }
         }
 

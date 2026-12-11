@@ -224,22 +224,32 @@ class KempuProduksiController extends Controller
     }
 
     /**
-     * API: Get Data Card Produksi dan Jumlah Pending
+     * Helper: Susun daftar card Produksi beserta daftar kempu yang sedang pending di tiap stasiun.
      */
-    public function cardsApi()
+    private static function buildCardsWithPending(): array
     {
         $cards = self::getCards();
 
         foreach ($cards as $key => &$card) {
-            $targetStatuses = $card['target_statuses'];
-            $card['count'] = MasterKempuModel::whereHas('main', function ($q) use ($targetStatuses, $key) {
-                $q->whereIn('current_status', $targetStatuses);
-                if ($key !== 'create-ba-scrap') {
-                    $q->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-                }
-            })->where('status', '!=', 'nonaktif')->count();
+            $pendingItems = MasterKempuModel::getPendingItemsByStatuses(
+                $card['target_statuses'] ?? [],
+                $key !== 'create-ba-scrap',
+                true
+            );
+            $card['pending_items'] = $pendingItems;
+            $card['count']         = count($pendingItems);
         }
         unset($card);
+
+        return $cards;
+    }
+
+    /**
+     * API: Get Data Card Produksi dan Jumlah Pending
+     */
+    public function cardsApi()
+    {
+        $cards = self::buildCardsWithPending();
 
         $totalProduksi = MasterKempuModel::whereHas('main', function ($q) {
             $q->where('current_location', MasterKempuModel::LOC_PRODUKSI)
@@ -256,23 +266,43 @@ class KempuProduksiController extends Controller
     }
 
     /**
+     * API: Get daftar kempu pending untuk satu stasiun scan Produksi.
+     */
+    public function pendingApi($cardKey)
+    {
+        $cards = self::getCards();
+        if (!array_key_exists($cardKey, $cards)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Pilihan proses Produksi tidak valid.',
+                'data'    => [],
+            ], 404);
+        }
+
+        $card = $cards[$cardKey];
+        $pendingItems = MasterKempuModel::getPendingItemsByStatuses(
+            $card['target_statuses'] ?? [],
+            $cardKey !== 'create-ba-scrap',
+            true
+        );
+
+        return response()->json([
+            'status' => true,
+            'data'   => [
+                'key'           => $cardKey,
+                'title'         => $card['title'],
+                'count'         => count($pendingItems),
+                'pending_items' => $pendingItems,
+            ],
+        ]);
+    }
+
+    /**
      * Halaman Hub Index Menu Produksi (Cards)
      */
     public function index()
     {
-        $cards = self::getCards();
-
-        // Hitung kempu pada masing-masing proses
-        foreach ($cards as $key => &$card) {
-            $targetStatuses = $card['target_statuses'];
-            $card['count'] = MasterKempuModel::whereHas('main', function ($q) use ($targetStatuses, $key) {
-                $q->whereIn('current_status', $targetStatuses);
-                if ($key !== 'create-ba-scrap') {
-                    $q->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-                }
-            })->where('status', '!=', 'nonaktif')->count();
-        }
-        unset($card);
+        $cards = self::buildCardsWithPending();
 
         $totalProduksi = MasterKempuModel::whereHas('main', function ($q) {
             $q->where('current_location', MasterKempuModel::LOC_PRODUKSI);
@@ -303,9 +333,14 @@ class KempuProduksiController extends Controller
         }
 
         $card = $cards[$cardKey];
+        $pendingItems = MasterKempuModel::getPendingItemsByStatuses(
+            $card['target_statuses'] ?? [],
+            $cardKey !== 'create-ba-scrap',
+            true
+        );
         $canManualInput = MasterKempuModel::canManualInput();
 
-        return view('kempu.produksi.scan', compact('card', 'cards', 'canManualInput'));
+        return view('kempu.produksi.scan', compact('card', 'cards', 'canManualInput', 'pendingItems'));
     }
 
     /**

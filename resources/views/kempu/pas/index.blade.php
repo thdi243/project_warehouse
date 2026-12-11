@@ -74,12 +74,15 @@
                                 <!-- Title -->
                                 <h4 class="fs-18 fw-bold text-body mb-2">{{ $card['title'] }}</h4>
 
-                                <!-- Counter Badge -->
-                                <div
-                                    class="badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-13 mb-3 border border-{{ $themeColor }}-subtle">
+                                <!-- Counter Badge (Klik untuk Lihat List ID Kempu Pending) -->
+                                <button type="button"
+                                    class="btn btn-sm badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-13 mb-3 border border-{{ $themeColor }}-subtle"
+                                    onclick="event.preventDefault(); event.stopPropagation(); window.openPendingStationModal(@js($card['title']), @js(route('kempu.pas.scan', $key)), @js($card['pending_items'] ?? []));"
+                                    title="Klik untuk melihat daftar ID Kempu di stasiun ini">
                                     <i class="ri-time-line me-1"></i>
                                     <span><strong>{{ $card['count'] }}</strong> kempu saat ini</span>
-                                </div>
+                                    <i class="ri-list-unordered ms-1"></i>
+                                </button>
 
                                 <!-- Action Button Style Hint -->
                                 <div class="text-muted fs-12 d-flex align-items-center justify-content-center gap-1 mt-1">
@@ -94,4 +97,6 @@
 
         </div>
     </div>
+
+    @include('kempu.partials.pending_station_modal')
 @endsection
