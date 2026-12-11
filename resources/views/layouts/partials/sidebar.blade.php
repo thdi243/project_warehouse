@@ -38,7 +38,7 @@
         <div class="container-fluid">
             <div id="two-column-menu">
             </div>
-            @if (!in_array($departemen, ['warehouse', 'it', 'IT']))
+            @if (!in_array($departemen, ['warehouse', 'ite', 'ITE']) || Auth::user()->hasAnyRole(['Super Admin', 'admin']))
                 <ul class="navbar-nav" id="navbar-nav">
                     @include('layouts.partials.sidebar-no-warehouse.sidebar_no_warehouse')
 
