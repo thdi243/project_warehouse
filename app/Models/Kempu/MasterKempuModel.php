@@ -863,4 +863,133 @@ class MasterKempuModel extends Model
             ->values()
             ->all();
     }
+
+    /**
+     * Ringkasan dinamis (termasuk PO summary) untuk query MasterKempuModel pada report.
+     */
+    public static function buildMasterReportSummary($query): array
+    {
+        $base = clone $query;
+        $poRows = (clone $base)
+            ->leftJoin('kempu_main as km_sum', 'km_sum.kempu_master_id', '=', 'kempu_master.id')
+            ->selectRaw("COALESCE(NULLIF(TRIM(km_sum.no_po), ''), NULLIF(TRIM(kempu_master.no_spb), ''), 'Tanpa PO') as po_number, COUNT(DISTINCT kempu_master.id_kempu) as kempu_count")
+            ->groupBy('po_number')
+            ->orderByDesc('kempu_count')
+            ->orderBy('po_number')
+            ->get();
+
+        return [
+            'total_filtered' => (clone $base)->count(),
+            'normal_count'   => (clone $base)->whereHas('main', fn($q) => $q->where('reused_count', '<', 18))->count(),
+            'warning_count'  => (clone $base)->whereHas('main', fn($q) => $q->whereBetween('reused_count', [18, 20]))->count(),
+            'max_count'      => (clone $base)->whereHas('main', fn($q) => $q->where('reused_count', '>=', 21))->count(),
+            'has_po_count'   => (clone $base)->whereHas('main', fn($q) => $q->whereNotNull('no_po')->where('no_po', '!=', ''))->count(),
+            'po_summary'     => [
+                'rows'        => $poRows,
+                'total_po'    => $poRows->filter(fn($r) => $r->po_number !== 'Tanpa PO')->count(),
+                'grand_total' => (int) $poRows->sum('kempu_count'),
+            ],
+        ];
+    }
+
+    /**
+     * Ringkasan PO dinamis untuk query KempuTrackingHistoryModel pada report.
+     */
+    public static function buildHistoryPoSummary($query): array
+    {
+        $poRows = (clone $query)
+            ->leftJoin('kempu_master as kmas_sum', 'kmas_sum.id', '=', 'kempu_tracking_history.kempu_master_id')
+            ->leftJoin('kempu_main as kmain_sum', 'kmain_sum.kempu_master_id', '=', 'kmas_sum.id')
+            ->selectRaw("COALESCE(NULLIF(NULLIF(TRIM(JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.no_po'))), ''), 'null'), NULLIF(TRIM(kmain_sum.no_po), ''), NULLIF(TRIM(kmas_sum.no_spb), ''), 'Tanpa PO') as po_number, COUNT(DISTINCT kempu_tracking_history.id_kempu) as kempu_count")
+            ->groupBy('po_number')
+            ->orderByDesc('kempu_count')
+            ->orderBy('po_number')
+            ->get();
+
+        return [
+            'rows'        => $poRows,
+            'total_po'    => $poRows->filter(fn($r) => $r->po_number !== 'Tanpa PO')->count(),
+            'grand_total' => (int) $poRows->sum('kempu_count'),
+        ];
+    }
+
+    /**
+     * Terapkan sorting server-side untuk query MasterKempuModel pada report.
+     */
+    public static function applyMasterReportSorting($query, ?string $sortBy, string $sortOrder = 'desc'): void
+    {
+        $dir = strtolower($sortOrder) === 'asc' ? 'asc' : 'desc';
+
+        if ($sortBy === 'id_kempu') {
+            $query->orderBy('kempu_master.id_kempu', $dir);
+        } elseif ($sortBy === 'no_po') {
+            $query->orderByRaw(
+                "COALESCE(NULLIF((SELECT no_po FROM kempu_main WHERE kempu_main.kempu_master_id = kempu_master.id ORDER BY id DESC LIMIT 1), ''), kempu_master.no_spb, '') {$dir}"
+            );
+        } elseif ($sortBy === 'current_location') {
+            $query->orderBy(
+                KempuMainModel::select('current_location')
+                    ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                    ->latest('id')
+                    ->limit(1),
+                $dir
+            );
+        } elseif ($sortBy === 'current_status') {
+            $query->orderBy(
+                KempuMainModel::select('current_status')
+                    ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                    ->latest('id')
+                    ->limit(1),
+                $dir
+            );
+        } elseif ($sortBy === 'condition') {
+            $query->orderBy(
+                KempuMainModel::select('condition')
+                    ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                    ->latest('id')
+                    ->limit(1),
+                $dir
+            );
+        } elseif (in_array($sortBy, ['reused_count', 'reused', 'siklus_reused'])) {
+            $query->orderBy(
+                KempuMainModel::select('reused_count')
+                    ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                    ->latest('id')
+                    ->limit(1),
+                $dir
+            );
+        } elseif (in_array($sortBy, ['last_scanned_at', 'updated_at'])) {
+            $query->orderBy(
+                KempuMainModel::selectRaw('COALESCE(last_scanned_at, updated_at)')
+                    ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                    ->latest('id')
+                    ->limit(1),
+                $dir
+            );
+        }
+    }
+
+    /**
+     * Terapkan sorting server-side untuk query KempuTrackingHistoryModel pada report.
+     */
+    public static function applyHistoryReportSorting($query, ?string $sortBy, string $sortOrder = 'desc'): void
+    {
+        $dir = strtolower($sortOrder) === 'asc' ? 'asc' : 'desc';
+
+        if ($sortBy === 'id_kempu') {
+            $query->orderBy('kempu_tracking_history.id_kempu', $dir);
+        } elseif ($sortBy === 'no_po') {
+            $query->orderByRaw("COALESCE(NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.no_po')), ''), 'null'), '') {$dir}");
+        } elseif ($sortBy === 'action') {
+            $query->orderBy('kempu_tracking_history.action', $dir);
+        } elseif ($sortBy === 'action_result') {
+            $query->orderBy('kempu_tracking_history.action_result', $dir);
+        } elseif ($sortBy === 'condition') {
+            $query->orderBy('kempu_tracking_history.condition', $dir);
+        } elseif (in_array($sortBy, ['reused_count', 'reused', 'siklus_reused'])) {
+            $query->orderBy('kempu_tracking_history.reused_count', $dir);
+        } elseif (in_array($sortBy, ['created_at', 'waktu_scan', 'terakhir_di_scan'])) {
+            $query->orderBy('kempu_tracking_history.created_at', $dir);
+        }
+    }
 }

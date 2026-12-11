@@ -1781,11 +1781,18 @@ class KempuProduksiController extends Controller
                 });
             }
 
-            $paginated = $query->latest('updated_at')->paginate($perPage);
+            $summary = MasterKempuModel::buildMasterReportSummary($query);
+
+            $sortBy    = $request->input('sort_by', 'last_scanned_at');
+            $sortOrder = $request->input('sort_order', 'desc');
+            MasterKempuModel::applyMasterReportSorting($query, $sortBy, $sortOrder);
+
+            $paginated = $query->orderByDesc('kempu_master.id')->paginate($perPage);
 
             return response()->json([
                 'status'     => true,
                 'view_mode'  => 'all',
+                'summary'    => $summary,
                 'data'       => $paginated->items(),
                 'pagination' => [
                     'current_page' => $paginated->currentPage(),
@@ -1848,17 +1855,18 @@ class KempuProduksiController extends Controller
                 $query->whereHas('main', fn($q) => $q->where('condition', $request->condition));
             }
 
-            $paginated = $query->orderBy(
-                KempuMainModel::selectRaw('COALESCE(last_scanned_at, updated_at)')
-                    ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
-                    ->latest('id')
-                    ->limit(1),
-                'desc'
-            )->orderByDesc('id')->paginate($perPage);
+            $summary = MasterKempuModel::buildMasterReportSummary($query);
+
+            $sortBy    = $request->input('sort_by', 'last_scanned_at');
+            $sortOrder = $request->input('sort_order', 'desc');
+            MasterKempuModel::applyMasterReportSorting($query, $sortBy, $sortOrder);
+
+            $paginated = $query->orderByDesc('kempu_master.id')->paginate($perPage);
 
             return response()->json([
                 'status'     => true,
                 'view_mode'  => 'current',
+                'summary'    => $summary,
                 'data'       => $paginated->items(),
                 'pagination' => [
                     'current_page' => $paginated->currentPage(),
@@ -1931,20 +1939,21 @@ class KempuProduksiController extends Controller
 
         // Filter Tanggal
         if ($request->filled('start_date')) {
-            $query->whereDate('created_at', '>=', $request->start_date);
+            $query->whereDate('kempu_tracking_history.created_at', '>=', $request->start_date);
         }
         if ($request->filled('end_date')) {
-            $query->whereDate('created_at', '<=', $request->end_date);
+            $query->whereDate('kempu_tracking_history.created_at', '<=', $request->end_date);
         }
 
         // Filter Pencarian
         if ($request->filled('search')) {
             $s = trim($request->search);
             $query->where(function ($q) use ($s) {
-                $q->where('id_kempu', 'like', "%{$s}%")
-                    ->orWhere('notes', 'like', "%{$s}%")
-                    ->orWhere('action', 'like', "%{$s}%")
-                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.operator_name')) LIKE ?", ["%{$s}%"])
+                $q->where('kempu_tracking_history.id_kempu', 'like', "%{$s}%")
+                    ->orWhere('kempu_tracking_history.notes', 'like', "%{$s}%")
+                    ->orWhere('kempu_tracking_history.action', 'like', "%{$s}%")
+                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.operator_name')) LIKE ?", ["%{$s}%"])
+                    ->orWhereRaw("JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.no_po')) LIKE ?", ["%{$s}%"])
                     ->orWhereHas('masterKempu', function ($mq) use ($s) {
                         $mq->where('rfid', 'like', "%{$s}%")
                             ->orWhere('no_spb', 'like', "%{$s}%");
@@ -1956,11 +1965,30 @@ class KempuProduksiController extends Controller
             });
         }
 
-        $paginated = $query->latest('id')->paginate($perPage);
+        $summaryBase = clone $query;
+        $summary = [
+            'total_filtered' => (clone $summaryBase)->count(),
+            'cuci_count'     => (clone $summaryBase)->where('kempu_tracking_history.action', 'like', '%Cuci Kempu%')->count(),
+            'filling_count'  => (clone $summaryBase)->where(function ($q) {
+                $q->where('kempu_tracking_history.action', 'like', '%Filling Kempu%')
+                    ->orWhere('kempu_tracking_history.action', 'like', '%Scan 1 Filling%');
+            })->count(),
+            'transfer_count' => (clone $summaryBase)->where('kempu_tracking_history.action', 'like', '%Transfer%')->count(),
+            'unique_kempu'   => (clone $summaryBase)->distinct('kempu_tracking_history.id_kempu')->count('kempu_tracking_history.id_kempu'),
+            'reused_warning' => (clone $summaryBase)->where('kempu_tracking_history.reused_count', '>=', 18)->count(),
+            'po_summary'     => MasterKempuModel::buildHistoryPoSummary($summaryBase),
+        ];
+
+        $sortBy    = $request->input('sort_by', 'created_at');
+        $sortOrder = $request->input('sort_order', 'desc');
+        MasterKempuModel::applyHistoryReportSorting($query, $sortBy, $sortOrder);
+
+        $paginated = $query->orderByDesc('kempu_tracking_history.id')->paginate($perPage);
 
         return response()->json([
             'status'     => true,
             'view_mode'  => 'history',
+            'summary'    => $summary,
             'data'       => $paginated->items(),
             'pagination' => [
                 'current_page' => $paginated->currentPage(),

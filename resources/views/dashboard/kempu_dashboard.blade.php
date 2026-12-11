@@ -1278,7 +1278,7 @@
                             </span>
                             <small class="km-text-muted fs-11">Klik stasiun untuk langsung menampilkan ID Kempu di tabel</small>
                         </div>
-                        <div class="d-flex flex-wrap gap-2" id="pendingStationStrip">
+                        <div class="d-flex flex-nowrap gap-2 overflow-auto pb-1" id="pendingStationStrip" style="scrollbar-width: thin; -webkit-overflow-scrolling: touch;">
                             @php
                                 $pendingStationChips = [
                                     ['key' => 'prod_transfer_in',  'label' => 'Transfer In WPM',  'color' => 'primary'],
@@ -1300,7 +1300,7 @@
                             @endphp
                             @foreach ($pendingStationChips as $stChip)
                                 <button type="button"
-                                    class="btn btn-xs btn-outline-{{ $stChip['color'] }} rounded-pill px-2 py-1 fs-11 pending-station-chip d-inline-flex align-items-center gap-1"
+                                    class="btn btn-xs btn-outline-{{ $stChip['color'] }} rounded-pill px-2 py-1 fs-11 pending-station-chip d-inline-flex align-items-center gap-1 flex-shrink-0 text-nowrap"
                                     data-station="{{ $stChip['key'] }}">
                                     <span>{{ $stChip['label'] }}</span>
                                     <span class="badge bg-{{ $stChip['color'] }} text-white rounded-pill" id="pendingStCount_{{ $stChip['key'] }}">0</span>
