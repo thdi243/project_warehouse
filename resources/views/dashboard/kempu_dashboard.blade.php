@@ -1290,6 +1290,12 @@
                                     ['key' => 'qc_pre_cuci',       'label' => 'QC Pre-Cuci',      'color' => 'primary'],
                                     ['key' => 'qc_after_filling',  'label' => 'QC After Filling', 'color' => 'success'],
                                     ['key' => 'qc_retur',          'label' => 'QC Cek Retur',     'color' => 'warning'],
+                                    ['key' => 'qc_pm',             'label' => 'QC PM Incoming',   'color' => 'secondary'],
+                                    ['key' => 'wpm_transfer_out',  'label' => 'WPM Out Prod',     'color' => 'primary'],
+                                    ['key' => 'wpm_transfer_in',   'label' => 'WPM In PAS',       'color' => 'success'],
+                                    ['key' => 'wfg_transfer_in',   'label' => 'WFG In Prod',      'color' => 'info'],
+                                    ['key' => 'wfg_transfer_out',  'label' => 'WFG Out PAS',      'color' => 'primary'],
+                                    ['key' => 'wfg_retur_pas',     'label' => 'WFG Retur PAS',    'color' => 'warning'],
                                 ];
                             @endphp
                             @foreach ($pendingStationChips as $stChip)
@@ -1664,10 +1670,18 @@
                                                 <option value="prod_repro">Repro Kempu</option>
                                                 <option value="prod_ba_scrap">Create BA Scrap</option>
                                             </optgroup>
-                                            <optgroup label="QC Proses">
+                                            <optgroup label="QC Proses & QC PM">
                                                 <option value="qc_pre_cuci">QC Pre-Cuci</option>
                                                 <option value="qc_after_filling">QC After Filling</option>
                                                 <option value="qc_retur">QC Cek Retur</option>
+                                                <option value="qc_pm">QC PM Incoming</option>
+                                            </optgroup>
+                                            <optgroup label="WPM & WFG">
+                                                <option value="wpm_transfer_out">WPM Out ke Produksi</option>
+                                                <option value="wpm_transfer_in">WPM In dari PAS</option>
+                                                <option value="wfg_transfer_in">WFG In dari Produksi</option>
+                                                <option value="wfg_transfer_out">WFG Out ke PAS</option>
+                                                <option value="wfg_retur_pas">WFG Retur dari PAS</option>
                                             </optgroup>
                                         </select>
                                     </div>

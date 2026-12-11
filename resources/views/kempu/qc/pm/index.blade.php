@@ -69,12 +69,23 @@
                                 </div>
 
                                 <div class="w-100 pt-2 border-top border-light">
-                                    <!-- Counter Badge -->
-                                    <div
-                                        class="badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-12 mb-2">
-                                        <i class="ri-information-line me-1"></i>
-                                        <span>{{ $card['count'] }} {{ $card['count_label'] }}</span>
-                                    </div>
+                                    <!-- Counter Badge (Klik untuk Lihat List ID Kempu Pending) -->
+                                    @if (is_numeric($card['count']))
+                                        <button type="button"
+                                            class="btn btn-sm badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-12 mb-2 border-0"
+                                            onclick="event.preventDefault(); event.stopPropagation(); window.openPendingStationModal(@js($card['title']), @js($card['route']), @js($card['pending_items'] ?? []));"
+                                            title="Klik untuk melihat daftar ID Kempu yang pending">
+                                            <i class="ri-information-line me-1"></i>
+                                            <span>{{ $card['count'] }} {{ $card['count_label'] }}</span>
+                                            <i class="ri-list-unordered ms-1"></i>
+                                        </button>
+                                    @else
+                                        <div
+                                            class="badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-12 mb-2">
+                                            <i class="ri-information-line me-1"></i>
+                                            <span>{{ $card['count'] }} {{ $card['count_label'] }}</span>
+                                        </div>
+                                    @endif
 
                                     <!-- Click Hint -->
                                     <div
@@ -91,4 +102,6 @@
 
         </div>
     </div>
+
+    @include('kempu.partials.pending_station_modal')
 @endsection

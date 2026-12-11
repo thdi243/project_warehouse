@@ -61,12 +61,13 @@ class WpmKempuController extends Controller
     {
         $cards = self::getCards();
 
-        // Hitung kempu dengan status masing-masing card
+        // Hitung kempu dengan status masing-masing card beserta daftar ID kempu
         foreach ($cards as $key => &$card) {
-            $card['count'] = MasterKempuModel::whereHas('main', function ($q) use ($card) {
-                $q->where('current_status', $card['status_name']);
-            })->count();
+            $pendingItems = MasterKempuModel::getPendingItemsByStatuses([$card['status_name']], true);
+            $card['pending_items'] = $pendingItems;
+            $card['count'] = count($pendingItems);
         }
+        unset($card);
 
         $totalWpm = MasterKempuModel::whereHas('main', function ($q) {
             $q->where('current_location', MasterKempuModel::LOC_WPM)
@@ -88,9 +89,10 @@ class WpmKempuController extends Controller
         }
 
         $card = $cards[$cardKey];
+        $pendingItems = MasterKempuModel::getPendingItemsByStatuses([$card['status_name']], true);
         $canManualInput = MasterKempuModel::canManualInput();
 
-        return view('wpm.kempu.scan', compact('card', 'cards', 'canManualInput'));
+        return view('wpm.kempu.scan', compact('card', 'cards', 'canManualInput', 'pendingItems'));
     }
 
     /**

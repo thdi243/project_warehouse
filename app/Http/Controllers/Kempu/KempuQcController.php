@@ -263,26 +263,66 @@ class KempuQcController extends Controller
     /**
      * API: Data Kartu & Pending Count untuk QC PM
      */
-    public function pmCardsApi()
+    /**
+     * Helper: Ambil daftar kempu pending untuk QC PM.
+     */
+    private static function getPmPendingData(): array
     {
         $configs = self::getQcConfig();
         $pmConfig = $configs['qc-pm'];
 
-        $totalQcPmPending = MasterKempuModel::whereHas('main', function ($q) use ($pmConfig) {
-            $q->whereIn('current_status', $pmConfig['target_statuses'])
-                ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
+        $qcPmItems = MasterKempuModel::getPendingItemsByStatuses(
+            $pmConfig['target_statuses'] ?? [],
+            true
+        );
 
-        $totalSpbPending = MasterKempuModel::whereNotNull('no_spb')
+        $bulkItems = MasterKempuModel::with('main')
+            ->whereNotNull('no_spb')
             ->whereHas('main', function ($q) {
                 $q->whereIn('current_status', [
                     MasterKempuModel::STATUS_QC_PM_PENDING,
                     MasterKempuModel::STATUS_GR_COMPLETED,
                     'REGISTERED',
-                ]);
+                ])->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
             })
-            ->distinct('no_spb')
-            ->count('no_spb');
+            ->orderByDesc('updated_at')
+            ->get()
+            ->map(function (MasterKempuModel $kempu) {
+                $main = $kempu->main;
+                $updated = $main?->updated_at ?? $kempu->updated_at;
+                return [
+                    'id_kempu'         => $kempu->id_kempu,
+                    'rfid'             => $kempu->rfid,
+                    'current_status'   => $main?->current_status,
+                    'status_label'     => MasterKempuModel::formatStatusLabel($main?->current_status),
+                    'current_location' => $main?->current_location,
+                    'reused_count'     => (int) ($main?->reused_count ?? 0),
+                    'no_po'            => $kempu->no_spb ?: $main?->no_po,
+                    'last_action'      => $main?->last_action,
+                    'updated_at'       => $updated ? $updated->format('d/m/Y H:i') : '-',
+                    'updated_ago'      => $updated ? $updated->diffForHumans() : '-',
+                ];
+            })
+            ->values()
+            ->all();
+
+        $totalSpbPending = count(array_unique(array_filter(array_column($bulkItems, 'no_po'))));
+
+        return [
+            'qc-pm'     => $qcPmItems,
+            'bulk'      => $bulkItems,
+            'spb_count' => $totalSpbPending,
+        ];
+    }
+
+    /**
+     * API: Data Kartu & Pending Count untuk QC PM
+     */
+    public function pmCardsApi()
+    {
+        $pmData = self::getPmPendingData();
+        $totalQcPmPending = count($pmData['qc-pm']);
+        $totalSpbPending  = $pmData['spb_count'];
 
         return response()->json([
             'status' => true,
@@ -291,20 +331,22 @@ class KempuQcController extends Controller
                 'total_spb_pending'   => $totalSpbPending,
                 'cards'               => [
                     'biasa' => [
-                        'key'         => 'biasa',
-                        'title'       => 'Cek Incoming',
-                        'subtitle'    => 'Scan Satu per Satu',
-                        'description' => 'Pemeriksaan kempu secara individual menggunakan camera scanner atau barcode scanner (Keputusan OK / Reject per kempu).',
-                        'count'       => $totalQcPmPending,
-                        'count_label' => 'kempu siap periksa',
+                        'key'           => 'biasa',
+                        'title'         => 'Cek Incoming',
+                        'subtitle'      => 'Scan Satu per Satu',
+                        'description'   => 'Pemeriksaan kempu secara individual menggunakan camera scanner atau barcode scanner (Keputusan OK / Reject per kempu).',
+                        'count'         => $totalQcPmPending,
+                        'count_label'   => 'kempu siap periksa',
+                        'pending_items' => $pmData['qc-pm'],
                     ],
                     'bulk' => [
-                        'key'         => 'bulk',
-                        'title'       => 'Cek Massal Incoming',
-                        'subtitle'    => 'Pemeriksaan Masal Berdasarkan No SPB',
-                        'description' => 'Scan salah satu barcode kempu untuk menarik seluruh kempu dalam SPB incoming terkait, lalu tentukan keputusan secara serentak.',
-                        'count'       => $totalSpbPending,
-                        'count_label' => 'SPB Incoming aktif',
+                        'key'           => 'bulk',
+                        'title'         => 'Cek Massal Incoming',
+                        'subtitle'      => 'Pemeriksaan Masal Berdasarkan No SPB',
+                        'description'   => 'Scan salah satu barcode kempu untuk menarik seluruh kempu dalam SPB incoming terkait, lalu tentukan keputusan secara serentak.',
+                        'count'         => $totalSpbPending,
+                        'count_label'   => 'SPB Incoming aktif',
+                        'pending_items' => $pmData['bulk'],
                     ],
                     'qc-force' => [
                         'key'         => 'qc-pm-force',
@@ -419,6 +461,10 @@ class KempuQcController extends Controller
     public function pendingApi($type)
     {
         $pendingByStation = self::getProsesPendingData();
+        if ($type === 'qc-pm') {
+            $pmData = self::getPmPendingData();
+            $pendingByStation['qc-pm'] = $pmData['qc-pm'];
+        }
         if (!array_key_exists($type, $pendingByStation)) {
             return response()->json([
                 'status'  => false,
@@ -455,49 +501,34 @@ class KempuQcController extends Controller
      */
     public function pmIndex()
     {
-        $configs = self::getQcConfig();
-        $pmConfig = $configs['qc-pm'];
-
-        // Jumlah kempu yang siap di-QC PM
-        $totalQcPmPending = MasterKempuModel::whereHas('main', function ($q) use ($pmConfig) {
-            $q->whereIn('current_status', $pmConfig['target_statuses'])
-                ->where('current_status', '!=', MasterKempuModel::STATUS_SCRAPPED);
-        })->count();
-
-        // Jumlah SPB Incoming yang memiliki kempu siap di-QC PM
-        $totalSpbPending = MasterKempuModel::whereNotNull('no_spb')
-            ->whereHas('main', function ($q) {
-                $q->whereIn('current_status', [
-                    MasterKempuModel::STATUS_QC_PM_PENDING,
-                    MasterKempuModel::STATUS_GR_COMPLETED,
-                    'REGISTERED',
-                ]);
-            })
-            ->distinct('no_spb')
-            ->count('no_spb');
+        $pmData = self::getPmPendingData();
+        $totalQcPmPending = count($pmData['qc-pm']);
+        $totalSpbPending  = $pmData['spb_count'];
 
         $cards = [
             'biasa' => [
-                'key'         => 'biasa',
-                'title'       => 'Cek Incoming',
-                'subtitle'    => 'Scan Satu per Satu',
-                'description' => 'Pemeriksaan kempu secara individual menggunakan camera scanner atau barcode scanner (Keputusan OK / Reject per kempu).',
-                'icon'        => 'ri-qr-scan-2-line',
-                'badge_color' => 'primary',
-                'route'       => route('kempu.qc.scan', 'qc-pm'),
-                'count'       => $totalQcPmPending,
-                'count_label' => 'kempu siap periksa',
+                'key'           => 'biasa',
+                'title'         => 'Cek Incoming',
+                'subtitle'      => 'Scan Satu per Satu',
+                'description'   => 'Pemeriksaan kempu secara individual menggunakan camera scanner atau barcode scanner (Keputusan OK / Reject per kempu).',
+                'icon'          => 'ri-qr-scan-2-line',
+                'badge_color'   => 'primary',
+                'route'         => route('kempu.qc.scan', 'qc-pm'),
+                'count'         => $totalQcPmPending,
+                'count_label'   => 'kempu siap periksa',
+                'pending_items' => $pmData['qc-pm'],
             ],
             'bulk' => [
-                'key'         => 'bulk',
-                'title'       => 'Cek Massal Incoming',
-                'subtitle'    => 'Pemeriksaan Masal Berdasarkan No SPB',
-                'description' => 'Scan salah satu barcode kempu untuk menarik seluruh kempu dalam SPB incoming terkait, lalu tentukan keputusan secara serentak.',
-                'icon'        => 'ri-stack-line',
-                'badge_color' => 'success',
-                'route'       => route('kempu.qc.pm.bulk'),
-                'count'       => $totalSpbPending,
-                'count_label' => 'SPB Incoming aktif',
+                'key'           => 'bulk',
+                'title'         => 'Cek Massal Incoming',
+                'subtitle'      => 'Pemeriksaan Masal Berdasarkan No SPB',
+                'description'   => 'Scan salah satu barcode kempu untuk menarik seluruh kempu dalam SPB incoming terkait, lalu tentukan keputusan secara serentak.',
+                'icon'          => 'ri-stack-line',
+                'badge_color'   => 'success',
+                'route'         => route('kempu.qc.pm.bulk'),
+                'count'         => $totalSpbPending,
+                'count_label'   => 'SPB Incoming aktif',
+                'pending_items' => $pmData['bulk'],
             ],
             'qc-force' => [
                 'key'         => 'qc-pm-force',
@@ -875,6 +906,9 @@ class KempuQcController extends Controller
 
         $card = $cards[$type];
         $pendingByStation = self::getProsesPendingData();
+        if ($type === 'qc-pm') {
+            $pendingByStation['qc-pm'] = self::getPmPendingData()['qc-pm'];
+        }
         $pendingItems = $pendingByStation[$type] ?? [];
         $canManualInput = MasterKempuModel::canManualInput();
 

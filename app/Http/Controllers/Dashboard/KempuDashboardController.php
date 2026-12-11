@@ -667,6 +667,48 @@ class KempuDashboardController extends Controller
                 'exclude_scrapped' => true,
                 'exclude_nonaktif' => false,
             ],
+            'qc_pm' => [
+                'label'            => 'QC PM Incoming',
+                'group'            => 'QC PM',
+                'statuses'         => $qcConfigs['qc-pm']['target_statuses'] ?? [],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+            'wpm_transfer_out' => [
+                'label'            => 'WPM Out ke Produksi',
+                'group'            => 'WPM',
+                'statuses'         => [MasterKempuModel::STATUS_WPM_TRANSFER_OUT_PROD],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+            'wpm_transfer_in' => [
+                'label'            => 'WPM In dari PAS',
+                'group'            => 'WPM',
+                'statuses'         => [MasterKempuModel::STATUS_WPM_TRANSFER_IN_PAS],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+            'wfg_transfer_in' => [
+                'label'            => 'WFG In dari Produksi',
+                'group'            => 'WFG',
+                'statuses'         => [MasterKempuModel::STATUS_WFG_TRANSFER_IN_PROD],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+            'wfg_transfer_out' => [
+                'label'            => 'WFG Out ke PAS',
+                'group'            => 'WFG',
+                'statuses'         => [MasterKempuModel::STATUS_WFG_TRANSFER_OUT_PAS],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
+            'wfg_retur_pas' => [
+                'label'            => 'WFG Retur dari PAS',
+                'group'            => 'WFG',
+                'statuses'         => ['PAS_RETUR_TO_WFG'],
+                'exclude_scrapped' => true,
+                'exclude_nonaktif' => false,
+            ],
         ];
     }
 

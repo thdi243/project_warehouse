@@ -78,13 +78,14 @@ class WfgKempuController extends Controller
     {
         $cards = self::getCards();
 
-        // Hitung kempu dengan status masing-masing card
+        // Hitung kempu dengan status masing-masing card beserta daftar ID kempu
         foreach ($cards as $key => &$card) {
             $filterStatus = $card['queue_status'] ?? $card['status_name'];
-            $card['count'] = MasterKempuModel::whereHas('main', function ($q) use ($filterStatus) {
-                $q->where('current_status', $filterStatus);
-            })->count();
+            $pendingItems = MasterKempuModel::getPendingItemsByStatuses([$filterStatus], true);
+            $card['pending_items'] = $pendingItems;
+            $card['count'] = count($pendingItems);
         }
+        unset($card);
 
         $totalWfg = MasterKempuModel::whereHas('main', function ($q) {
             $q->where('current_location', MasterKempuModel::LOC_WFG)
@@ -106,9 +107,11 @@ class WfgKempuController extends Controller
         }
 
         $card = $cards[$cardKey];
+        $filterStatus = $card['queue_status'] ?? $card['status_name'];
+        $pendingItems = MasterKempuModel::getPendingItemsByStatuses([$filterStatus], true);
         $canManualInput = MasterKempuModel::canManualInput();
 
-        return view('wfg.kempu.scan', compact('card', 'cards', 'canManualInput'));
+        return view('wfg.kempu.scan', compact('card', 'cards', 'canManualInput', 'pendingItems'));
     }
 
     /**
