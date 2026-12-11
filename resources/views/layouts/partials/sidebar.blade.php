@@ -38,7 +38,7 @@
         <div class="container-fluid">
             <div id="two-column-menu">
             </div>
-            @if (!in_array($departemen, ['warehouse', 'ite', 'ITE', 'it', 'ITE']) || !$jabatan != 'admin')
+            @if (!in_array($departemen, ['warehouse', 'ite', 'ITE', 'it']) && $jabatan != 'admin')
                 <ul class="navbar-nav" id="navbar-nav">
                     @include('layouts.partials.sidebar-no-warehouse.sidebar_no_warehouse')
 
