@@ -428,14 +428,20 @@
                                             <th class="sortable-th" data-table="history" data-sort="id_kempu">
                                                 ID / Barcode Kempu <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
-                                            <th>No. PO / SPB</th>
-                                            <th>Aksi / Status Flow</th>
+                                            <th class="sortable-th" data-table="history" data-sort="no_po">
+                                                No. PO / SPB <i class="ri-arrow-up-down-line sort-icon"></i>
+                                            </th>
+                                            <th class="sortable-th" data-table="history" data-sort="action">
+                                                Aksi / Status Flow <i class="ri-arrow-up-down-line sort-icon"></i>
+                                            </th>
                                             <th>Rute Lokasi</th>
                                             <th class="sortable-th" data-table="history" data-sort="reused_count"
                                                 style="min-width: 145px;">
                                                 Siklus Reused (Max 21x) <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
-                                            <th>Kondisi &amp; Fisik</th>
+                                            <th class="sortable-th" data-table="history" data-sort="condition">
+                                                Kondisi &amp; Fisik <i class="ri-arrow-up-down-line sort-icon"></i>
+                                            </th>
                                             <th>Petugas &amp; Catatan</th>
                                             <th class="text-center" style="width: 100px;">Aksi</th>
                                         </tr>
@@ -467,8 +473,12 @@
                                             <th class="sortable-th" data-table="current" data-sort="id_kempu">
                                                 ID / Barcode Kempu <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
-                                            <th>No. PO / SPB</th>
-                                            <th>Lokasi Sekarang</th>
+                                            <th class="sortable-th" data-table="current" data-sort="no_po">
+                                                No. PO / SPB <i class="ri-arrow-up-down-line sort-icon"></i>
+                                            </th>
+                                            <th class="sortable-th" data-table="current" data-sort="current_location">
+                                                Lokasi Sekarang <i class="ri-arrow-up-down-line sort-icon"></i>
+                                            </th>
                                             <th class="sortable-th" data-table="current" data-sort="current_status">
                                                 Status Saat Ini <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
@@ -476,7 +486,9 @@
                                                 style="min-width: 150px;">
                                                 Siklus Reused (Max 21x) <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
-                                            <th>Kondisi &amp; Fisik</th>
+                                            <th class="sortable-th" data-table="current" data-sort="condition">
+                                                Kondisi &amp; Fisik <i class="ri-arrow-up-down-line sort-icon"></i>
+                                            </th>
                                             <th class="sortable-th" data-table="current" data-sort="last_scanned_at">
                                                 Terakhir Diproses <i class="ri-arrow-up-down-line sort-icon"></i>
                                             </th>
@@ -727,11 +739,12 @@
                     const icon = $(this).find('i.sort-icon');
                     if (col === sortBy) {
                         $(this).addClass('active-sort');
-                        icon.removeClass('ri-arrow-up-down-line ri-sort-asc ri-sort-desc')
-                            .addClass(sortOrder === 'asc' ? 'ri-sort-asc' : 'ri-sort-desc');
+                        icon.removeClass('ri-arrow-up-down-line ri-arrow-up-s-fill ri-arrow-down-s-fill ri-sort-asc ri-sort-desc')
+                            .addClass(sortOrder === 'asc' ? 'ri-arrow-up-s-fill' : 'ri-arrow-down-s-fill');
                     } else {
                         $(this).removeClass('active-sort');
-                        icon.removeClass('ri-sort-asc ri-sort-desc').addClass('ri-arrow-up-down-line');
+                        icon.removeClass('ri-arrow-up-s-fill ri-arrow-down-s-fill ri-sort-asc ri-sort-desc')
+                            .addClass('ri-arrow-up-down-line');
                     }
                 });
             }
@@ -739,13 +752,14 @@
             $(document).on('click', '.sortable-th', function() {
                 const tableType = $(this).data('table');
                 const field = $(this).data('sort');
+                const descDefaultCols = ['created_at', 'reused_count', 'last_scanned_at'];
 
                 if (tableType === 'history') {
                     if (historySortBy === field) {
                         historySortOrder = (historySortOrder === 'asc') ? 'desc' : 'asc';
                     } else {
                         historySortBy = field;
-                        historySortOrder = (field === 'created_at') ? 'desc' : 'asc';
+                        historySortOrder = descDefaultCols.includes(field) ? 'desc' : 'asc';
                     }
                     updateSortIcons('history', historySortBy, historySortOrder);
                     loadHistory(1);
@@ -754,7 +768,7 @@
                         currentSortOrder = (currentSortOrder === 'asc') ? 'desc' : 'asc';
                     } else {
                         currentSortBy = field;
-                        currentSortOrder = (field === 'last_scanned_at') ? 'desc' : 'asc';
+                        currentSortOrder = descDefaultCols.includes(field) ? 'desc' : 'asc';
                     }
                     updateSortIcons('current', currentSortBy, currentSortOrder);
                     loadCurrent(1);
@@ -863,9 +877,13 @@
             function loadHistory(page = 1) {
                 historyPage = page;
                 const tbody = $('#tbodyHistory');
-                tbody.html(
-                    '<tr><td colspan="10" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat data...</span></td></tr>'
-                );
+                if (tbody.find('tr').length === 0) {
+                    tbody.html(
+                        '<tr><td colspan="10" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat data...</span></td></tr>'
+                    );
+                } else {
+                    tbody.css('opacity', '0.55');
+                }
 
                 $.get("{{ route('wfg.kempu.report_data') }}", {
                     view_mode: 'history',
@@ -940,15 +958,21 @@
                     tbody.html(
                         '<tr><td colspan="10" class="text-center py-4 text-danger">Gagal memuat data log history.</td></tr>'
                     );
+                }).always(function() {
+                    tbody.css('opacity', '1');
                 });
             }
 
             function loadCurrent(page = 1) {
                 currentPage = page;
                 const tbody = $('#tbodyCurrent');
-                tbody.html(
-                    '<tr><td colspan="9" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat stok...</span></td></tr>'
-                );
+                if (tbody.find('tr').length === 0) {
+                    tbody.html(
+                        '<tr><td colspan="9" class="text-center py-4"><div class="spinner-border spinner-border-sm text-teal"></div> <span class="ms-2 text-muted">Memuat stok...</span></td></tr>'
+                    );
+                } else {
+                    tbody.css('opacity', '0.55');
+                }
 
                 $.get("{{ route('wfg.kempu.report_data') }}", {
                     view_mode: 'current',
@@ -1014,6 +1038,8 @@
                     tbody.html(
                         '<tr><td colspan="9" class="text-center py-4 text-danger">Gagal memuat data stok kempu.</td></tr>'
                     );
+                }).always(function() {
+                    tbody.css('opacity', '1');
                 });
             }
 

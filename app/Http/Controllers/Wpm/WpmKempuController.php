@@ -883,9 +883,29 @@ class WpmKempuController extends Controller
 
             if ($sortBy === 'id_kempu') {
                 $query->orderBy('kempu_master.id_kempu', $sortOrder);
+            } elseif ($sortBy === 'no_po') {
+                $query->orderByRaw(
+                    "COALESCE(NULLIF((SELECT no_po FROM kempu_main WHERE kempu_main.kempu_master_id = kempu_master.id ORDER BY id DESC LIMIT 1), ''), kempu_master.no_spb, '') {$sortOrder}"
+                );
+            } elseif ($sortBy === 'current_location') {
+                $query->orderBy(
+                    KempuMainModel::select('current_location')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->latest('id')
+                        ->limit(1),
+                    $sortOrder
+                );
             } elseif ($sortBy === 'current_status') {
                 $query->orderBy(
                     KempuMainModel::select('current_status')
+                        ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
+                        ->latest('id')
+                        ->limit(1),
+                    $sortOrder
+                );
+            } elseif ($sortBy === 'condition') {
+                $query->orderBy(
+                    KempuMainModel::select('condition')
                         ->whereColumn('kempu_main.kempu_master_id', 'kempu_master.id')
                         ->latest('id')
                         ->limit(1),
@@ -987,11 +1007,17 @@ class WpmKempuController extends Controller
         $sortOrder = strtolower($request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         if ($sortBy === 'id_kempu') {
-            $query->orderBy('id_kempu', $sortOrder);
+            $query->orderBy('kempu_tracking_history.id_kempu', $sortOrder);
+        } elseif ($sortBy === 'no_po') {
+            $query->orderByRaw("COALESCE(NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.no_po')), ''), 'null'), '') {$sortOrder}");
+        } elseif ($sortBy === 'action') {
+            $query->orderBy('kempu_tracking_history.action', $sortOrder);
+        } elseif ($sortBy === 'condition') {
+            $query->orderBy('kempu_tracking_history.condition', $sortOrder);
         } elseif (in_array($sortBy, ['reused_count', 'reused', 'siklus_reused'])) {
-            $query->orderBy('reused_count', $sortOrder);
+            $query->orderBy('kempu_tracking_history.reused_count', $sortOrder);
         } elseif (in_array($sortBy, ['created_at', 'waktu_scan', 'terakhir_di_scan'])) {
-            $query->orderBy('created_at', $sortOrder);
+            $query->orderBy('kempu_tracking_history.created_at', $sortOrder);
         }
 
         $paginated = $query->latest('id')->paginate($perPage);
@@ -1065,11 +1091,17 @@ class WpmKempuController extends Controller
         $sortOrder = strtolower($request->input('sort_order', 'desc')) === 'asc' ? 'asc' : 'desc';
 
         if ($sortBy === 'id_kempu') {
-            $query->orderBy('id_kempu', $sortOrder);
+            $query->orderBy('kempu_tracking_history.id_kempu', $sortOrder);
+        } elseif ($sortBy === 'no_po') {
+            $query->orderByRaw("COALESCE(NULLIF(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(kempu_tracking_history.metadata, '$.no_po')), ''), 'null'), '') {$sortOrder}");
+        } elseif ($sortBy === 'action') {
+            $query->orderBy('kempu_tracking_history.action', $sortOrder);
+        } elseif ($sortBy === 'condition') {
+            $query->orderBy('kempu_tracking_history.condition', $sortOrder);
         } elseif (in_array($sortBy, ['reused_count', 'reused', 'siklus_reused'])) {
-            $query->orderBy('reused_count', $sortOrder);
+            $query->orderBy('kempu_tracking_history.reused_count', $sortOrder);
         } elseif (in_array($sortBy, ['created_at', 'waktu_scan', 'terakhir_di_scan'])) {
-            $query->orderBy('created_at', $sortOrder);
+            $query->orderBy('kempu_tracking_history.created_at', $sortOrder);
         }
 
         $records = $query->latest('id')->get();
