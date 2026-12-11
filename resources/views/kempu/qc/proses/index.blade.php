@@ -47,6 +47,9 @@
 
             <!-- Cards Grid: 2 Cards (QC Pre Cuci & QC After Filling) -->
             <div class="row g-4 justify-content-center mb-4">
+                @php
+                    $canManualInput = \App\Models\Kempu\MasterKempuModel::canManualInput();
+                @endphp
                 @foreach ($cards as $key => $card)
                     @php
                         $themeColor = $card['badge_color'] ?? 'primary';
@@ -73,8 +76,8 @@
                                 </div>
 
                                 <div class="w-100 pt-2 border-top border-light">
-                                    <!-- Counter Badge (Klik untuk Lihat List ID Kempu Pending) -->
-                                    @if (is_numeric($card['count']))
+                                    <!-- Counter Badge (Hanya != Operator yang bisa lihat list ID Kempu Pending) -->
+                                    @if ($canManualInput && is_numeric($card['count']))
                                         <button type="button"
                                             class="btn btn-sm badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-12 mb-2 border-0"
                                             onclick="event.preventDefault(); event.stopPropagation(); window.openPendingStationModal(@js($card['title']), @js($card['route']), @js($card['pending_items'] ?? []));"
@@ -107,5 +110,7 @@
         </div>
     </div>
 
-    @include('kempu.partials.pending_station_modal')
+    @if ($canManualInput)
+        @include('kempu.partials.pending_station_modal')
+    @endif
 @endsection

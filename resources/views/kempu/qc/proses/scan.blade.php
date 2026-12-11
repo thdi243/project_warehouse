@@ -209,10 +209,6 @@
                 </div>
             </div>
 
-            @if (!in_array($card['key'] ?? '', ['qc-force', 'qc-pm-force', 'qc-proses-force']))
-                @include('kempu.partials.pending_station_panel', ['pendingItems' => $pendingItems ?? [], 'canManualInput' => $canManualInput])
-            @endif
-
         </div>
     </div>
 

@@ -41,6 +41,7 @@
 
             <!-- Cards Grid: 2 Cards for Warehouse PAS -->
             @php
+                $canManualInput = \App\Models\Kempu\MasterKempuModel::canManualInput();
                 $colorMap = [
                     'teal' => 'success',
                     'purple' => 'primary',
@@ -74,15 +75,23 @@
                                 <!-- Title -->
                                 <h4 class="fs-18 fw-bold text-body mb-2">{{ $card['title'] }}</h4>
 
-                                <!-- Counter Badge (Klik untuk Lihat List ID Kempu Pending) -->
-                                <button type="button"
-                                    class="btn btn-sm badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-13 mb-3 border border-{{ $themeColor }}-subtle"
-                                    onclick="event.preventDefault(); event.stopPropagation(); window.openPendingStationModal(@js($card['title']), @js(route('kempu.pas.scan', $key)), @js($card['pending_items'] ?? []));"
-                                    title="Klik untuk melihat daftar ID Kempu di stasiun ini">
-                                    <i class="ri-time-line me-1"></i>
-                                    <span><strong>{{ $card['count'] }}</strong> kempu saat ini</span>
-                                    <i class="ri-list-unordered ms-1"></i>
-                                </button>
+                                <!-- Counter Badge (Hanya != Operator yang bisa lihat list ID Kempu Pending) -->
+                                @if ($canManualInput)
+                                    <button type="button"
+                                        class="btn btn-sm badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-13 mb-3 border border-{{ $themeColor }}-subtle"
+                                        onclick="event.preventDefault(); event.stopPropagation(); window.openPendingStationModal(@js($card['title']), @js(route('kempu.pas.scan', $key)), @js($card['pending_items'] ?? []));"
+                                        title="Klik untuk melihat daftar ID Kempu di stasiun ini">
+                                        <i class="ri-time-line me-1"></i>
+                                        <span><strong>{{ $card['count'] }}</strong> kempu saat ini</span>
+                                        <i class="ri-list-unordered ms-1"></i>
+                                    </button>
+                                @else
+                                    <div
+                                        class="badge bg-soft-{{ $themeColor }} text-{{ $themeColor }} rounded-pill px-3 py-2 fs-13 mb-3 border border-{{ $themeColor }}-subtle">
+                                        <i class="ri-time-line me-1"></i>
+                                        <span><strong>{{ $card['count'] }}</strong> kempu saat ini</span>
+                                    </div>
+                                @endif
 
                                 <!-- Action Button Style Hint -->
                                 <div class="text-muted fs-12 d-flex align-items-center justify-content-center gap-1 mt-1">
@@ -98,5 +107,7 @@
         </div>
     </div>
 
-    @include('kempu.partials.pending_station_modal')
+    @if ($canManualInput)
+        @include('kempu.partials.pending_station_modal')
+    @endif
 @endsection

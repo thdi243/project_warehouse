@@ -5,6 +5,7 @@
     $canManualInput = $canManualInput ?? false;
 @endphp
 
+@if ($canManualInput)
 <div class="row justify-content-center mt-3">
     <div class="col-xl-6 col-lg-8 col-md-10">
         <div class="card shadow-sm border-0">
@@ -135,3 +136,4 @@
         });
     })();
 </script>
+@endif

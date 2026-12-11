@@ -285,8 +285,6 @@
                     </div>
                 </div>
             </div>
-
-            @include('kempu.partials.pending_station_panel', ['pendingItems' => $pendingItems ?? [], 'canManualInput' => $canManualInput])
         </div>
     </div>
 
