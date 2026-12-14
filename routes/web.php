@@ -21,6 +21,7 @@ use App\Http\Controllers\Kempu\KempuProduksiController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Tkbm\ikat_terpal\IkatTerpalController;
 use App\Http\Controllers\Tkbm\ikat_terpal\MasterIkatTerpalController;
+use App\Http\Controllers\Tkbm\upah_smu\UpahSmuController;
 use App\Http\Controllers\TokenAuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Vehicle\VehicleTrackingController;
@@ -217,6 +218,24 @@ Route::middleware('auth')->group(function () {
                     Route::delete('/destroy/{id}', [IkatTerpalController::class, 'destroy']);
                     Route::get('/show/{id}', [IkatTerpalController::class, 'show']);
                     Route::put('/update/{id}', [IkatTerpalController::class, 'update']);
+                });
+            });
+
+            Route::middleware(['permission:tkbm-upah-smu'])->prefix('upah-smu')->group(function () {
+                Route::middleware(['permission:tkbm-upah-smu-form'])->group(function () {
+                    Route::get('/index', [UpahSmuController::class, 'index'])->name('tkbm.upah-smu.index');
+                    Route::post('/preview', [UpahSmuController::class, 'previewCompare'])->name('tkbm.upah-smu.preview');
+                    Route::post('/store', [UpahSmuController::class, 'store'])->name('tkbm.upah-smu.store');
+                    Route::get('/master/history', [UpahSmuController::class, 'masterHistory'])->name('tkbm.upah-smu.master.history');
+                    Route::post('/master/store', [UpahSmuController::class, 'masterStore'])->name('tkbm.upah-smu.master.store');
+                });
+
+                Route::middleware(['permission:tkbm-upah-smu-report'])->group(function () {
+                    Route::get('/report', [UpahSmuController::class, 'report'])->name('tkbm.upah-smu.report');
+                    Route::get('/report/data', [UpahSmuController::class, 'getReportData'])->name('tkbm.upah-smu.report.data');
+                    Route::get('/show/{id}', [UpahSmuController::class, 'show'])->name('tkbm.upah-smu.show');
+                    Route::delete('/delete/{id}', [UpahSmuController::class, 'destroy'])->name('tkbm.upah-smu.destroy');
+                    Route::get('/export-pdf/{id}', [UpahSmuController::class, 'exportPdf'])->name('tkbm.upah-smu.export-pdf');
                 });
             });
         });

@@ -69,6 +69,37 @@
             </div>
         </li>
     @endcan
+    @can('permission', 'tkbm-upah-smu')
+        <li class="nav-item">
+            <a href="#" data-bs-target="#sidebarTkbmUpahSmu" data-bs-toggle="collapse" role="button"
+                aria-expanded="{{ request()->is('tkbm/upah-smu/*') ? 'true' : 'false' }}"
+                aria-controls="sidebarTkbmUpahSmu" class="nav-link" data-key="t-m-tkbm-smu">
+                <i class="bx bx-git-commit fs-12"></i>Upah SMU
+            </a>
+            <div class="collapse menu-dropdown {{ request()->is('tkbm/upah-smu/*') ? 'show' : '' }}"
+                id="sidebarTkbmUpahSmu">
+                <ul class="nav nav-sm flex-column">
+                    @can('permission', 'tkbm-upah-smu-form')
+                        <li class="nav-item">
+                            <a href="{{ route('tkbm.upah-smu.index') }}"
+                                class="nav-link menu-link {{ request()->routeIs('tkbm.upah-smu.index') ? 'active' : '' }}"
+                                data-key="t-input-upah-smu">
+                                Form Upah SMU </a>
+                        </li>
+                    @endcan
+
+                    @can('permission', 'tkbm-upah-smu-report')
+                        <li class="nav-item">
+                            <a href="{{ route('tkbm.upah-smu.report') }}"
+                                class="nav-link menu-link {{ request()->routeIs('tkbm.upah-smu.report') ? 'active' : '' }}"
+                                data-key="t-report-upah-smu">
+                                Report Upah SMU </a>
+                        </li>
+                    @endcan
+                </ul>
+            </div>
+        </li>
+    @endcan
     </ul>
     </div>
     </li>
