@@ -1501,7 +1501,7 @@ class VehicleTrackingController extends Controller
 
         $queue = VehicleTransaction::with(['vehicle', 'item', 'targetLocation', 'activeTracking'])
             ->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
-            ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
+            ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(check_in_time), DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, COALESCE(queue_taken_time, check_in_time, created_at) ASC, check_in_time ASC')
             ->get()
             ->map(function ($tx) {
                 $tracking = $tx->activeTracking;
@@ -2138,7 +2138,7 @@ class VehicleTrackingController extends Controller
 
         $queue = VehicleTransaction::with(['vehicle', 'item', 'targetLocation', 'activeTracking'])
             ->where('status', 'wfg')
-            ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
+            ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(check_in_time), DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, COALESCE(queue_taken_time, check_in_time, created_at) ASC, check_in_time ASC')
             ->get()
             ->map(function ($tx) use ($ecpMap) {
                 $tracking = $tx->activeTracking;
@@ -2383,7 +2383,7 @@ class VehicleTrackingController extends Controller
 
         $queue = VehicleTransaction::with(['vehicle', 'item', 'activeTracking'])
             ->where('status', 'smu')
-            ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
+            ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(check_in_time), DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, COALESCE(queue_taken_time, check_in_time, created_at) ASC, check_in_time ASC')
             ->get()
             ->map(function ($tx) use ($ecpMap) {
                 $tracking = $tx->activeTracking;
@@ -3337,7 +3337,6 @@ class VehicleTrackingController extends Controller
             'wpm' => 'WPM Area',
         ];
 
-        $today = Carbon::today();
         $now = Carbon::now();
         $updatedCount = 0;
         $totalActive = 0;
@@ -3396,6 +3395,11 @@ class VehicleTrackingController extends Controller
                         ->whereNull('finish_loading_time')
                         ->whereNull('check_out_time')
                         ->whereNull('timbangan_out_time')
+                        ->where(function ($qcExclude) {
+                            $qcExclude->whereNull('qc_status')
+                                ->orWhereNotIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
+                                ->orWhereNotNull('finish_sampling_time');
+                        })
                         ->where(function ($q) {
                             $q->where('status', 'wrm_bongkar')
                                 ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'B006'));
@@ -3405,6 +3409,11 @@ class VehicleTrackingController extends Controller
                         ->whereNull('finish_loading_time')
                         ->whereNull('check_out_time')
                         ->whereNull('timbangan_out_time')
+                        ->where(function ($qcExclude) {
+                            $qcExclude->whereNull('qc_status')
+                                ->orWhereNotIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
+                                ->orWhereNotNull('finish_sampling_time');
+                        })
                         ->where(function ($q) {
                             $q->where('status', 'wpm')
                                 ->orWhereHas('targetLocation', fn($tl) => $tl->where('s_loc', 'C001'));
@@ -3417,26 +3426,52 @@ class VehicleTrackingController extends Controller
                 $totalActive += $catActiveCount;
 
                 if ($catActiveCount > 0) {
-                    $sortedTxs = $activeTxs->sort(function ($a, $b) {
-                        $timeA = $a->queue_taken_time
-                            ? Carbon::parse($a->queue_taken_time)
-                            : ($a->created_at ? Carbon::parse($a->created_at) : Carbon::now());
-                        $timeB = $b->queue_taken_time
-                            ? Carbon::parse($b->queue_taken_time)
-                            : ($b->created_at ? Carbon::parse($b->created_at) : Carbon::now());
+                    $sortedTxs = $activeTxs->sort(function ($a, $b) use ($now) {
+                        $resolveEffectiveDate = function ($tx) use ($now) {
+                            $dates = [];
+                            if ($tx->check_in_time) {
+                                $dates[] = Carbon::parse($tx->check_in_time)->toDateString();
+                            }
+                            if ($tx->queue_taken_time) {
+                                $dates[] = Carbon::parse($tx->queue_taken_time)->toDateString();
+                            }
+                            if (empty($dates)) {
+                                $dates[] = $tx->created_at
+                                    ? Carbon::parse($tx->created_at)->toDateString()
+                                    : $now->toDateString();
+                            }
+                            sort($dates);
+                            return $dates[0];
+                        };
 
-                        $dateCmp = strcmp($timeA->toDateString(), $timeB->toDateString());
-                        if ($dateCmp !== 0) {
-                            return $dateCmp;
+                        $effectiveDateA = $resolveEffectiveDate($a);
+                        $effectiveDateB = $resolveEffectiveDate($b);
+                        if ($effectiveDateA !== $effectiveDateB) {
+                            return strcmp($effectiveDateA, $effectiveDateB);
+                        }
+
+                        $queueTimeA = $a->queue_taken_time
+                            ? Carbon::parse($a->queue_taken_time)
+                            : ($a->check_in_time ? Carbon::parse($a->check_in_time) : ($a->created_at ? Carbon::parse($a->created_at) : $now));
+                        $queueTimeB = $b->queue_taken_time
+                            ? Carbon::parse($b->queue_taken_time)
+                            : ($b->check_in_time ? Carbon::parse($b->check_in_time) : ($b->created_at ? Carbon::parse($b->created_at) : $now));
+
+                        if ($queueTimeA->ne($queueTimeB)) {
+                            return $queueTimeA->lt($queueTimeB) ? -1 : 1;
+                        }
+
+                        if ($a->check_in_time && $b->check_in_time) {
+                            $checkInA = Carbon::parse($a->check_in_time);
+                            $checkInB = Carbon::parse($b->check_in_time);
+                            if ($checkInA->ne($checkInB)) {
+                                return $checkInA->lt($checkInB) ? -1 : 1;
+                            }
                         }
 
                         $numCmp = ((int) $a->no_antrian) <=> ((int) $b->no_antrian);
                         if ($numCmp !== 0) {
                             return $numCmp;
-                        }
-
-                        if ($timeA->ne($timeB)) {
-                            return $timeA->lt($timeB) ? -1 : 1;
                         }
 
                         return $a->id <=> $b->id;
@@ -3445,20 +3480,9 @@ class VehicleTrackingController extends Controller
                     $seq = 1;
                     foreach ($sortedTxs as $tx) {
                         $formattedSeq = str_pad($seq, 2, '0', STR_PAD_LEFT);
-                        $qTime = $tx->queue_taken_time
-                            ? Carbon::parse($tx->queue_taken_time)
-                            : ($tx->created_at ? Carbon::parse($tx->created_at) : $now);
-                        $isOvernight = $qTime->lt($today);
 
-                        $updateData = [];
                         if ((string) $tx->no_antrian !== $formattedSeq) {
-                            $updateData['no_antrian'] = $formattedSeq;
-                        }
-                        if ($isOvernight) {
-                            $updateData['queue_taken_time'] = $today->copy()->startOfDay()->addMinutes($seq);
-                        }
-
-                        if (!empty($updateData)) {
+                            $updateData = ['no_antrian' => $formattedSeq];
                             if ($userId !== null) {
                                 $updateData['updated_by'] = $userId;
                             }
@@ -7406,7 +7430,7 @@ class VehicleTrackingController extends Controller
                 ->whereNull('check_out_time')
                 ->whereNull('timbangan_out_time')
                 ->whereNull('follow_up_time')
-                ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
+                ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(check_in_time), DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, COALESCE(queue_taken_time, check_in_time, created_at) ASC, check_in_time ASC')
                 ->get();
 
             $queueSlipsheet = [];
@@ -7650,7 +7674,7 @@ class VehicleTrackingController extends Controller
             // 3. QC Lab Area
             $qcTransactions = VehicleTransaction::with(['vehicle', 'item'])
                 ->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
-                ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, check_in_time ASC')
+                ->orderByRaw('CASE WHEN no_antrian IS NULL THEN 1 ELSE 0 END, COALESCE(DATE(check_in_time), DATE(queue_taken_time), DATE(created_at)) ASC, CAST(no_antrian AS UNSIGNED) ASC, COALESCE(queue_taken_time, check_in_time, created_at) ASC, check_in_time ASC')
                 ->get();
 
             $activeQc = $qcTransactions->filter(function ($tx) {
