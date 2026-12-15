@@ -353,7 +353,7 @@
             }
 
             body.paper-mode-a4-full .id-kempu-val {
-                font-size: 220px;
+                font-size: 300px;
                 font-weight: 1000;
                 letter-spacing: 3px;
                 line-height: 0.95;
@@ -362,8 +362,8 @@
             }
 
             body.paper-mode-a4-full .qr-wrapper {
-                width: 390px;
-                height: 390px;
+                width: 300px;
+                height: 300px;
                 padding: 10px;
                 border: 4px solid #000000;
                 border-radius: 16px;
@@ -897,7 +897,7 @@
                     const maxWidth = card.clientWidth - 40;
                     if (maxWidth <= 0) return;
 
-                    let size = 200;
+                    let size = 300;
                     el.style.fontSize = size + 'px';
                     if (el.scrollWidth > maxWidth) {
                         size = Math.max(96, Math.floor(size * (maxWidth / el.scrollWidth)));
