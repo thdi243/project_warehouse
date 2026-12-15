@@ -355,7 +355,8 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Jumlah TKBM</label>
-                                <input type="number" name="jumlah_tkbm" id="edit-header-jumlah_tkbm" class="form-control">
+                                <input type="number" name="jumlah_tkbm" id="edit-header-jumlah_tkbm"
+                                    class="form-control">
                             </div>
                         </div>
                     </div>
@@ -499,9 +500,10 @@
                         @endif
                     </div>
                     <div class="table-responsive">
-                        <table class="table table-bordered table-sm" id="detail-items">
+                        <table class="table table-striped table-sm" id="detail-items">
                             <thead class="table-light">
                                 <tr>
+                                    <th>No</th>
                                     <th>Material</th>
                                     <th>Batch</th>
                                     <th>Jenis</th>
@@ -848,6 +850,7 @@
 
                         detailsHtml += `
                             <tr>
+                                <td class="text-center">${index + 1}</td>
                                 <td>${materialCode}<br><small class="text-muted">${materialName}</small></td>
                                 <td>${detail.batch_number || '-'}</td>
                                 <td class="text-center">${detail.jenis === 'P' ? '<span class="badge badge-soft-success">P</span>' : (detail.jenis === 'R' ? '<span class="badge badge-soft-danger">R</span>' : (detail.jenis || '-'))}</td>
