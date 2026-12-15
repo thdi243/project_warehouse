@@ -832,7 +832,7 @@
             function renderDetailItems(details) {
                 let detailsHtml = '';
                 if (details && details.length > 0) {
-                    details.forEach(detail => {
+                    details.forEach((detail, index) => {
                         const materialName = detail.material ? detail.material.nama_barang : '-';
                         const materialCode = detail.material ? detail.material.mid_barang : '-';
                         const actionButtons = canManageItems ? `
