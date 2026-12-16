@@ -1311,7 +1311,11 @@
                         axisBorder: light ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.06)',
                         legendText: light ? '#334155' : '#cbd5e1',
                         strokeBg: light ? '#ffffff' : '#0b1426',
-                        dataLabelColor: light ? '#0f172a' : '#ffffff'
+                        dataLabelColor: light ? '#0f172a' : '#ffffff',
+                        totalLabelColor: light ? '#0f172a' : '#e2e8f0',
+                        annotationBorder: light ? '#475569' : '#e2e8f0',
+                        annotationBg: light ? '#1e293b' : '#e2e8f0',
+                        annotationText: light ? '#ffffff' : '#0f172a'
                     };
                 }
 
@@ -1322,26 +1326,229 @@
                     $('#btnThemeToggle').attr('title', light ? 'Switch to Dark Mode' : 'Switch to Light Mode');
                 }
 
-                const cachedChartData = {
-                    stage: null,
-                    pos1: null,
-                    dailyTmb: null,
-                    cancelled: null,
-                    loadingTime: null,
-                    capacity: null,
-                    fleet: null,
-                    weeklyDuration: null
-                };
+                let lastAvgDailyTmb = 0;
 
-                function rerenderAllChartsForTheme() {
-                    if (cachedChartData.stage) renderStageBreakdown(cachedChartData.stage);
-                    if (cachedChartData.pos1) renderDailyCheckinPos1(cachedChartData.pos1);
-                    if (cachedChartData.dailyTmb) renderDailyCheckinTimbangan(cachedChartData.dailyTmb);
-                    if (cachedChartData.cancelled) renderDailyCancelled(cachedChartData.cancelled);
-                    if (cachedChartData.loadingTime) renderLoadingBayChart(cachedChartData.loadingTime);
-                    if (cachedChartData.capacity) renderCapacitySection(cachedChartData.capacity);
-                    if (cachedChartData.fleet) renderFleetSection(cachedChartData.fleet);
-                    if (cachedChartData.weeklyDuration) renderWeeklyDurationChart(cachedChartData.weeklyDuration);
+                function updateChartsThemeFast() {
+                    const ct = getChartTheme();
+                    const axisPatch = {
+                        xaxis: {
+                            labels: {
+                                style: {
+                                    colors: ct.mutedColor
+                                }
+                            },
+                            axisBorder: {
+                                color: ct.axisBorder
+                            }
+                        },
+                        yaxis: {
+                            labels: {
+                                style: {
+                                    colors: ct.textColor
+                                }
+                            }
+                        },
+                        legend: {
+                            labels: {
+                                colors: ct.legendText
+                            }
+                        },
+                        tooltip: {
+                            theme: ct.mode
+                        },
+                        grid: {
+                            borderColor: ct.gridBorder
+                        }
+                    };
+
+                    if (chartStage) {
+                        chartStage.updateOptions({
+                            xaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.mutedColor
+                                    }
+                                },
+                                axisBorder: {
+                                    color: ct.axisBorder
+                                }
+                            },
+                            yaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.textColor
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            },
+                            grid: {
+                                borderColor: ct.gridBorder
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartDailyPos1) {
+                        chartDailyPos1.updateOptions(Object.assign({}, axisPatch, {
+                            stroke: {
+                                colors: [ct.strokeBg]
+                            },
+                            plotOptions: {
+                                bar: {
+                                    dataLabels: {
+                                        total: {
+                                            style: {
+                                                color: ct.totalLabelColor
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }), false, false);
+                    }
+
+                    if (chartDailyTmb) {
+                        chartDailyTmb.updateOptions(Object.assign({}, axisPatch, {
+                            stroke: {
+                                colors: [ct.strokeBg]
+                            },
+                            plotOptions: {
+                                bar: {
+                                    dataLabels: {
+                                        total: {
+                                            style: {
+                                                color: ct.totalLabelColor
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            annotations: {
+                                yaxis: (lastAvgDailyTmb > 0) ? [{
+                                    y: lastAvgDailyTmb,
+                                    borderColor: ct.annotationBorder,
+                                    strokeDashArray: 4,
+                                    borderWidth: 1.5,
+                                    label: {
+                                        borderColor: ct.annotationBorder,
+                                        style: {
+                                            color: ct.annotationText,
+                                            background: ct.annotationBg,
+                                            fontSize: '8.5px',
+                                            fontFamily: 'JetBrains Mono',
+                                            fontWeight: 700
+                                        },
+                                        text: `RERATA: ${lastAvgDailyTmb}/HARI`
+                                    }
+                                }] : []
+                            }
+                        }), false, false);
+                    }
+
+                    if (chartDailyCancelled) {
+                        chartDailyCancelled.updateOptions(Object.assign({}, axisPatch, {
+                            stroke: {
+                                colors: [ct.strokeBg]
+                            }
+                        }), false, false);
+                    }
+
+                    if (chartLoadingBay) {
+                        chartLoadingBay.updateOptions({
+                            xaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.mutedColor
+                                    }
+                                },
+                                axisBorder: {
+                                    color: ct.axisBorder
+                                }
+                            },
+                            yaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.textColor
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            },
+                            grid: {
+                                borderColor: ct.gridBorder
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartBay) {
+                        chartBay.updateOptions({
+                            xaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.mutedColor
+                                    }
+                                },
+                                axisBorder: {
+                                    color: ct.axisBorder
+                                }
+                            },
+                            legend: {
+                                labels: {
+                                    colors: ct.legendText
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            },
+                            grid: {
+                                borderColor: ct.gridBorder
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartFleet) {
+                        chartFleet.updateOptions({
+                            stroke: {
+                                colors: [ct.strokeBg]
+                            },
+                            legend: {
+                                labels: {
+                                    colors: ct.legendText
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartWeekly) {
+                        chartWeekly.updateOptions({
+                            xaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.mutedColor
+                                    }
+                                },
+                                axisBorder: {
+                                    color: ct.axisBorder
+                                }
+                            },
+                            legend: {
+                                labels: {
+                                    colors: ct.legendText
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            },
+                            grid: {
+                                borderColor: ct.gridBorder
+                            }
+                        }, false, false);
+                    }
                 }
 
                 $('#btnThemeToggle').on('click', function() {
@@ -1349,7 +1556,7 @@
                     document.documentElement.setAttribute('data-layout-mode', nextTheme);
                     localStorage.setItem('theme', nextTheme);
                     syncThemeToggleIcon();
-                    rerenderAllChartsForTheme();
+                    requestAnimationFrame(updateChartsThemeFast);
                 });
 
                 syncThemeToggleIcon();
@@ -1669,7 +1876,7 @@
                                             fontSize: '8px',
                                             fontFamily: 'JetBrains Mono',
                                             fontWeight: 700,
-                                            color: '#e2e8f0'
+                                            color: getChartTheme().totalLabelColor
                                         },
                                         formatter: val => (val > 0 ? val : ''),
                                         offsetY: -4
@@ -1780,6 +1987,8 @@
                         `<span style="color:#f59e0b;" class="fw-semibold" title="Retur">Retur: ${rCount}</span>`
                     );
 
+                    const ct = getChartTheme();
+                    lastAvgDailyTmb = avgVal;
                     const optionsDaily = {
                         series: [{
                                 name: 'BONGKARAN',
@@ -1815,7 +2024,7 @@
                                             fontSize: '8px',
                                             fontFamily: 'JetBrains Mono',
                                             fontWeight: 700,
-                                            color: '#e2e8f0'
+                                            color: ct.totalLabelColor
                                         },
                                         formatter: val => (val > 0 ? val : ''),
                                         offsetY: -4
@@ -1843,19 +2052,19 @@
                         },
                         stroke: {
                             width: 1,
-                            colors: ['#0b1426']
+                            colors: [ct.strokeBg]
                         },
                         annotations: {
                             yaxis: (avgVal > 0) ? [{
                                 y: avgVal,
-                                borderColor: '#e2e8f0',
+                                borderColor: ct.annotationBorder,
                                 strokeDashArray: 4,
                                 borderWidth: 1.5,
                                 label: {
-                                    borderColor: '#e2e8f0',
+                                    borderColor: ct.annotationBorder,
                                     style: {
-                                        color: '#0f172a',
-                                        background: '#e2e8f0',
+                                        color: ct.annotationText,
+                                        background: ct.annotationBg,
                                         fontSize: '8.5px',
                                         fontFamily: 'JetBrains Mono',
                                         fontWeight: 700

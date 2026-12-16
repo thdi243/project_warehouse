@@ -1477,17 +1477,150 @@
                     $('#btnThemeToggle').attr('title', light ? 'Switch to Dark Mode' : 'Switch to Light Mode');
                 }
 
-                const cachedChartData = {
-                    soh: null,
-                    pr: null,
-                    reservations: null,
-                    workflow: null
-                };
+                function updateChartsThemeFast() {
+                    const ct = getChartTheme();
+                    const hBarPatch = {
+                        xaxis: {
+                            labels: {
+                                style: {
+                                    colors: ct.mutedColor
+                                }
+                            }
+                        },
+                        yaxis: {
+                            labels: {
+                                style: {
+                                    colors: ct.textColor
+                                }
+                            }
+                        },
+                        tooltip: {
+                            theme: ct.mode
+                        },
+                        grid: {
+                            borderColor: ct.gridBorder
+                        }
+                    };
 
-                function rerenderAllChartsForTheme() {
-                    if (cachedChartData.soh) renderSohSection(cachedChartData.soh);
-                    if (cachedChartData.pr) renderPrSection(cachedChartData.pr, cachedChartData.reservations);
-                    if (cachedChartData.workflow) renderWorkflowSection(cachedChartData.workflow);
+                    if (chartSohComposition) {
+                        chartSohComposition.updateOptions({
+                            stroke: {
+                                colors: [ct.strokeBg]
+                            },
+                            legend: {
+                                labels: {
+                                    colors: ct.legendText
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            },
+                            plotOptions: {
+                                pie: {
+                                    donut: {
+                                        labels: {
+                                            name: {
+                                                color: ct.mutedColor
+                                            },
+                                            value: {
+                                                color: ct.titleColor
+                                            },
+                                            total: {
+                                                color: ct.accentColor
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartStockHealth) {
+                        chartStockHealth.updateOptions({
+                            stroke: {
+                                colors: [ct.strokeBg]
+                            },
+                            legend: {
+                                labels: {
+                                    colors: ct.legendText
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            },
+                            plotOptions: {
+                                pie: {
+                                    donut: {
+                                        labels: {
+                                            name: {
+                                                color: ct.mutedColor
+                                            },
+                                            value: {
+                                                color: ct.titleColor
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartRakDistribution) {
+                        chartRakDistribution.updateOptions(hBarPatch, false, false);
+                    }
+
+                    if (chartPrTrend) {
+                        chartPrTrend.updateOptions({
+                            xaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.mutedColor
+                                    }
+                                }
+                            },
+                            yaxis: {
+                                labels: {
+                                    style: {
+                                        colors: ct.mutedColor
+                                    }
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            },
+                            grid: {
+                                borderColor: ct.gridBorder
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartPrDepartment) {
+                        chartPrDepartment.updateOptions({
+                            stroke: {
+                                colors: [ct.strokeBg]
+                            },
+                            legend: {
+                                labels: {
+                                    colors: ct.legendText
+                                }
+                            },
+                            tooltip: {
+                                theme: ct.mode
+                            }
+                        }, false, false);
+                    }
+
+                    if (chartPrJenis) {
+                        chartPrJenis.updateOptions(hBarPatch, false, false);
+                    }
+
+                    if (chartApprovalBottlenecks) {
+                        chartApprovalBottlenecks.updateOptions(hBarPatch, false, false);
+                    }
+
+                    if (chartApprovalTat) {
+                        chartApprovalTat.updateOptions(hBarPatch, false, false);
+                    }
                 }
 
                 $('#btnThemeToggle').on('click', function() {
@@ -1495,7 +1628,7 @@
                     document.documentElement.setAttribute('data-layout-mode', nextTheme);
                     localStorage.setItem('theme', nextTheme);
                     syncThemeToggleIcon();
-                    rerenderAllChartsForTheme();
+                    requestAnimationFrame(updateChartsThemeFast);
                 });
 
                 syncThemeToggleIcon();
