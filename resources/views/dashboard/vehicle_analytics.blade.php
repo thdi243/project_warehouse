@@ -1573,13 +1573,10 @@
                         dataType: 'json',
                         success: function(res) {
                             if (res.success) {
-                                cachedChartData.pos1 = res.daily_checkin_pos1;
-                                cachedChartData.dailyTmb = res.daily_checkin_timbangan || res.daily_checkin;
-                                cachedChartData.cancelled = res.daily_cancelled;
                                 renderTopKpis(res.kpi);
-                                renderDailyCheckinPos1(cachedChartData.pos1);
-                                renderDailyCheckinTimbangan(cachedChartData.dailyTmb);
-                                renderDailyCancelled(cachedChartData.cancelled);
+                                renderDailyCheckinPos1(res.daily_checkin_pos1);
+                                renderDailyCheckinTimbangan(res.daily_checkin_timbangan || res.daily_checkin);
+                                renderDailyCancelled(res.daily_cancelled);
                             }
                         },
                         error: function() {
@@ -1605,10 +1602,8 @@
                         dataType: 'json',
                         success: function(res) {
                             if (res.success) {
-                                cachedChartData.stage = res.cluster_1 || res;
-                                cachedChartData.loadingTime = res.loading_time;
-                                renderStageBreakdown(cachedChartData.stage);
-                                renderLoadingBayChart(cachedChartData.loadingTime);
+                                renderStageBreakdown(res.cluster_1 || res);
+                                renderLoadingBayChart(res.loading_time);
                                 renderFrequentTrucks(res.frequent_trucks);
                             }
                         }
@@ -1627,13 +1622,10 @@
                         dataType: 'json',
                         success: function(res) {
                             if (res.success) {
-                                cachedChartData.capacity = res.capacity_throughput;
-                                cachedChartData.fleet = res.vendor_fleet || res;
-                                cachedChartData.weeklyDuration = res.weekly_duration;
-                                renderCapacitySection(cachedChartData.capacity);
-                                renderFleetSection(cachedChartData.fleet);
+                                renderCapacitySection(res.capacity_throughput);
+                                renderFleetSection(res.vendor_fleet || res);
                                 renderVendorOverDurationTable(res.vendor_over_duration);
-                                renderWeeklyDurationChart(cachedChartData.weeklyDuration);
+                                renderWeeklyDurationChart(res.weekly_duration);
                             }
                         }
                     });

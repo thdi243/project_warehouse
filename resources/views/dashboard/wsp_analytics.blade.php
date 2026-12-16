@@ -1669,7 +1669,6 @@
                         dataType: "json",
                         success: function(res) {
                             if (res.success && res.soh) {
-                                cachedChartData.soh = res.soh;
                                 renderSohSection(res.soh);
                             }
                         },
@@ -1695,8 +1694,6 @@
                         dataType: "json",
                         success: function(res) {
                             if (res.success && res.pr) {
-                                cachedChartData.pr = res.pr;
-                                cachedChartData.reservations = res.reservations;
                                 renderPrSection(res.pr, res.reservations);
                             }
                         },
@@ -1722,7 +1719,6 @@
                         dataType: "json",
                         success: function(res) {
                             if (res.success && res.workflow) {
-                                cachedChartData.workflow = res.workflow;
                                 renderWorkflowSection(res.workflow);
                             }
                         },
