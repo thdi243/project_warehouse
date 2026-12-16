@@ -728,7 +728,7 @@ class VehicleAnalyticsController extends Controller
         $indMonths = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
         while ($weekCursor->lte($weekEnd)) {
-            $wKey = $weekCursor->format('Y-\WW');
+            $wKey = $weekCursor->format('o-\WW');
             $wStart = $weekCursor->copy();
             $wEndDay = $weekCursor->copy()->endOfWeek();
 
@@ -845,8 +845,9 @@ class VehicleAnalyticsController extends Controller
             }
 
             // Weekly Duration
-            if ($inEffective) {
-                $wKey = $inEffective->format('Y-\WW');
+            $weekAnchor = $tmbIn ?: $inEffective;
+            if ($weekAnchor) {
+                $wKey = $weekAnchor->format('o-\WW');
                 if (isset($weeklyBuckets[$wKey])) {
                     $weeklyBuckets[$wKey]['total_trucks']++;
                     if ($truckDuration > 0) {
@@ -1212,7 +1213,7 @@ class VehicleAnalyticsController extends Controller
         $indMonths = [1 => 'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 
         while ($weekCursor->lte($weekEnd)) {
-            $wKey = $weekCursor->format('Y-\WW');
+            $wKey = $weekCursor->format('o-\WW');
             $wStart = $weekCursor->copy();
             $wEndDay = $weekCursor->copy()->endOfWeek();
 
@@ -1463,8 +1464,9 @@ class VehicleAnalyticsController extends Controller
             }
 
             // Weekly Duration Buckets
-            if ($inEffective) {
-                $wKey = $inEffective->format('Y-\WW');
+            $weekAnchor = $tmbIn ?: $inEffective;
+            if ($weekAnchor) {
+                $wKey = $weekAnchor->format('o-\WW');
                 if (isset($weeklyBuckets[$wKey])) {
                     $weeklyBuckets[$wKey]['total_trucks']++;
                     if ($truckDuration > 0) {
