@@ -8,6 +8,13 @@
         <meta http-equiv="X-UA-Compatible" content="ie=edge">
         <title>VEHICLE ANALYTICS</title>
 
+        <script>
+            (function() {
+                const savedTheme = localStorage.getItem('theme');
+                document.documentElement.setAttribute('data-layout-mode', savedTheme === 'light' ? 'light' : 'dark');
+            })();
+        </script>
+
         <link rel="shortcut icon" href="{{ asset('assets/images/logo/kecap.png') }}">
 
         <!-- Google Fonts -->
@@ -388,6 +395,171 @@
                     width: 14.285714%;
                 }
             }
+
+            /* Light Theme Overrides */
+            [data-layout-mode="light"] {
+                --bg-body: #f1f5f9;
+                --card-bg: #ffffff;
+                --card-inner: #f8fafc;
+                --card-border: #e2e8f0;
+                --border-highlight: rgba(14, 165, 233, 0.35);
+                --text-main: #0f172a;
+                --text-sub: #64748b;
+                --text-cyan: #0284c7;
+            }
+
+            [data-layout-mode="light"] .wwtp-header-box {
+                background-color: #ffffff;
+                box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+            }
+
+            [data-layout-mode="light"] .header-logo-icon {
+                background: linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(37, 99, 235, 0.14) 100%);
+                border-color: rgba(14, 165, 233, 0.35);
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .header-title-main,
+            [data-layout-mode="light"] .card-title-text,
+            [data-layout-mode="light"] .kpi-main-number {
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .header-subtitle-cyan {
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .header-tagline {
+                color: #64748b;
+            }
+
+            [data-layout-mode="light"] .clock-badge {
+                background: #f1f5f9;
+                color: #334155;
+                border-color: #cbd5e1;
+            }
+
+            [data-layout-mode="light"] #liveClockTime {
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .period-btn {
+                background: #f8fafc;
+                border-color: #cbd5e1;
+                color: #475569;
+            }
+
+            [data-layout-mode="light"] .period-btn:hover {
+                color: #0f172a;
+                border-color: #0284c7;
+                background: #e0f2fe;
+            }
+
+            [data-layout-mode="light"] .period-btn.active {
+                background: #2563eb;
+                color: #ffffff !important;
+                border-color: #2563eb;
+                box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+            }
+
+            [data-layout-mode="light"] .form-select-wwtp,
+            [data-layout-mode="light"] .form-input-wwtp {
+                background-color: #ffffff !important;
+                border-color: #cbd5e1 !important;
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .wwtp-card {
+                box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.07);
+            }
+
+            [data-layout-mode="light"] .wwtp-card:hover {
+                border-color: rgba(2, 132, 199, 0.35);
+            }
+
+            [data-layout-mode="light"] .wwtp-table {
+                color: #334155;
+            }
+
+            [data-layout-mode="light"] .wwtp-table thead th {
+                background: #f8fafc;
+                color: #475569;
+                border-bottom-color: #e2e8f0;
+            }
+
+            [data-layout-mode="light"] .wwtp-table tbody td {
+                border-bottom-color: #f1f5f9;
+            }
+
+            [data-layout-mode="light"] .wwtp-table tbody tr:hover,
+            [data-layout-mode="light"] .wwtp-table tbody tr:hover td {
+                background-color: #f8fafc;
+            }
+
+            [data-layout-mode="light"] .plate-box {
+                background: #e0f2fe;
+                color: #0369a1;
+                border-color: #7dd3fc;
+            }
+
+            [data-layout-mode="light"] .status-pill.green {
+                background: rgba(16, 185, 129, 0.14);
+                color: #059669;
+            }
+
+            [data-layout-mode="light"] .status-pill.amber {
+                background: rgba(245, 158, 11, 0.14);
+                color: #b45309;
+            }
+
+            [data-layout-mode="light"] .status-pill.red {
+                background: rgba(239, 68, 68, 0.14);
+                color: #dc2626;
+            }
+
+            [data-layout-mode="light"] .status-pill.cyan {
+                background: rgba(14, 165, 233, 0.14);
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .status-pill.gray {
+                background: rgba(100, 116, 139, 0.14);
+                color: #475569;
+            }
+
+            [data-layout-mode="light"] .kpi-target-tag.cyan {
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .text-cyan {
+                color: #0284c7 !important;
+            }
+
+            [data-layout-mode="light"] .wwtp-card .text-white:not(.btn):not(.badge),
+            [data-layout-mode="light"] .wwtp-header-box .text-white:not(.btn):not(.badge),
+            [data-layout-mode="light"] .wwtp-table .text-white:not(.btn):not(.badge),
+            [data-layout-mode="light"] .filter-toolbar-box .text-white:not(.btn):not(.badge) {
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .filter-toolbar-box .bg-dark,
+            [data-layout-mode="light"] .wwtp-table .bg-dark {
+                background-color: #f1f5f9 !important;
+                color: #334155 !important;
+                border: 1px solid #cbd5e1;
+            }
+
+            [data-layout-mode="light"] ::-webkit-scrollbar-track {
+                background: #f1f5f9;
+            }
+
+            [data-layout-mode="light"] ::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+            }
+
+            [data-layout-mode="light"] ::-webkit-scrollbar-thumb:hover {
+                background: #94a3b8;
+            }
         </style>
     </head>
 
@@ -423,6 +595,10 @@
                     <button type="button" class="btn btn-sm btn-outline-secondary px-2" data-toggle="fullscreen"
                         title="Fullscreen">
                         <i class="bx bx-fullscreen align-middle fs-15"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary px-2" id="btnThemeToggle"
+                        title="Ganti Light / Dark Theme">
+                        <i class="bx bx-sun align-middle fs-15" id="themeToggleIcon"></i>
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-info px-2" id="btnReloadData"
                         title="Reload Data">
@@ -1119,6 +1295,65 @@
                     );
                 }
 
+                function isLightTheme() {
+                    return document.documentElement.getAttribute('data-layout-mode') === 'light';
+                }
+
+                function getChartTheme() {
+                    const light = isLightTheme();
+                    return {
+                        mode: light ? 'light' : 'dark',
+                        textColor: light ? '#334155' : '#94a3b8',
+                        titleColor: light ? '#0f172a' : '#ffffff',
+                        mutedColor: light ? '#64748b' : '#94a3b8',
+                        accentColor: light ? '#0284c7' : '#38bdf8',
+                        gridBorder: light ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.05)',
+                        axisBorder: light ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.06)',
+                        legendText: light ? '#334155' : '#cbd5e1',
+                        strokeBg: light ? '#ffffff' : '#0b1426',
+                        dataLabelColor: light ? '#0f172a' : '#ffffff'
+                    };
+                }
+
+                function syncThemeToggleIcon() {
+                    const light = isLightTheme();
+                    $('#themeToggleIcon').attr('class', light ? 'bx bx-moon align-middle fs-15' :
+                        'bx bx-sun align-middle fs-15');
+                    $('#btnThemeToggle').attr('title', light ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+                }
+
+                const cachedChartData = {
+                    stage: null,
+                    pos1: null,
+                    dailyTmb: null,
+                    cancelled: null,
+                    loadingTime: null,
+                    capacity: null,
+                    fleet: null,
+                    weeklyDuration: null
+                };
+
+                function rerenderAllChartsForTheme() {
+                    if (cachedChartData.stage) renderStageBreakdown(cachedChartData.stage);
+                    if (cachedChartData.pos1) renderDailyCheckinPos1(cachedChartData.pos1);
+                    if (cachedChartData.dailyTmb) renderDailyCheckinTimbangan(cachedChartData.dailyTmb);
+                    if (cachedChartData.cancelled) renderDailyCancelled(cachedChartData.cancelled);
+                    if (cachedChartData.loadingTime) renderLoadingBayChart(cachedChartData.loadingTime);
+                    if (cachedChartData.capacity) renderCapacitySection(cachedChartData.capacity);
+                    if (cachedChartData.fleet) renderFleetSection(cachedChartData.fleet);
+                    if (cachedChartData.weeklyDuration) renderWeeklyDurationChart(cachedChartData.weeklyDuration);
+                }
+
+                $('#btnThemeToggle').on('click', function() {
+                    const nextTheme = isLightTheme() ? 'dark' : 'light';
+                    document.documentElement.setAttribute('data-layout-mode', nextTheme);
+                    localStorage.setItem('theme', nextTheme);
+                    syncThemeToggleIcon();
+                    rerenderAllChartsForTheme();
+                });
+
+                syncThemeToggleIcon();
+
                 // Section 1: KPI & Daily Trends (Pos 1, Timbangan & Pembatalan) - High Priority (Fastest)
                 function loadSectionKpiTrends(params) {
                     $.ajax({
@@ -1131,11 +1366,13 @@
                         dataType: 'json',
                         success: function(res) {
                             if (res.success) {
+                                cachedChartData.pos1 = res.daily_checkin_pos1;
+                                cachedChartData.dailyTmb = res.daily_checkin_timbangan || res.daily_checkin;
+                                cachedChartData.cancelled = res.daily_cancelled;
                                 renderTopKpis(res.kpi);
-                                renderDailyCheckinPos1(res.daily_checkin_pos1);
-                                renderDailyCheckinTimbangan(res.daily_checkin_timbangan || res
-                                    .daily_checkin);
-                                renderDailyCancelled(res.daily_cancelled);
+                                renderDailyCheckinPos1(cachedChartData.pos1);
+                                renderDailyCheckinTimbangan(cachedChartData.dailyTmb);
+                                renderDailyCancelled(cachedChartData.cancelled);
                             }
                         },
                         error: function() {
@@ -1161,8 +1398,10 @@
                         dataType: 'json',
                         success: function(res) {
                             if (res.success) {
-                                renderStageBreakdown(res.cluster_1 || res);
-                                renderLoadingBayChart(res.loading_time);
+                                cachedChartData.stage = res.cluster_1 || res;
+                                cachedChartData.loadingTime = res.loading_time;
+                                renderStageBreakdown(cachedChartData.stage);
+                                renderLoadingBayChart(cachedChartData.loadingTime);
                                 renderFrequentTrucks(res.frequent_trucks);
                             }
                         }
@@ -1181,10 +1420,13 @@
                         dataType: 'json',
                         success: function(res) {
                             if (res.success) {
-                                renderCapacitySection(res.capacity_throughput);
-                                renderFleetSection(res.vendor_fleet || res);
+                                cachedChartData.capacity = res.capacity_throughput;
+                                cachedChartData.fleet = res.vendor_fleet || res;
+                                cachedChartData.weeklyDuration = res.weekly_duration;
+                                renderCapacitySection(cachedChartData.capacity);
+                                renderFleetSection(cachedChartData.fleet);
                                 renderVendorOverDurationTable(res.vendor_over_duration);
-                                renderWeeklyDurationChart(res.weekly_duration);
+                                renderWeeklyDurationChart(cachedChartData.weeklyDuration);
                             }
                         }
                     });
@@ -1310,20 +1552,20 @@
                             categories: categories,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '9.5px',
                                     fontFamily: 'JetBrains Mono'
                                 },
                                 formatter: val => Math.round(val) + ' m'
                             },
                             axisBorder: {
-                                color: 'rgba(255,255,255,0.06)'
+                                color: getChartTheme().axisBorder
                             }
                         },
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '10px',
                                     fontWeight: 700
                                 },
@@ -1331,7 +1573,7 @@
                             }
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: (val, opt) => {
                                     const k = stageKeys[opt.dataPointIndex];
@@ -1344,7 +1586,7 @@
                             show: false
                         },
                         grid: {
-                            borderColor: 'rgba(255,255,255,0.05)',
+                            borderColor: getChartTheme().gridBorder,
                             strokeDashArray: 3
                         }
                     };
@@ -1455,27 +1697,27 @@
                         },
                         stroke: {
                             width: 1,
-                            colors: ['#0b1426']
+                            colors: [getChartTheme().strokeBg]
                         },
                         xaxis: {
                             categories: labels,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '8.5px',
                                     fontFamily: 'JetBrains Mono'
                                 },
                                 rotate: -45
                             },
                             axisBorder: {
-                                color: 'rgba(255,255,255,0.06)'
+                                color: getChartTheme().axisBorder
                             }
                         },
                         yaxis: {
                             max: max => (max > 0 ? Math.ceil(max * 1.15) : undefined),
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '9.5px',
                                     fontFamily: 'JetBrains Mono'
                                 },
@@ -1486,13 +1728,13 @@
                             position: 'top',
                             horizontalAlign: 'right',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '9.5px',
                             fontFamily: 'JetBrains Mono'
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             shared: true,
                             intersect: false,
                             y: {
@@ -1500,7 +1742,7 @@
                             }
                         },
                         grid: {
-                            borderColor: 'rgba(255,255,255,0.05)',
+                            borderColor: getChartTheme().gridBorder,
                             strokeDashArray: 3
                         }
                     };
@@ -1626,21 +1868,21 @@
                             categories: labels,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '8.5px',
                                     fontFamily: 'JetBrains Mono'
                                 },
                                 rotate: -45
                             },
                             axisBorder: {
-                                color: 'rgba(255,255,255,0.06)'
+                                color: getChartTheme().axisBorder
                             }
                         },
                         yaxis: {
                             max: max => (max > 0 ? Math.ceil(max * 1.15) : undefined),
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '9.5px',
                                     fontFamily: 'JetBrains Mono'
                                 },
@@ -1651,13 +1893,13 @@
                             position: 'top',
                             horizontalAlign: 'right',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '9.5px',
                             fontFamily: 'JetBrains Mono'
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             shared: true,
                             intersect: false,
                             y: {
@@ -1665,7 +1907,7 @@
                             }
                         },
                         grid: {
-                            borderColor: 'rgba(255,255,255,0.05)',
+                            borderColor: getChartTheme().gridBorder,
                             strokeDashArray: 3
                         }
                     };
@@ -1719,7 +1961,7 @@
                         colors: ['#ef4444', '#f59e0b'],
                         stroke: {
                             width: 1,
-                            colors: ['#0b1426']
+                            colors: [getChartTheme().strokeBg]
                         },
                         plotOptions: {
                             bar: {
@@ -1731,20 +1973,20 @@
                             categories: labels,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '9px',
                                     fontFamily: 'JetBrains Mono'
                                 },
                                 rotate: -45
                             },
                             axisBorder: {
-                                color: 'rgba(255,255,255,0.06)'
+                                color: getChartTheme().axisBorder
                             }
                         },
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '9.5px',
                                     fontFamily: 'JetBrains Mono'
                                 },
@@ -1755,13 +1997,13 @@
                             position: 'top',
                             horizontalAlign: 'right',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '9.5px',
                             fontFamily: 'JetBrains Mono'
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             shared: true,
                             intersect: false,
                             y: {
@@ -1769,7 +2011,7 @@
                             }
                         },
                         grid: {
-                            borderColor: 'rgba(255,255,255,0.05)',
+                            borderColor: getChartTheme().gridBorder,
                             strokeDashArray: 3
                         }
                     };
@@ -1838,20 +2080,20 @@
                             categories: categories,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '9.5px',
                                     fontFamily: 'JetBrains Mono'
                                 },
                                 formatter: val => Math.round(val) + ' m'
                             },
                             axisBorder: {
-                                color: 'rgba(255,255,255,0.06)'
+                                color: getChartTheme().axisBorder
                             }
                         },
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '10px',
                                     fontWeight: 700
                                 },
@@ -1862,7 +2104,7 @@
                             show: false
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: (val, opt) => {
                                     const b = bayList[opt.dataPointIndex];
@@ -1871,7 +2113,7 @@
                             }
                         },
                         grid: {
-                            borderColor: 'rgba(255,255,255,0.05)',
+                            borderColor: getChartTheme().gridBorder,
                             strokeDashArray: 3
                         }
                     };
@@ -1988,13 +2230,13 @@
                             categories: bayNames,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '9.5px',
                                     fontFamily: 'JetBrains Mono'
                                 }
                             },
                             axisBorder: {
-                                color: 'rgba(255,255,255,0.06)'
+                                color: getChartTheme().axisBorder
                             }
                         },
                         yaxis: [{
@@ -2034,7 +2276,7 @@
                             }
                         ],
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             shared: true,
                             intersect: false
                         },
@@ -2042,12 +2284,12 @@
                             position: 'top',
                             horizontalAlign: 'right',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '10px'
                         },
                         grid: {
-                            borderColor: 'rgba(255,255,255,0.05)'
+                            borderColor: getChartTheme().gridBorder
                         }
                     };
 
@@ -2067,6 +2309,7 @@
                         const fNames = fleets.map(f => f.jenis.toUpperCase());
                         const fCounts = fleets.map(f => f.count);
 
+                        const ct = getChartTheme();
                         const optionsFleet = {
                             series: fCounts,
                             labels: fNames,
@@ -2078,7 +2321,7 @@
                             colors: ['#3b82f6', '#10b981', '#f59e0b', '#06b6d4'],
                             stroke: {
                                 width: 1,
-                                colors: ['#0b1426']
+                                colors: [ct.strokeBg]
                             },
                             dataLabels: {
                                 enabled: true,
@@ -2091,12 +2334,12 @@
                                 position: 'bottom',
                                 horizontalAlign: 'center',
                                 labels: {
-                                    colors: '#94a3b8'
+                                    colors: ct.legendText
                                 },
                                 fontSize: '10px'
                             },
                             tooltip: {
-                                theme: 'dark',
+                                theme: ct.mode,
                                 y: {
                                     formatter: (val, opt) =>
                                         `${val} Truk (Avg: ${fleets[opt.seriesIndex].avg_duration_formatted})`
@@ -2245,7 +2488,7 @@
                             categories: labels,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '9px',
                                     fontFamily: 'JetBrains Mono'
                                 },
@@ -2254,7 +2497,7 @@
                                 hideOverlappingLabels: true
                             },
                             axisBorder: {
-                                color: 'rgba(255,255,255,0.06)'
+                                color: getChartTheme().axisBorder
                             }
                         },
                         yaxis: [{
@@ -2308,7 +2551,7 @@
                             }
                         ],
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             shared: true,
                             intersect: false,
                             y: {
@@ -2325,13 +2568,13 @@
                             position: 'top',
                             horizontalAlign: 'right',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '9.5px',
                             fontFamily: 'JetBrains Mono'
                         },
                         grid: {
-                            borderColor: 'rgba(255,255,255,0.05)',
+                            borderColor: getChartTheme().gridBorder,
                             strokeDashArray: 3
                         }
                     };

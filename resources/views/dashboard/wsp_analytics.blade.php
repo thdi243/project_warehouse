@@ -8,6 +8,13 @@
         <meta http-equiv="X-UA-Compatible" content="ie=edge">
         <title>WSP ANALYTICS & INTELLIGENCE DASHBOARD</title>
 
+        <script>
+            (function() {
+                const savedTheme = localStorage.getItem('theme');
+                document.documentElement.setAttribute('data-layout-mode', savedTheme === 'light' ? 'light' : 'dark');
+            })();
+        </script>
+
         <link rel="shortcut icon" href="{{ asset('assets/images/logo/kecap.png') }}">
 
         <!-- Google Fonts -->
@@ -472,6 +479,183 @@
                 animation: spin-glow 0.8s linear infinite;
                 vertical-align: middle;
             }
+
+            /* Light Theme Overrides */
+            [data-layout-mode="light"] {
+                --bg-body: #f1f5f9;
+                --card-bg: #ffffff;
+                --card-inner: #f8fafc;
+                --card-border: #e2e8f0;
+                --border-highlight: rgba(14, 165, 233, 0.35);
+                --text-main: #0f172a;
+                --text-sub: #64748b;
+                --text-cyan: #0284c7;
+            }
+
+            [data-layout-mode="light"] .wwtp-header-box {
+                background-color: #ffffff;
+                box-shadow: 0 4px 16px -4px rgba(15, 23, 42, 0.08);
+            }
+
+            [data-layout-mode="light"] .header-logo-icon {
+                background: linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(37, 99, 235, 0.14) 100%);
+                border-color: rgba(14, 165, 233, 0.35);
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .header-title-main,
+            [data-layout-mode="light"] .card-title-text,
+            [data-layout-mode="light"] .kpi-main-number {
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .header-subtitle-cyan {
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .header-tagline {
+                color: #64748b;
+            }
+
+            [data-layout-mode="light"] .clock-badge {
+                background: #f1f5f9;
+                color: #334155;
+                border-color: #cbd5e1;
+            }
+
+            [data-layout-mode="light"] #liveClockTime {
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .period-btn {
+                background: #f8fafc;
+                border-color: #cbd5e1;
+                color: #475569;
+            }
+
+            [data-layout-mode="light"] .period-btn:hover {
+                color: #0f172a;
+                border-color: #0284c7;
+                background: #e0f2fe;
+            }
+
+            [data-layout-mode="light"] .period-btn.active {
+                background: #2563eb;
+                color: #ffffff !important;
+                border-color: #2563eb;
+                box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+            }
+
+            [data-layout-mode="light"] .form-select-wwtp,
+            [data-layout-mode="light"] .form-input-wwtp {
+                background-color: #ffffff !important;
+                border-color: #cbd5e1 !important;
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .wwtp-card {
+                box-shadow: 0 2px 10px -2px rgba(15, 23, 42, 0.07);
+            }
+
+            [data-layout-mode="light"] .wwtp-card:hover {
+                border-color: rgba(2, 132, 199, 0.35);
+            }
+
+            [data-layout-mode="light"] .stat-badge-sub {
+                background: #f8fafc;
+                border-color: #e2e8f0;
+            }
+
+            [data-layout-mode="light"] .wwtp-table {
+                color: #334155;
+            }
+
+            [data-layout-mode="light"] .wwtp-table thead th {
+                background: #f8fafc;
+                color: #475569;
+                border-bottom-color: #e2e8f0;
+            }
+
+            [data-layout-mode="light"] .wwtp-table tbody td {
+                border-bottom-color: #f1f5f9;
+            }
+
+            [data-layout-mode="light"] .wwtp-table tbody tr:hover,
+            [data-layout-mode="light"] .wwtp-table tbody tr:hover td {
+                background-color: #f8fafc;
+            }
+
+            [data-layout-mode="light"] .status-pill.green {
+                background: rgba(16, 185, 129, 0.14);
+                color: #059669;
+            }
+
+            [data-layout-mode="light"] .status-pill.amber {
+                background: rgba(245, 158, 11, 0.14);
+                color: #b45309;
+            }
+
+            [data-layout-mode="light"] .status-pill.red {
+                background: rgba(239, 68, 68, 0.14);
+                color: #dc2626;
+            }
+
+            [data-layout-mode="light"] .status-pill.cyan {
+                background: rgba(14, 165, 233, 0.14);
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .status-pill.gray {
+                background: rgba(100, 116, 139, 0.14);
+                color: #475569;
+            }
+
+            [data-layout-mode="light"] .kpi-target-tag.cyan {
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .text-cyan {
+                color: #0284c7 !important;
+            }
+
+            [data-layout-mode="light"] .wwtp-card .text-white:not(.btn):not(.badge),
+            [data-layout-mode="light"] .wwtp-header-box .text-white:not(.btn):not(.badge),
+            [data-layout-mode="light"] .wwtp-table .text-white:not(.btn):not(.badge),
+            [data-layout-mode="light"] .filter-toolbar-box .text-white:not(.btn):not(.badge) {
+                color: #0f172a !important;
+            }
+
+            [data-layout-mode="light"] .filter-toolbar-box .bg-dark,
+            [data-layout-mode="light"] .wwtp-table .bg-dark {
+                background-color: #f1f5f9 !important;
+                color: #334155 !important;
+                border: 1px solid #cbd5e1;
+            }
+
+            [data-layout-mode="light"] .card-loading-overlay {
+                background: rgba(255, 255, 255, 0.85);
+            }
+
+            [data-layout-mode="light"] .loading-text-glow {
+                color: #0284c7;
+            }
+
+            [data-layout-mode="light"] .spinner-glow,
+            [data-layout-mode="light"] .kpi-loader-spinner {
+                border-top-color: #0284c7;
+            }
+
+            [data-layout-mode="light"] ::-webkit-scrollbar-track {
+                background: #f1f5f9;
+            }
+
+            [data-layout-mode="light"] ::-webkit-scrollbar-thumb {
+                background: #cbd5e1;
+            }
+
+            [data-layout-mode="light"] ::-webkit-scrollbar-thumb:hover {
+                background: #94a3b8;
+            }
         </style>
     </head>
 
@@ -508,6 +692,10 @@
                     <button type="button" class="btn btn-sm btn-outline-secondary px-2" data-toggle="fullscreen"
                         title="Fullscreen">
                         <i class="bx bx-fullscreen align-middle fs-15"></i>
+                    </button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary px-2" id="btnThemeToggle"
+                        title="Ganti Light / Dark Theme">
+                        <i class="bx bx-sun align-middle fs-15" id="themeToggleIcon"></i>
                     </button>
                     <button type="button" class="btn btn-sm btn-outline-info px-2" id="btnReloadData"
                         title="Reload Data">
@@ -1262,6 +1450,56 @@
                     }
                 }
 
+                function isLightTheme() {
+                    return document.documentElement.getAttribute('data-layout-mode') === 'light';
+                }
+
+                function getChartTheme() {
+                    const light = isLightTheme();
+                    return {
+                        mode: light ? 'light' : 'dark',
+                        textColor: light ? '#334155' : '#94a3b8',
+                        titleColor: light ? '#0f172a' : '#ffffff',
+                        mutedColor: light ? '#64748b' : '#94a3b8',
+                        accentColor: light ? '#0284c7' : '#38bdf8',
+                        gridBorder: light ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.05)',
+                        axisBorder: light ? 'rgba(15, 23, 42, 0.12)' : 'rgba(255, 255, 255, 0.06)',
+                        legendText: light ? '#334155' : '#cbd5e1',
+                        strokeBg: light ? '#ffffff' : '#0b1426',
+                        dataLabelColor: light ? '#0f172a' : '#ffffff'
+                    };
+                }
+
+                function syncThemeToggleIcon() {
+                    const light = isLightTheme();
+                    $('#themeToggleIcon').attr('class', light ? 'bx bx-moon align-middle fs-15' :
+                        'bx bx-sun align-middle fs-15');
+                    $('#btnThemeToggle').attr('title', light ? 'Switch to Dark Mode' : 'Switch to Light Mode');
+                }
+
+                const cachedChartData = {
+                    soh: null,
+                    pr: null,
+                    reservations: null,
+                    workflow: null
+                };
+
+                function rerenderAllChartsForTheme() {
+                    if (cachedChartData.soh) renderSohSection(cachedChartData.soh);
+                    if (cachedChartData.pr) renderPrSection(cachedChartData.pr, cachedChartData.reservations);
+                    if (cachedChartData.workflow) renderWorkflowSection(cachedChartData.workflow);
+                }
+
+                $('#btnThemeToggle').on('click', function() {
+                    const nextTheme = isLightTheme() ? 'dark' : 'light';
+                    document.documentElement.setAttribute('data-layout-mode', nextTheme);
+                    localStorage.setItem('theme', nextTheme);
+                    syncThemeToggleIcon();
+                    rerenderAllChartsForTheme();
+                });
+
+                syncThemeToggleIcon();
+
                 // Lazy asynchronous data fetchers per section
                 function fetchKpiSection(params, onDone) {
                     showClusterLoader('kpi');
@@ -1298,6 +1536,7 @@
                         dataType: "json",
                         success: function(res) {
                             if (res.success && res.soh) {
+                                cachedChartData.soh = res.soh;
                                 renderSohSection(res.soh);
                             }
                         },
@@ -1323,6 +1562,8 @@
                         dataType: "json",
                         success: function(res) {
                             if (res.success && res.pr) {
+                                cachedChartData.pr = res.pr;
+                                cachedChartData.reservations = res.reservations;
                                 renderPrSection(res.pr, res.reservations);
                             }
                         },
@@ -1348,6 +1589,7 @@
                         dataType: "json",
                         success: function(res) {
                             if (res.success && res.workflow) {
+                                cachedChartData.workflow = res.workflow;
                                 renderWorkflowSection(res.workflow);
                             }
                         },
@@ -1431,19 +1673,19 @@
                         },
                         colors: ['#10b981', '#f59e0b', '#ef4444', '#38bdf8'],
                         stroke: {
-                            colors: ['#0b1426'],
+                            colors: [getChartTheme().strokeBg],
                             width: 2
                         },
                         legend: {
                             position: 'bottom',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '11px',
                             fontFamily: 'Outfit'
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: val => Number(val).toLocaleString('id-ID') + ' Unit'
                             }
@@ -1455,11 +1697,11 @@
                                     labels: {
                                         show: true,
                                         name: {
-                                            color: '#94a3b8',
+                                            color: getChartTheme().mutedColor,
                                             fontSize: '11px'
                                         },
                                         value: {
-                                            color: '#ffffff',
+                                            color: getChartTheme().titleColor,
                                             fontSize: '16px',
                                             fontFamily: 'JetBrains Mono',
                                             fontWeight: 800,
@@ -1468,7 +1710,7 @@
                                         total: {
                                             show: true,
                                             label: 'TOTAL SOH',
-                                            color: '#38bdf8',
+                                            color: getChartTheme().accentColor,
                                             fontSize: '10px',
                                             fontWeight: 700,
                                             formatter: w => {
@@ -1505,19 +1747,19 @@
                         },
                         colors: ['#3b82f6', '#f59e0b'],
                         stroke: {
-                            colors: ['#0b1426'],
+                            colors: [getChartTheme().strokeBg],
                             width: 2
                         },
                         legend: {
                             position: 'bottom',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '11px',
                             fontFamily: 'Outfit'
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: val => Number(val).toLocaleString('id-ID') + ' SKU'
                             }
@@ -1529,11 +1771,11 @@
                                     labels: {
                                         show: true,
                                         name: {
-                                            color: '#94a3b8',
+                                            color: getChartTheme().mutedColor,
                                             fontSize: '11px'
                                         },
                                         value: {
-                                            color: '#ffffff',
+                                            color: getChartTheme().titleColor,
                                             fontSize: '16px',
                                             fontFamily: 'JetBrains Mono',
                                             fontWeight: 800,
@@ -1599,7 +1841,7 @@
                             categories: rakCategories,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '10px',
                                     fontFamily: 'JetBrains Mono'
                                 },
@@ -1609,7 +1851,7 @@
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '10px',
                                     fontWeight: 700
                                 },
@@ -1617,10 +1859,13 @@
                             }
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: val => Number(val).toLocaleString('id-ID') + ' Unit'
                             }
+                        },
+                        grid: {
+                            borderColor: getChartTheme().gridBorder
                         },
                         legend: {
                             show: false
@@ -1713,7 +1958,7 @@
                             categories: trend.categories || [],
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '10px',
                                     fontFamily: 'JetBrains Mono'
                                 }
@@ -1722,7 +1967,7 @@
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '10px',
                                     fontFamily: 'JetBrains Mono'
                                 }
@@ -1732,10 +1977,13 @@
                             show: false
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: val => val + ' Dokumen'
                             }
+                        },
+                        grid: {
+                            borderColor: getChartTheme().gridBorder
                         }
                     };
 
@@ -1758,19 +2006,19 @@
                         },
                         colors: ['#3b82f6', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899'],
                         stroke: {
-                            colors: ['#0b1426'],
+                            colors: [getChartTheme().strokeBg],
                             width: 2
                         },
                         legend: {
                             position: 'bottom',
                             labels: {
-                                colors: '#94a3b8'
+                                colors: getChartTheme().legendText
                             },
                             fontSize: '10px',
                             fontFamily: 'Outfit'
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: val => val + ' PR'
                             }
@@ -1831,7 +2079,7 @@
                             categories: jenisCategories,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '9.5px',
                                     fontFamily: 'JetBrains Mono'
                                 }
@@ -1840,17 +2088,20 @@
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '10px',
                                     fontWeight: 700
                                 }
                             }
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: val => val + ' PR'
                             }
+                        },
+                        grid: {
+                            borderColor: getChartTheme().gridBorder
                         }
                     };
 
@@ -1901,7 +2152,7 @@
                             categories: bCategories,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '10px',
                                     fontFamily: 'JetBrains Mono'
                                 }
@@ -1910,17 +2161,20 @@
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '10.5px',
                                     fontWeight: 700
                                 }
                             }
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: val => val + ' Dokumen PR Tertahan'
                             }
+                        },
+                        grid: {
+                            borderColor: getChartTheme().gridBorder
                         },
                         legend: {
                             show: false
@@ -1974,7 +2228,7 @@
                             categories: tatCategories,
                             labels: {
                                 style: {
-                                    colors: '#64748b',
+                                    colors: getChartTheme().mutedColor,
                                     fontSize: '10px',
                                     fontFamily: 'JetBrains Mono'
                                 },
@@ -1984,20 +2238,23 @@
                         yaxis: {
                             labels: {
                                 style: {
-                                    colors: '#cbd5e1',
+                                    colors: getChartTheme().textColor,
                                     fontSize: '10.5px',
                                     fontWeight: 700
                                 }
                             }
                         },
                         tooltip: {
-                            theme: 'dark',
+                            theme: getChartTheme().mode,
                             y: {
                                 formatter: (val, opt) => {
                                     const item = tatData[opt.dataPointIndex];
                                     return `${item.formatted} (Sampel: ${item.sample_count} PR)`;
                                 }
                             }
+                        },
+                        grid: {
+                            borderColor: getChartTheme().gridBorder
                         },
                         legend: {
                             show: false
