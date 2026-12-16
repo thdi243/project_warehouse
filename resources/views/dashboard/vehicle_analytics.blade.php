@@ -2641,6 +2641,7 @@
 
                     const labels = weeklyData.map(w => w.label || w.week_label || w.short_label || 'Mgg');
                     const avgHours = weeklyData.map(w => w.avg_duration_hours || 0);
+                    const totalTrucks = weeklyData.map(w => w.total_trucks || 0);
                     const overCounts = weeklyData.map(w => w.over_duration_count !== undefined ? w.over_duration_count :
                         (w.over_sla_count || 0));
 
@@ -2649,6 +2650,11 @@
                                 name: 'RERATA DURASI (JAM)',
                                 type: 'column',
                                 data: avgHours
+                            },
+                            {
+                                name: 'TOTAL TRUK',
+                                type: 'line',
+                                data: totalTrucks
                             },
                             {
                                 name: 'TRUK > 7.5 JAM',
@@ -2664,10 +2670,16 @@
                             },
                             background: 'transparent'
                         },
-                        colors: ['#0284c7', '#ef4444'],
+                        colors: ['#0284c7', '#10b981', '#ef4444'],
                         stroke: {
-                            width: [0, 2],
+                            width: [0, 2.5, 2.5],
                             curve: 'smooth'
+                        },
+                        markers: {
+                            size: [0, 4, 4],
+                            hover: {
+                                sizeOffset: 2
+                            }
                         },
                         plotOptions: {
                             bar: {
@@ -2680,7 +2692,7 @@
                         },
                         dataLabels: {
                             enabled: true,
-                            enabledOnSeries: [0, 1],
+                            enabledOnSeries: [0, 1, 2],
                             formatter: (val, opt) => {
                                 if (val === undefined || val === null || val <= 0) return '';
                                 if (opt.seriesIndex === 0) {
@@ -2693,7 +2705,7 @@
                                 fontSize: '9px',
                                 fontFamily: 'JetBrains Mono',
                                 fontWeight: 700,
-                                colors: ['#38bdf8', '#ef4444']
+                                colors: ['#0284c7', '#10b981', '#ef4444']
                             },
                             background: {
                                 enabled: false
@@ -2717,6 +2729,7 @@
                             }
                         },
                         yaxis: [{
+                                seriesName: 'RERATA DURASI (JAM)',
                                 min: 0,
                                 forceNiceScale: true,
                                 tickAmount: 5,
@@ -2741,21 +2754,22 @@
                                 }
                             },
                             {
+                                seriesName: 'TOTAL TRUK',
                                 opposite: true,
                                 min: 0,
                                 forceNiceScale: true,
                                 tickAmount: 5,
                                 decimalsInFloat: 0,
                                 title: {
-                                    text: 'TRUK OVER',
+                                    text: 'JUMLAH TRUK',
                                     style: {
-                                        color: '#ef4444',
+                                        color: '#10b981',
                                         fontSize: '9px'
                                     }
                                 },
                                 labels: {
                                     style: {
-                                        colors: '#ef4444',
+                                        colors: '#10b981',
                                         fontSize: '9.5px',
                                         fontFamily: 'JetBrains Mono'
                                     },
@@ -2764,6 +2778,11 @@
                                         return Math.round(val);
                                     }
                                 }
+                            },
+                            {
+                                seriesName: 'TOTAL TRUK',
+                                opposite: true,
+                                show: false
                             }
                         ],
                         tooltip: {
@@ -2776,7 +2795,10 @@
                                     if (opt.seriesIndex === 0) {
                                         return `${val} Jam (${w ? w.avg_duration_formatted : val + 'j'})`;
                                     }
-                                    return `${val} Truk melebihi 7.5 Jam (${w ? w.over_duration_rate : 0}%)`;
+                                    if (opt.seriesIndex === 1) {
+                                        return `${Number(val || 0).toLocaleString('id-ID')} Truk`;
+                                    }
+                                    return `${Number(val || 0).toLocaleString('id-ID')} Truk melebihi 7.5 Jam (${w ? w.over_duration_rate : 0}%)`;
                                 }
                             }
                         },
