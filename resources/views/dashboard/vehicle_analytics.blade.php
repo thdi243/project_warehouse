@@ -542,6 +542,14 @@
                 color: #0f172a !important;
             }
 
+            .kpi-main-number.is-over-sla {
+                color: #ef4444 !important;
+            }
+
+            [data-layout-mode="light"] .wwtp-card .kpi-main-number.is-over-sla {
+                color: #dc2626 !important;
+            }
+
             [data-layout-mode="light"] .filter-toolbar-box .bg-dark,
             [data-layout-mode="light"] .wwtp-table .bg-dark {
                 background-color: #f1f5f9 !important;
@@ -749,7 +757,7 @@
                     <div class="wwtp-card h-100">
                         <div class="wwtp-card-header py-2">
                             <div class="d-flex align-items-center">
-                                <div class="card-header-icon green"><i class="ri-time-line"></i></div>
+                                <div class="card-header-icon green" id="kpiAvgTATIcon"><i class="ri-time-line"></i></div>
                                 <div>
                                     <div class="card-title-text">AVG. DURASI TRUK</div>
                                     <div class="card-subtitle-text">POS 1 &rarr; TIMBANGAN OUT</div>
@@ -758,8 +766,8 @@
                         </div>
                         <div class="wwtp-card-body py-2">
                             <div class="kpi-main-number text-white" id="kpiAvgTAT">--</div>
-                            <div class="kpi-target-tag green">
-                                <i class="ri-arrow-down-line"></i> TARGET &le; <span class="sla-num">450</span> M
+                            <div class="kpi-target-tag green" id="kpiAvgTATTag">
+                                <i class="ri-arrow-down-line" id="kpiAvgTATTagIcon"></i> TARGET &le; <span class="sla-num">450</span> M
                                 (7.5J)
                             </div>
                         </div>
@@ -1679,6 +1687,13 @@
                 function renderTopKpis(kpi) {
                     $('#kpiTotalVehicles').text((kpi.total_vehicles || 0).toLocaleString('id-ID'));
                     $('#kpiAvgTAT').text(kpi.avg_tat_formatted || '--');
+                    const avgTatMin = Number(kpi.avg_tat_min || 0);
+                    const slaLimit = Number($('#filterSlaLimit').val() || $('.sla-num').first().text() || 450);
+                    const isOverSla = avgTatMin > slaLimit;
+                    $('#kpiAvgTAT').toggleClass('is-over-sla', isOverSla);
+                    $('#kpiAvgTATIcon').toggleClass('red', isOverSla).toggleClass('green', !isOverSla);
+                    $('#kpiAvgTATTag').toggleClass('red', isOverSla).toggleClass('green', !isOverSla);
+                    $('#kpiAvgTATTagIcon').attr('class', isOverSla ? 'ri-arrow-up-line' : 'ri-arrow-down-line');
                     $('#kpiAvgDailyCheckin').text(kpi.avg_daily_checkin !== undefined ? kpi.avg_daily_checkin : 0);
                     $('#kpiOverSlaCount').text((kpi.over_sla_count || 0).toLocaleString('id-ID'));
                     $('#kpiOverSlaRate').text((kpi.over_sla_rate || 0) + '%');
