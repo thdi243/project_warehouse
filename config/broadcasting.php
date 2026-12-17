@@ -41,6 +41,11 @@ return [
                 'scheme' => env('REVERB_SCHEME', 'http'),
                 'useTLS' => env('REVERB_SCHEME', 'http') === 'https',
             ],
+            'browser' => [
+                'host' => env('VITE_REVERB_HOST', env('REVERB_HOST')),
+                'port' => env('VITE_REVERB_PORT', env('REVERB_PORT', 8080)),
+                'scheme' => env('VITE_REVERB_SCHEME', env('REVERB_SCHEME', 'http')),
+            ],
             'client_options' => [
                 // Bypass corporate proxy in Docker if HTTP_PROXY is defined
                 'proxy' => '',

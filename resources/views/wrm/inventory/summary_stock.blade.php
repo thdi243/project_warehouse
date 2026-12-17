@@ -1050,5 +1050,5 @@
 @endsection
 
 @section('scripts')
-    <script src="{{ asset('js/wrm/inventory/summary_stock.js') }}"></script>
+    <script src="{{ asset('js/wrm/inventory/summary_stock.js') }}?v={{ filemtime(public_path('js/wrm/inventory/summary_stock.js')) }}"></script>
 @endsection

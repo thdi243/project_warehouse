@@ -160,10 +160,13 @@
                 },
                 reverb: {
                     key: "{{ config('broadcasting.connections.reverb.key') }}",
-                    wsHost: "{{ config('broadcasting.connections.reverb.options.host') ?: env('VITE_REVERB_HOST', env('REVERB_HOST')) }}" || window.location.hostname,
-                    wsPort: {{ (int) (config('broadcasting.connections.reverb.options.port') ?: env('VITE_REVERB_PORT') ?: env('REVERB_PORT') ?: 8080) }},
-                    wssPort: {{ (int) (config('broadcasting.connections.reverb.options.port') ?: env('VITE_REVERB_PORT') ?: env('REVERB_PORT') ?: 8080) }},
-                    forceTLS: {{ config('broadcasting.connections.reverb.options.scheme', 'http') === 'https' ? 'true' : 'false' }}
+                    wsHost: (function() {
+                        var h = "{{ config('broadcasting.connections.reverb.browser.host') }}";
+                        return (!h || h === 'warehouse-reverb') ? window.location.hostname : h;
+                    })(),
+                    wsPort: {{ (int) (config('broadcasting.connections.reverb.browser.port') ?: 8080) }},
+                    wssPort: {{ (int) (config('broadcasting.connections.reverb.browser.port') ?: 8080) }},
+                    forceTLS: {{ config('broadcasting.connections.reverb.browser.scheme', 'http') === 'https' ? 'true' : 'false' }}
                 },
                 csrfToken: "{{ csrf_token() }}",
                 baseUrl: "{{ url('/') }}"
