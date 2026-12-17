@@ -2549,12 +2549,18 @@ class KempuQcController extends Controller
 
         $summaryBase = clone $query;
         $summary = [
-            'total_filtered' => (clone $summaryBase)->count(),
-            'ok_count'       => (clone $summaryBase)->whereIn('kempu_tracking_history.action_result', ['OK', 'RELEASE'])->count(),
-            'hold_count'     => (clone $summaryBase)->where('kempu_tracking_history.action_result', 'HOLD')->count(),
-            'reject_count'   => (clone $summaryBase)->whereIn('kempu_tracking_history.action_result', ['NOT_OK', 'REJECT', 'SCRAPPED'])->count(),
-            'unique_kempu'   => (clone $summaryBase)->distinct('kempu_tracking_history.id_kempu')->count('kempu_tracking_history.id_kempu'),
-            'po_summary'     => MasterKempuModel::buildHistoryPoSummary($summaryBase),
+            'total_filtered'  => (clone $summaryBase)->count(),
+            'ok_count'        => (clone $summaryBase)->whereIn('kempu_tracking_history.action_result', ['OK', 'RELEASE'])->count(),
+            'hold_count'      => (clone $summaryBase)->where('kempu_tracking_history.action_result', 'HOLD')->count(),
+            'reject_count'    => (clone $summaryBase)->whereIn('kempu_tracking_history.action_result', ['NOT_OK', 'REJECT', 'SCRAPPED'])->count(),
+            'qc_pm_count'     => (clone $summaryBase)->where('kempu_tracking_history.stage', 'QC_PM')->count(),
+            'qc_proses_count' => (clone $summaryBase)->where('kempu_tracking_history.stage', 'QC_PROSES')->count(),
+            'force_count'     => (clone $summaryBase)->where(function ($q) {
+                $q->where('kempu_tracking_history.stage', 'QC_FORCE')
+                    ->orWhere('kempu_tracking_history.action', 'like', '%[FORCE SCAN]%');
+            })->count(),
+            'unique_kempu'    => (clone $summaryBase)->distinct('kempu_tracking_history.id_kempu')->count('kempu_tracking_history.id_kempu'),
+            'po_summary'      => MasterKempuModel::buildHistoryPoSummary($summaryBase),
         ];
 
         $sortBy    = $request->input('sort_by', 'created_at');

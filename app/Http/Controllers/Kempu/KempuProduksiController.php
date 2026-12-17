@@ -1983,6 +1983,10 @@ class KempuProduksiController extends Controller
                     ->orWhere('kempu_tracking_history.action', 'like', '%Scan 1 Filling%');
             })->count(),
             'transfer_count' => (clone $summaryBase)->where('kempu_tracking_history.action', 'like', '%Transfer%')->count(),
+            'force_count'    => (clone $summaryBase)->where(function ($q) {
+                $q->where('kempu_tracking_history.stage', 'PRODUKSI_FORCE')
+                    ->orWhere('kempu_tracking_history.action', 'like', '%[FORCE SCAN]%');
+            })->count(),
             'unique_kempu'   => (clone $summaryBase)->distinct('kempu_tracking_history.id_kempu')->count('kempu_tracking_history.id_kempu'),
             'reused_warning' => (clone $summaryBase)->where('kempu_tracking_history.reused_count', '>=', 18)->count(),
             'po_summary'     => MasterKempuModel::buildHistoryPoSummary($summaryBase),
