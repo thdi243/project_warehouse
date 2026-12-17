@@ -1159,7 +1159,8 @@
                             </div>
 
                             {{-- Auto Refresh --}}
-                            <select id="autoRefreshInterval" class="form-select form-select-sm" style="width: 118px;">
+                            <select id="autoRefreshInterval" class="form-select form-select-sm"
+                                style="width: 118px;">
                                 <option value="0">Auto: Off</option>
                                 <option value="15000">Auto: 15s</option>
                                 <option value="30000" selected>Auto: 30s</option>
@@ -1280,26 +1281,28 @@
                                 <i class="ri-time-line text-warning me-1"></i>
                                 Antrean / Kempu Gantung per Stasiun Scan
                             </span>
-                            <small class="km-text-muted fs-11">Klik stasiun untuk langsung menampilkan ID Kempu di tabel</small>
+                            <small class="km-text-muted fs-11">Klik stasiun untuk langsung menampilkan ID Kempu di
+                                tabel</small>
                         </div>
-                        <div class="d-flex flex-nowrap gap-2 overflow-auto pb-1" id="pendingStationStrip" style="scrollbar-width: thin; -webkit-overflow-scrolling: touch;">
+                        <div class="d-flex flex-nowrap gap-2 overflow-auto pb-1" id="pendingStationStrip"
+                            style="scrollbar-width: thin; -webkit-overflow-scrolling: touch;">
                             @php
                                 $pendingStationChips = [
-                                    ['key' => 'prod_transfer_in',  'label' => 'Transfer In WPM',  'color' => 'primary'],
-                                    ['key' => 'prod_cuci',         'label' => 'Cuci Kempu',       'color' => 'info'],
-                                    ['key' => 'prod_filling',      'label' => 'Filling Kempu',    'color' => 'success'],
+                                    ['key' => 'prod_transfer_in', 'label' => 'Transfer In WPM', 'color' => 'primary'],
+                                    ['key' => 'prod_cuci', 'label' => 'Cuci Kempu', 'color' => 'info'],
+                                    ['key' => 'prod_filling', 'label' => 'Filling Kempu', 'color' => 'success'],
                                     ['key' => 'prod_transfer_out', 'label' => 'Transfer Out WFG', 'color' => 'primary'],
-                                    ['key' => 'prod_repro',        'label' => 'Repro Kempu',      'color' => 'warning'],
-                                    ['key' => 'prod_ba_scrap',     'label' => 'Create BA Scrap',  'color' => 'danger'],
-                                    ['key' => 'qc_pre_cuci',       'label' => 'QC Pre-Cuci',      'color' => 'primary'],
-                                    ['key' => 'qc_after_filling',  'label' => 'QC After Filling', 'color' => 'success'],
-                                    ['key' => 'qc_retur',          'label' => 'QC Cek Retur',     'color' => 'warning'],
-                                    ['key' => 'qc_pm',             'label' => 'QC PM Incoming',   'color' => 'secondary'],
-                                    ['key' => 'wpm_transfer_out',  'label' => 'WPM Out Prod',     'color' => 'primary'],
-                                    ['key' => 'wpm_transfer_in',   'label' => 'WPM In PAS',       'color' => 'success'],
-                                    ['key' => 'wfg_transfer_in',   'label' => 'WFG In Prod',      'color' => 'info'],
-                                    ['key' => 'wfg_transfer_out',  'label' => 'WFG Out PAS',      'color' => 'primary'],
-                                    ['key' => 'wfg_retur_pas',     'label' => 'WFG Retur PAS',    'color' => 'warning'],
+                                    ['key' => 'prod_repro', 'label' => 'Repro Kempu', 'color' => 'warning'],
+                                    ['key' => 'prod_ba_scrap', 'label' => 'Create BA Scrap', 'color' => 'danger'],
+                                    ['key' => 'qc_pre_cuci', 'label' => 'QC Pre-Cuci', 'color' => 'primary'],
+                                    ['key' => 'qc_after_filling', 'label' => 'QC After Filling', 'color' => 'success'],
+                                    ['key' => 'qc_retur', 'label' => 'QC Cek Retur', 'color' => 'warning'],
+                                    ['key' => 'qc_pm', 'label' => 'QC PM Incoming', 'color' => 'secondary'],
+                                    ['key' => 'wpm_transfer_out', 'label' => 'WPM Out Prod', 'color' => 'primary'],
+                                    ['key' => 'wpm_transfer_in', 'label' => 'WPM In PAS', 'color' => 'success'],
+                                    ['key' => 'wfg_transfer_in', 'label' => 'WFG In Prod', 'color' => 'info'],
+                                    ['key' => 'wfg_transfer_out', 'label' => 'WFG Out PAS', 'color' => 'primary'],
+                                    ['key' => 'wfg_retur_pas', 'label' => 'WFG Retur PAS', 'color' => 'warning'],
                                 ];
                             @endphp
                             @foreach ($pendingStationChips as $stChip)
@@ -1307,7 +1310,8 @@
                                     class="btn btn-xs btn-outline-{{ $stChip['color'] }} rounded-pill px-2 py-1 fs-11 pending-station-chip d-inline-flex align-items-center gap-1 flex-shrink-0 text-nowrap"
                                     data-station="{{ $stChip['key'] }}">
                                     <span>{{ $stChip['label'] }}</span>
-                                    <span class="badge bg-{{ $stChip['color'] }} text-white rounded-pill" id="pendingStCount_{{ $stChip['key'] }}">0</span>
+                                    <span class="badge bg-{{ $stChip['color'] }} text-white rounded-pill"
+                                        id="pendingStCount_{{ $stChip['key'] }}">0</span>
                                 </button>
                             @endforeach
                         </div>
@@ -1733,14 +1737,24 @@
                                     <thead>
                                         <tr>
                                             <th class="ps-3" style="width:45px">No</th>
-                                            <th class="km-sortable-th" data-sort="id_kempu">ID Kempu <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="no_po">RFID / SPB / No. PO <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="location">Lokasi <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="status">Status <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="reused" style="min-width:130px">Siklus Reused <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="photos">Dokumentasi Foto (Before/After) <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="condition">Fisik &amp; Tag <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="last_scanned_at">Aktivitas Terakhir <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="id_kempu">ID Kempu <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="no_po">RFID / SPB / No. PO <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="location">Lokasi <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="status">Status <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="reused" style="min-width:130px">
+                                                Siklus Reused <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i>
+                                            </th>
+                                            <th class="km-sortable-th" data-sort="photos">Dokumentasi Foto
+                                                (Before/After) <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i>
+                                            </th>
+                                            <th class="km-sortable-th" data-sort="condition">Fisik &amp; Tag <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="last_scanned_at">Aktivitas Terakhir
+                                                <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
                                             <th class="text-center pe-3" style="width:110px">Aksi</th>
                                         </tr>
                                     </thead>
@@ -1813,7 +1827,8 @@
                                         <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Dari
                                             Tanggal</label>
                                         <input type="date" id="storyStartDate"
-                                            class="form-control form-control-sm" value="{{ now()->format('Y-m-d') }}">
+                                            class="form-control form-control-sm"
+                                            value="{{ now()->format('Y-m-d') }}">
                                     </div>
                                     <div class="col-6 col-md-2">
                                         <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Sampai
@@ -1884,15 +1899,24 @@
                                     <thead>
                                         <tr>
                                             <th class="ps-3" style="width:45px">No</th>
-                                            <th class="km-sortable-th" data-sort="created_at">Waktu Scan <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="id_kempu">ID Kempu <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="stage">Area / Stage <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="action">Aktivitas / Aksi <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="action_result">Status <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="route">Rute Perpindahan <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="reused_count">Siklus &amp; PO <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="operator">Operator <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="km-sortable-th" data-sort="notes">Foto / Catatan <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="created_at">Waktu Scan <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="id_kempu">ID Kempu <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="stage">Area / Stage <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="action">Aktivitas / Aksi <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="action_result">Status <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="route">Rute Perpindahan <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="reused_count">Siklus
+                                                &amp; PO <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="operator">Operator <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="km-sortable-th" data-sort="notes">Foto / Catatan <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
                                             <th class="text-center pe-3" style="width:90px">Detail</th>
                                         </tr>
                                     </thead>
@@ -1935,10 +1959,10 @@
                                             sebagai stok sementara area tujuan.</small>
                                     </div>
                                     <div class="d-flex flex-wrap align-items-center gap-2">
-                                        <button type="button" id="btnSyncStockByDateNow"
+                                        {{-- <button type="button" id="btnSyncStockByDateNow"
                                             class="btn btn-sm btn-primary fw-semibold">
                                             <i class="ri-camera-line me-1"></i>Snapshot Sekarang
-                                        </button>
+                                        </button> --}}
                                         <button type="button" id="btnExportStockByDate"
                                             class="btn btn-sm btn-success fw-semibold">
                                             <i class="ri-file-excel-2-line me-1"></i>Export Excel
@@ -1946,26 +1970,27 @@
                                     </div>
                                 </div>
 
-                                <div id="stockByDateFeedback" class="alert d-none py-2 px-3 fs-12 mb-3" role="alert">
+                                <div id="stockByDateFeedback" class="alert d-none py-2 px-3 fs-12 mb-3"
+                                    role="alert">
                                 </div>
 
                                 {{-- Quick Date Presets & Date Range Filter --}}
                                 <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
                                     <div class="d-flex flex-wrap align-items-center gap-2">
                                         <span class="km-text-muted fs-11 fw-bold text-uppercase">Periode:</span>
-                                        <button type="button" class="km-chip btn-sbd-preset"
-                                            data-preset="7">7 Hari</button>
+                                        <button type="button" class="km-chip btn-sbd-preset" data-preset="7">7
+                                            Hari</button>
                                         <button type="button" class="km-chip btn-sbd-preset active"
                                             data-preset="30">30 Hari</button>
-                                        <button type="button" class="km-chip btn-sbd-preset"
-                                            data-preset="90">90 Hari</button>
+                                        <button type="button" class="km-chip btn-sbd-preset" data-preset="90">90
+                                            Hari</button>
                                         <button type="button" class="km-chip btn-sbd-preset"
                                             data-preset="all">Semua</button>
                                     </div>
                                     <div class="d-flex flex-wrap align-items-end gap-2">
                                         <div>
-                                            <label class="form-label km-text-muted mb-1"
-                                                style="font-size:10.5px">Dari Tanggal</label>
+                                            <label class="form-label km-text-muted mb-1" style="font-size:10.5px">Dari
+                                                Tanggal</label>
                                             <input type="date" id="sbdStartDate"
                                                 class="form-control form-control-sm"
                                                 value="{{ now()->subDays(29)->format('Y-m-d') }}">
@@ -1984,7 +2009,8 @@
 
                                 {{-- Live Real-Time Area Stock Strip --}}
                                 <div class="p-3 rounded-3 km-surface-soft border">
-                                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                    <div
+                                        class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
                                         <span class="fs-11 fw-bold text-uppercase text-primary">
                                             <i class="ri-pulse-line me-1"></i>Stok Live Saat Ini (Termasuk In Transit →
                                             Area Tujuan)
@@ -2041,7 +2067,8 @@
                                         <div class="col-6 col-md-3 col-lg">
                                             <div class="p-2 rounded border bg-transparent text-center">
                                                 <div class="fs-11 km-text-muted fw-semibold">Total Aktif</div>
-                                                <div class="fs-16 fw-bold text-success" id="sbdLiveTotalActive">-</div>
+                                                <div class="fs-16 fw-bold text-success" id="sbdLiveTotalActive">-
+                                                </div>
                                                 <div class="fs-10 km-text-muted" id="sbdLiveScrap">Scrap: 0</div>
                                             </div>
                                         </div>
@@ -2054,18 +2081,30 @@
                                     <thead>
                                         <tr>
                                             <th class="ps-3 text-center" style="width:45px">No</th>
-                                            <th class="text-center km-sortable-th" data-sort="tanggal">Tanggal <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_wpm">WPM <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_prd">PRD <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_wfg">WFG <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_pas">PAS <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_qc_pm">QC PM <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_qc_proses">QC Proses <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_eng">ENG Workshop <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="total_active">Total Aktif <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="qty_scrap">Scrap <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center km-sortable-th" data-sort="total_all">Total Aset <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
-                                            <th class="text-center pe-3 km-sortable-th" data-sort="snapshot_at">Waktu Snapshot <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="tanggal">Tanggal <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_wpm">WPM <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_prd">PRD <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_wfg">WFG <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_pas">PAS <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_qc_pm">QC PM <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_qc_proses">QC Proses
+                                                <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_eng">ENG Workshop <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="total_active">Total
+                                                Aktif <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="qty_scrap">Scrap <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center km-sortable-th" data-sort="total_all">Total Aset <i
+                                                    class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
+                                            <th class="text-center pe-3 km-sortable-th" data-sort="snapshot_at">Waktu
+                                                Snapshot <i class="ri-arrow-up-down-line km-sort-icon ms-1"></i></th>
                                         </tr>
                                     </thead>
                                     <tbody id="tableStockByDateBody">
@@ -2242,16 +2281,19 @@
                         <h6 class="modal-title fw-bold km-text-strong mb-0">
                             <i class="ri-camera-lens-line text-primary me-1"></i> Scan Barcode / QR Kempu
                         </h6>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal"
+                            aria-label="Close"></button>
                     </div>
                     <div class="modal-body p-3">
                         <div class="d-flex justify-content-between align-items-center mb-2">
                             <small class="km-text-muted" id="cameraTraceStatus">Mengaktifkan kamera...</small>
-                            <button type="button" class="btn btn-xs btn-outline-secondary" id="btnSwitchCamTrace">
+                            <button type="button" class="btn btn-xs btn-outline-secondary"
+                                id="btnSwitchCamTrace">
                                 <i class="ri-camera-switch-line me-1"></i> Ganti Kamera
                             </button>
                         </div>
-                        <div id="dashboardKempuReader" class="rounded overflow-hidden bg-dark" style="min-height: 260px;"></div>
+                        <div id="dashboardKempuReader" class="rounded overflow-hidden bg-dark"
+                            style="min-height: 260px;"></div>
                     </div>
                 </div>
             </div>
@@ -2392,45 +2434,138 @@
 
                 const STATUS_BADGE_MAP = {
                     // Pending / GR / Registered
-                    'REGISTERED': { cls: 'st-pill-pending', icon: 'ri-file-add-line' },
-                    'GR_COMPLETED': { cls: 'st-pill-pending', icon: 'ri-checkbox-indeterminate-line' },
-                    'QC_PM_PENDING': { cls: 'st-pill-pending', icon: 'ri-time-line' },
-                    'QC_PRE_CUCI_PENDING': { cls: 'st-pill-pending', icon: 'ri-time-line' },
-                    'QC_AFTER_FILLING_PENDING': { cls: 'st-pill-pending', icon: 'ri-time-line' },
+                    'REGISTERED': {
+                        cls: 'st-pill-pending',
+                        icon: 'ri-file-add-line'
+                    },
+                    'GR_COMPLETED': {
+                        cls: 'st-pill-pending',
+                        icon: 'ri-checkbox-indeterminate-line'
+                    },
+                    'QC_PM_PENDING': {
+                        cls: 'st-pill-pending',
+                        icon: 'ri-time-line'
+                    },
+                    'QC_PRE_CUCI_PENDING': {
+                        cls: 'st-pill-pending',
+                        icon: 'ri-time-line'
+                    },
+                    'QC_AFTER_FILLING_PENDING': {
+                        cls: 'st-pill-pending',
+                        icon: 'ri-time-line'
+                    },
                     // In Transit / Transfer Out
-                    'WPM_TRANSFER_OUT_TO_PROD': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
-                    'PROD_TRANSFER_OUT_TO_WFG': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
-                    'WFG_TRANSFER_OUT_TO_PAS': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
-                    'PAS_TRANSFER_OUT_TO_BAS': { cls: 'st-pill-transit', icon: 'ri-truck-line' },
+                    'WPM_TRANSFER_OUT_TO_PROD': {
+                        cls: 'st-pill-transit',
+                        icon: 'ri-truck-line'
+                    },
+                    'PROD_TRANSFER_OUT_TO_WFG': {
+                        cls: 'st-pill-transit',
+                        icon: 'ri-truck-line'
+                    },
+                    'WFG_TRANSFER_OUT_TO_PAS': {
+                        cls: 'st-pill-transit',
+                        icon: 'ri-truck-line'
+                    },
+                    'PAS_TRANSFER_OUT_TO_BAS': {
+                        cls: 'st-pill-transit',
+                        icon: 'ri-truck-line'
+                    },
                     // Diterima / Transfer In
-                    'WPM_TRANSFER_IN_FROM_PAS': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
-                    'PROD_TRANSFER_IN_FROM_WPM': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
-                    'WFG_TRANSFER_IN_FROM_PROD': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
-                    'PAS_TRANSFER_IN_FROM_BAS': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' },
+                    'WPM_TRANSFER_IN_FROM_PAS': {
+                        cls: 'st-pill-received',
+                        icon: 'ri-inbox-archive-line'
+                    },
+                    'PROD_TRANSFER_IN_FROM_WPM': {
+                        cls: 'st-pill-received',
+                        icon: 'ri-inbox-archive-line'
+                    },
+                    'WFG_TRANSFER_IN_FROM_PROD': {
+                        cls: 'st-pill-received',
+                        icon: 'ri-inbox-archive-line'
+                    },
+                    'PAS_TRANSFER_IN_FROM_BAS': {
+                        cls: 'st-pill-received',
+                        icon: 'ri-inbox-archive-line'
+                    },
                     // Produksi Proses
-                    'PROD_CUCI_KEMPU': { cls: 'st-pill-cuci', icon: 'ri-water-flash-line' },
-                    'PROD_FILLING_DRAFT': { cls: 'st-pill-draft', icon: 'ri-draft-line' },
-                    'PROD_FILLING_KEMPU': { cls: 'st-pill-filled', icon: 'ri-drop-line' },
+                    'PROD_CUCI_KEMPU': {
+                        cls: 'st-pill-cuci',
+                        icon: 'ri-water-flash-line'
+                    },
+                    'PROD_FILLING_DRAFT': {
+                        cls: 'st-pill-draft',
+                        icon: 'ri-draft-line'
+                    },
+                    'PROD_FILLING_KEMPU': {
+                        cls: 'st-pill-filled',
+                        icon: 'ri-drop-line'
+                    },
                     // QC Release
-                    'QC_PM_RELEASE': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line' },
-                    'QC_PRE_CUCI_RELEASE': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line' },
-                    'QC_AFTER_FILLING_RELEASE': { cls: 'st-pill-release', icon: 'ri-shield-check-line' },
+                    'QC_PM_RELEASE': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-checkbox-circle-line'
+                    },
+                    'QC_PRE_CUCI_RELEASE': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-checkbox-circle-line'
+                    },
+                    'QC_AFTER_FILLING_RELEASE': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-shield-check-line'
+                    },
                     // QC Hold
-                    'QC_PM_HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' },
-                    'QC_PRE_CUCI_HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' },
-                    'QC_AFTER_FILLING_HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' },
+                    'QC_PM_HOLD': {
+                        cls: 'st-pill-hold',
+                        icon: 'ri-pause-circle-line'
+                    },
+                    'QC_PRE_CUCI_HOLD': {
+                        cls: 'st-pill-hold',
+                        icon: 'ri-pause-circle-line'
+                    },
+                    'QC_AFTER_FILLING_HOLD': {
+                        cls: 'st-pill-hold',
+                        icon: 'ri-pause-circle-line'
+                    },
                     // Repro / Retur
-                    'QC_AFTER_FILLING_REPRO': { cls: 'st-pill-repro', icon: 'ri-loop-left-line' },
-                    'PROD_REPRO_KEMPU': { cls: 'st-pill-repro', icon: 'ri-loop-left-line' },
-                    'WFG_RETUR_FROM_PAS': { cls: 'st-pill-repro', icon: 'ri-arrow-go-back-line' },
-                    'PROD_TRANSFER_IN_FROM_WFG': { cls: 'st-pill-repro', icon: 'ri-arrow-go-back-line' },
+                    'QC_AFTER_FILLING_REPRO': {
+                        cls: 'st-pill-repro',
+                        icon: 'ri-loop-left-line'
+                    },
+                    'PROD_REPRO_KEMPU': {
+                        cls: 'st-pill-repro',
+                        icon: 'ri-loop-left-line'
+                    },
+                    'WFG_RETUR_FROM_PAS': {
+                        cls: 'st-pill-repro',
+                        icon: 'ri-arrow-go-back-line'
+                    },
+                    'PROD_TRANSFER_IN_FROM_WFG': {
+                        cls: 'st-pill-repro',
+                        icon: 'ri-arrow-go-back-line'
+                    },
                     // Repair ENG
-                    'ENG_REPAIR': { cls: 'st-pill-repair', icon: 'ri-tools-line' },
+                    'ENG_REPAIR': {
+                        cls: 'st-pill-repair',
+                        icon: 'ri-tools-line'
+                    },
                     // Reject / Scrap
-                    'QC_AFTER_FILLING_REJECT': { cls: 'st-pill-danger', icon: 'ri-close-circle-line' },
-                    'WFG_REJECT_FROM_PROD': { cls: 'st-pill-danger', icon: 'ri-close-circle-line' },
-                    'ENG_SCRAP_PRODUKSI': { cls: 'st-pill-danger', icon: 'ri-delete-bin-line' },
-                    'SCRAPPED': { cls: 'st-pill-danger', icon: 'ri-forbid-line' },
+                    'QC_AFTER_FILLING_REJECT': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-close-circle-line'
+                    },
+                    'WFG_REJECT_FROM_PROD': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-close-circle-line'
+                    },
+                    'ENG_SCRAP_PRODUKSI': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-delete-bin-line'
+                    },
+                    'SCRAPPED': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-forbid-line'
+                    },
                 };
 
                 function renderStatusBadge(statusCode, statusLabel) {
@@ -2438,42 +2573,155 @@
                     const text = statusLabel || normalizeKempuStatus(statusCode) || '-';
                     let cfg = STATUS_BADGE_MAP[code];
                     if (!cfg) {
-                        if (code.includes('DRAFT')) cfg = { cls: 'st-pill-draft', icon: 'ri-draft-line' };
-                        else if (code.includes('RELEASE') || code.includes('PASSED')) cfg = { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line' };
-                        else if (code.includes('HOLD')) cfg = { cls: 'st-pill-hold', icon: 'ri-pause-circle-line' };
-                        else if (code.includes('REPRO') || code.includes('RETUR')) cfg = { cls: 'st-pill-repro', icon: 'ri-loop-left-line' };
-                        else if (code.includes('REPAIR')) cfg = { cls: 'st-pill-repair', icon: 'ri-tools-line' };
-                        else if (code.includes('REJECT') || code.includes('SCRAP')) cfg = { cls: 'st-pill-danger', icon: 'ri-close-circle-line' };
-                        else if (code.includes('TRANSFER_OUT') || code.includes('TRANSIT')) cfg = { cls: 'st-pill-transit', icon: 'ri-truck-line' };
-                        else if (code.includes('TRANSFER_IN') || code.includes('RECEIVED')) cfg = { cls: 'st-pill-received', icon: 'ri-inbox-archive-line' };
-                        else if (code.includes('CUCI')) cfg = { cls: 'st-pill-cuci', icon: 'ri-water-flash-line' };
-                        else if (code.includes('FILLING')) cfg = { cls: 'st-pill-filled', icon: 'ri-drop-line' };
-                        else cfg = { cls: 'st-pill-pending', icon: 'ri-information-line' };
+                        if (code.includes('DRAFT')) cfg = {
+                            cls: 'st-pill-draft',
+                            icon: 'ri-draft-line'
+                        };
+                        else if (code.includes('RELEASE') || code.includes('PASSED')) cfg = {
+                            cls: 'st-pill-release',
+                            icon: 'ri-checkbox-circle-line'
+                        };
+                        else if (code.includes('HOLD')) cfg = {
+                            cls: 'st-pill-hold',
+                            icon: 'ri-pause-circle-line'
+                        };
+                        else if (code.includes('REPRO') || code.includes('RETUR')) cfg = {
+                            cls: 'st-pill-repro',
+                            icon: 'ri-loop-left-line'
+                        };
+                        else if (code.includes('REPAIR')) cfg = {
+                            cls: 'st-pill-repair',
+                            icon: 'ri-tools-line'
+                        };
+                        else if (code.includes('REJECT') || code.includes('SCRAP')) cfg = {
+                            cls: 'st-pill-danger',
+                            icon: 'ri-close-circle-line'
+                        };
+                        else if (code.includes('TRANSFER_OUT') || code.includes('TRANSIT')) cfg = {
+                            cls: 'st-pill-transit',
+                            icon: 'ri-truck-line'
+                        };
+                        else if (code.includes('TRANSFER_IN') || code.includes('RECEIVED')) cfg = {
+                            cls: 'st-pill-received',
+                            icon: 'ri-inbox-archive-line'
+                        };
+                        else if (code.includes('CUCI')) cfg = {
+                            cls: 'st-pill-cuci',
+                            icon: 'ri-water-flash-line'
+                        };
+                        else if (code.includes('FILLING')) cfg = {
+                            cls: 'st-pill-filled',
+                            icon: 'ri-drop-line'
+                        };
+                        else cfg = {
+                            cls: 'st-pill-pending',
+                            icon: 'ri-information-line'
+                        };
                     }
                     return `<span class="st-pill ${cfg.cls}" title="${esc(text)}"><i class="${cfg.icon}"></i>${esc(text)}</span>`;
                 }
 
                 const ACTION_RESULT_MAP = {
-                    'OK': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', label: 'OK' },
-                    'RELEASE': { cls: 'st-pill-release', icon: 'ri-shield-check-line', label: 'RELEASE' },
-                    'PASSED': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', label: 'PASSED' },
-                    'SUCCESS': { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', label: 'SUCCESS' },
-                    'RESTORED': { cls: 'st-pill-release', icon: 'ri-refresh-line', label: 'RESTORED' },
-                    'DRAFT': { cls: 'st-pill-draft', icon: 'ri-draft-line', label: 'DRAFT' },
-                    'RECEIVED': { cls: 'st-pill-received', icon: 'ri-inbox-archive-line', label: 'RECEIVED' },
-                    'TRANSFERRED': { cls: 'st-pill-transit', icon: 'ri-truck-line', label: 'TRANSFERRED' },
-                    'REGISTERED': { cls: 'st-pill-pending', icon: 'ri-file-add-line', label: 'REGISTERED' },
-                    'HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', label: 'HOLD' },
-                    'EXPIRED_CUCI': { cls: 'st-pill-hold', icon: 'ri-time-line', label: 'EXPIRED > H+3' },
-                    'REPRO': { cls: 'st-pill-repro', icon: 'ri-loop-left-line', label: 'REPRO' },
-                    'REPRO_COMPLETED': { cls: 'st-pill-cuci', icon: 'ri-checkbox-multiple-line', label: 'REPRO SELESAI' },
-                    'BISA_REPAIR': { cls: 'st-pill-repair', icon: 'ri-tools-line', label: 'BISA REPAIR' },
-                    'NOT_OK': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'NOT OK' },
-                    'REJECT': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'REJECT' },
-                    'TIDAK_BISA_REPAIR': { cls: 'st-pill-danger', icon: 'ri-error-warning-line', label: 'TDK BISA REPAIR' },
-                    'SCRAPPED': { cls: 'st-pill-danger', icon: 'ri-forbid-line', label: 'SCRAPPED' },
-                    'BA_SCRAP': { cls: 'st-pill-danger', icon: 'ri-delete-bin-line', label: 'BA SCRAP' },
-                    'DEACTIVATED': { cls: 'st-pill-danger', icon: 'ri-shut-down-line', label: 'NONAKTIF' },
+                    'OK': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-checkbox-circle-line',
+                        label: 'OK'
+                    },
+                    'RELEASE': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-shield-check-line',
+                        label: 'RELEASE'
+                    },
+                    'PASSED': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-checkbox-circle-line',
+                        label: 'PASSED'
+                    },
+                    'SUCCESS': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-checkbox-circle-line',
+                        label: 'SUCCESS'
+                    },
+                    'RESTORED': {
+                        cls: 'st-pill-release',
+                        icon: 'ri-refresh-line',
+                        label: 'RESTORED'
+                    },
+                    'DRAFT': {
+                        cls: 'st-pill-draft',
+                        icon: 'ri-draft-line',
+                        label: 'DRAFT'
+                    },
+                    'RECEIVED': {
+                        cls: 'st-pill-received',
+                        icon: 'ri-inbox-archive-line',
+                        label: 'RECEIVED'
+                    },
+                    'TRANSFERRED': {
+                        cls: 'st-pill-transit',
+                        icon: 'ri-truck-line',
+                        label: 'TRANSFERRED'
+                    },
+                    'REGISTERED': {
+                        cls: 'st-pill-pending',
+                        icon: 'ri-file-add-line',
+                        label: 'REGISTERED'
+                    },
+                    'HOLD': {
+                        cls: 'st-pill-hold',
+                        icon: 'ri-pause-circle-line',
+                        label: 'HOLD'
+                    },
+                    'EXPIRED_CUCI': {
+                        cls: 'st-pill-hold',
+                        icon: 'ri-time-line',
+                        label: 'EXPIRED > H+3'
+                    },
+                    'REPRO': {
+                        cls: 'st-pill-repro',
+                        icon: 'ri-loop-left-line',
+                        label: 'REPRO'
+                    },
+                    'REPRO_COMPLETED': {
+                        cls: 'st-pill-cuci',
+                        icon: 'ri-checkbox-multiple-line',
+                        label: 'REPRO SELESAI'
+                    },
+                    'BISA_REPAIR': {
+                        cls: 'st-pill-repair',
+                        icon: 'ri-tools-line',
+                        label: 'BISA REPAIR'
+                    },
+                    'NOT_OK': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-close-circle-line',
+                        label: 'NOT OK'
+                    },
+                    'REJECT': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-close-circle-line',
+                        label: 'REJECT'
+                    },
+                    'TIDAK_BISA_REPAIR': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-error-warning-line',
+                        label: 'TDK BISA REPAIR'
+                    },
+                    'SCRAPPED': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-forbid-line',
+                        label: 'SCRAPPED'
+                    },
+                    'BA_SCRAP': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-delete-bin-line',
+                        label: 'BA SCRAP'
+                    },
+                    'DEACTIVATED': {
+                        cls: 'st-pill-danger',
+                        icon: 'ri-shut-down-line',
+                        label: 'NONAKTIF'
+                    },
                 };
 
                 function renderActionResultBadge(actionResult, actionText) {
@@ -2482,17 +2730,41 @@
                     if (!cfg) {
                         const actUp = (actionText || '').toString().toUpperCase();
                         if (code.includes('DRAFT') || actUp.includes('SIMPAN SEMENTARA')) {
-                            cfg = { cls: 'st-pill-draft', icon: 'ri-draft-line', label: actionResult || 'DRAFT' };
+                            cfg = {
+                                cls: 'st-pill-draft',
+                                icon: 'ri-draft-line',
+                                label: actionResult || 'DRAFT'
+                            };
                         } else if (code.includes('HOLD')) {
-                            cfg = { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', label: actionResult || 'HOLD' };
+                            cfg = {
+                                cls: 'st-pill-hold',
+                                icon: 'ri-pause-circle-line',
+                                label: actionResult || 'HOLD'
+                            };
                         } else if (code.includes('REPRO')) {
-                            cfg = { cls: 'st-pill-repro', icon: 'ri-loop-left-line', label: actionResult || 'REPRO' };
+                            cfg = {
+                                cls: 'st-pill-repro',
+                                icon: 'ri-loop-left-line',
+                                label: actionResult || 'REPRO'
+                            };
                         } else if (code.includes('REPAIR')) {
-                            cfg = { cls: 'st-pill-repair', icon: 'ri-tools-line', label: actionResult || 'REPAIR' };
+                            cfg = {
+                                cls: 'st-pill-repair',
+                                icon: 'ri-tools-line',
+                                label: actionResult || 'REPAIR'
+                            };
                         } else if (code.includes('REJECT') || code.includes('SCRAP') || code.includes('NOT_OK')) {
-                            cfg = { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: actionResult || 'REJECT' };
+                            cfg = {
+                                cls: 'st-pill-danger',
+                                icon: 'ri-close-circle-line',
+                                label: actionResult || 'REJECT'
+                            };
                         } else {
-                            cfg = { cls: 'st-pill-pending', icon: 'ri-information-line', label: actionResult || '-' };
+                            cfg = {
+                                cls: 'st-pill-pending',
+                                icon: 'ri-information-line',
+                                label: actionResult || '-'
+                            };
                         }
                     }
                     return `<span class="st-pill ${cfg.cls}"><i class="${cfg.icon}"></i>${esc(cfg.label)}</span>`;
@@ -2504,11 +2776,19 @@
 
                     // 1. Draft / Simpan Sementara
                     if (act.includes('DRAFT') || act.includes('SIMPAN SEMENTARA') || res === 'DRAFT') {
-                        return { cls: 'st-pill-draft', icon: 'ri-draft-line', dot: '#d97706' };
+                        return {
+                            cls: 'st-pill-draft',
+                            icon: 'ri-draft-line',
+                            dot: '#d97706'
+                        };
                     }
                     // 1b. Expired Cuci (> H+3)
                     if (act.includes('EXPIRED') || act.includes('KADALUARSA') || res === 'EXPIRED_CUCI') {
-                        return { cls: 'st-pill-hold', icon: 'ri-time-line', dot: '#ea580c' };
+                        return {
+                            cls: 'st-pill-hold',
+                            icon: 'ri-time-line',
+                            dot: '#ea580c'
+                        };
                     }
                     // 2. Scrap / Nonaktif / Repair Gagal
                     if (
@@ -2516,66 +2796,122 @@
                         act.includes('NONAKTIF') ||
                         act.includes('PENONAKTIFAN') ||
                         act.includes('TIDAK BISA REPAIR') ||
-                        act.includes('REPAIR GAGAL') ||
-                        ['SCRAPPED', 'BA_SCRAP', 'TIDAK_BISA_REPAIR', 'DEACTIVATED'].includes(res)
+                        act.includes('REPAIR GAGAL') || ['SCRAPPED', 'BA_SCRAP', 'TIDAK_BISA_REPAIR', 'DEACTIVATED']
+                        .includes(res)
                     ) {
-                        return { cls: 'st-pill-danger', icon: 'ri-forbid-line', dot: '#dc2626' };
+                        return {
+                            cls: 'st-pill-danger',
+                            icon: 'ri-forbid-line',
+                            dot: '#dc2626'
+                        };
                     }
                     // 3. Repro (cek sebelum Reject karena ada "After Filling Repro (Produk Reject)")
                     if (act.includes('REPRO') || res === 'REPRO' || res === 'REPRO_COMPLETED') {
-                        return { cls: 'st-pill-repro', icon: 'ri-loop-left-line', dot: '#a21caf' };
+                        return {
+                            cls: 'st-pill-repro',
+                            icon: 'ri-loop-left-line',
+                            dot: '#a21caf'
+                        };
                     }
                     // 4. Reject / Not OK (cek sebelum Repair karena ada "Reject (Kirim Repair)")
                     if (act.includes('REJECT') || res === 'NOT_OK' || res === 'REJECT') {
-                        return { cls: 'st-pill-danger', icon: 'ri-close-circle-line', dot: '#dc2626' };
+                        return {
+                            cls: 'st-pill-danger',
+                            icon: 'ri-close-circle-line',
+                            dot: '#dc2626'
+                        };
                     }
                     // 5. Hold / Ditahan
                     if (act.includes('HOLD') || act.includes('DITAHAN') || act.includes('TAHAN') || res === 'HOLD') {
-                        return { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', dot: '#ea580c' };
+                        return {
+                            cls: 'st-pill-hold',
+                            icon: 'ri-pause-circle-line',
+                            dot: '#ea580c'
+                        };
                     }
                     // 6. Repair Workshop ENG
                     if (act.includes('REPAIR') || res === 'BISA_REPAIR') {
-                        return { cls: 'st-pill-repair', icon: 'ri-tools-line', dot: '#ca8a04' };
+                        return {
+                            cls: 'st-pill-repair',
+                            icon: 'ri-tools-line',
+                            dot: '#ca8a04'
+                        };
                     }
                     // 7. QC Release / Lolos / Pemulihan
                     if (
                         act.includes('LOLOS') ||
                         act.includes('RELEASE') ||
                         act.includes('PASSED') ||
-                        act.includes('PEMULIHAN') ||
-                        ['RELEASE', 'PASSED', 'RESTORED'].includes(res)
+                        act.includes('PEMULIHAN') || ['RELEASE', 'PASSED', 'RESTORED'].includes(res)
                     ) {
-                        return { cls: 'st-pill-release', icon: 'ri-shield-check-line', dot: '#059669' };
+                        return {
+                            cls: 'st-pill-release',
+                            icon: 'ri-shield-check-line',
+                            dot: '#059669'
+                        };
                     }
                     // 8. Cuci Kempu
                     if (act.includes('CUCI')) {
-                        return { cls: 'st-pill-cuci', icon: 'ri-water-flash-line', dot: '#0d9488' };
+                        return {
+                            cls: 'st-pill-cuci',
+                            icon: 'ri-water-flash-line',
+                            dot: '#0d9488'
+                        };
                     }
                     // 9. Filling Kempu (Selesai)
                     if (act.includes('FILLING')) {
-                        return { cls: 'st-pill-filled', icon: 'ri-drop-line', dot: '#2563eb' };
+                        return {
+                            cls: 'st-pill-filled',
+                            icon: 'ri-drop-line',
+                            dot: '#2563eb'
+                        };
                     }
                     // 10. Retur
                     if (act.includes('RETUR')) {
-                        return { cls: 'st-pill-repro', icon: 'ri-arrow-go-back-line', dot: '#a21caf' };
+                        return {
+                            cls: 'st-pill-repro',
+                            icon: 'ri-arrow-go-back-line',
+                            dot: '#a21caf'
+                        };
                     }
                     // 11. Transfer Out / In Transit
                     if (act.includes('TRANSFER OUT') || act.includes('TRANSIT') || res === 'TRANSFERRED') {
-                        return { cls: 'st-pill-transit', icon: 'ri-truck-line', dot: '#0284c7' };
+                        return {
+                            cls: 'st-pill-transit',
+                            icon: 'ri-truck-line',
+                            dot: '#0284c7'
+                        };
                     }
                     // 12. Transfer In / Diterima
                     if (act.includes('TRANSFER IN') || act.includes('DITERIMA') || res === 'RECEIVED') {
-                        return { cls: 'st-pill-received', icon: 'ri-inbox-archive-line', dot: '#4f46e5' };
+                        return {
+                            cls: 'st-pill-received',
+                            icon: 'ri-inbox-archive-line',
+                            dot: '#4f46e5'
+                        };
                     }
                     // 13. Pendaftaran GR / Master
-                    if (act.includes('PENDAFTARAN') || act.includes('REGISTER') || act.includes(' GR') || res === 'REGISTERED') {
-                        return { cls: 'st-pill-pending', icon: 'ri-file-add-line', dot: '#64748b' };
+                    if (act.includes('PENDAFTARAN') || act.includes('REGISTER') || act.includes(' GR') || res ===
+                        'REGISTERED') {
+                        return {
+                            cls: 'st-pill-pending',
+                            icon: 'ri-file-add-line',
+                            dot: '#64748b'
+                        };
                     }
                     // Fallback berbasis actionResult
                     if (['OK', 'SUCCESS'].includes(res)) {
-                        return { cls: 'st-pill-release', icon: 'ri-checkbox-circle-line', dot: '#059669' };
+                        return {
+                            cls: 'st-pill-release',
+                            icon: 'ri-checkbox-circle-line',
+                            dot: '#059669'
+                        };
                     }
-                    return { cls: 'st-pill-pending', icon: 'ri-history-line', dot: '#64748b' };
+                    return {
+                        cls: 'st-pill-pending',
+                        icon: 'ri-history-line',
+                        dot: '#64748b'
+                    };
                 }
 
                 function renderActionBadge(actionText, actionResult) {
@@ -2587,7 +2923,8 @@
                 function getResultBulletClass(actionResult, isForce) {
                     if (isForce) return 'bullet-danger';
                     const code = (actionResult || '').toString().toUpperCase().trim();
-                    if (['OK', 'RELEASE', 'PASSED', 'SUCCESS', 'RESTORED', 'REPRO_COMPLETED'].includes(code)) return 'bullet-ok';
+                    if (['OK', 'RELEASE', 'PASSED', 'SUCCESS', 'RESTORED', 'REPRO_COMPLETED'].includes(code))
+                    return 'bullet-ok';
                     if (['DRAFT', 'BISA_REPAIR'].includes(code)) return 'bullet-warn';
                     if (['HOLD', 'EXPIRED_CUCI'].includes(code)) return 'bullet-hold';
                     if (code === 'REPRO') return 'bullet-repro';
@@ -3361,9 +3698,9 @@
                         const $icon = $(this).find('.km-sort-icon');
                         if (col === activeCol) {
                             $(this).addClass('sort-active');
-                            $icon.attr('class', activeDir === 'asc'
-                                ? 'ri-arrow-up-s-fill km-sort-icon ms-1'
-                                : 'ri-arrow-down-s-fill km-sort-icon ms-1');
+                            $icon.attr('class', activeDir === 'asc' ?
+                                'ri-arrow-up-s-fill km-sort-icon ms-1' :
+                                'ri-arrow-down-s-fill km-sort-icon ms-1');
                         } else {
                             $(this).removeClass('sort-active');
                             $icon.attr('class', 'ri-arrow-up-down-line km-sort-icon ms-1');
@@ -3708,8 +4045,10 @@
                                 let tHtml = '';
                                 histories.forEach(function(h) {
                                     const stageTagHtml = renderLocationTag(h.stage);
-                                    const actionBadgeHtml = renderActionBadge(h.action, h.action_result);
-                                    const resBadgeHtml = renderActionResultBadge(h.action_result, h.action);
+                                    const actionBadgeHtml = renderActionBadge(h.action, h
+                                    .action_result);
+                                    const resBadgeHtml = renderActionResultBadge(h.action_result, h
+                                        .action);
                                     const bulletCls = getResultBulletClass(h.action_result, h.is_force);
 
                                     let hPhotosHtml = '';
@@ -4020,7 +4359,8 @@
                             renderLiveStockByDate(res.live);
 
                             if (res.table_ready === false) {
-                                showStockByDateFeedback(res.message || 'Tabel kempu_stock_by_date belum dimigrasi.', 'warning');
+                                showStockByDateFeedback(res.message ||
+                                    'Tabel kempu_stock_by_date belum dimigrasi.', 'warning');
                             } else {
                                 $('#stockByDateFeedback').addClass('d-none');
                             }
@@ -4036,17 +4376,17 @@
                             }
 
                             const areaCell = (qty, transit) => {
-                                const trBadge = (transit && transit > 0)
-                                    ? `<div><span class="badge bg-info bg-opacity-10 text-info" style="font-size:10px">+${transit} transit</span></div>`
-                                    : '';
+                                const trBadge = (transit && transit > 0) ?
+                                    `<div><span class="badge bg-info bg-opacity-10 text-info" style="font-size:10px">+${transit} transit</span></div>` :
+                                    '';
                                 return `<td class="text-center"><strong class="km-text-strong">${qty}</strong>${trBadge}</td>`;
                             };
 
                             let html = '';
                             rows.forEach((r, idx) => {
-                                const srcBadge = r.source === 'manual'
-                                    ? '<span class="badge bg-primary bg-opacity-10 text-primary ms-1" style="font-size:10px">Manual</span>'
-                                    : '<span class="badge bg-success bg-opacity-10 text-success ms-1" style="font-size:10px">00:00 Auto</span>';
+                                const srcBadge = r.source === 'manual' ?
+                                    '<span class="badge bg-primary bg-opacity-10 text-primary ms-1" style="font-size:10px">Manual</span>' :
+                                    '<span class="badge bg-success bg-opacity-10 text-success ms-1" style="font-size:10px">00:00 Auto</span>';
                                 html += `<tr>
                                     <td class="ps-3 text-center km-text-muted">${idx + 1}</td>
                                     <td class="text-center fw-semibold km-text-strong">${r.tanggal_formatted || '-'}</td>
@@ -4165,18 +4505,23 @@
                     $('#btnSyncStockByDateNow').on('click', function() {
                         const $btn = $(this);
                         const origHtml = $btn.html();
-                        $btn.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1"></i>Menyimpan...');
+                        $btn.prop('disabled', true).html(
+                            '<i class="ri-loader-4-line ri-spin me-1"></i>Menyimpan...');
 
                         $.ajax({
                             url: URLS.stockByDateSync,
                             method: 'POST',
-                            headers: { 'Accept': 'application/json' },
+                            headers: {
+                                'Accept': 'application/json'
+                            },
                             success: function(res) {
-                                showStockByDateFeedback(res.message || 'Snapshot berhasil disimpan.', 'success');
+                                showStockByDateFeedback(res.message ||
+                                    'Snapshot berhasil disimpan.', 'success');
                                 loadStockByDate(false);
                             },
                             error: function(xhr) {
-                                const msg = xhr.responseJSON?.message || 'Gagal menyimpan snapshot Stock by Date.';
+                                const msg = xhr.responseJSON?.message ||
+                                    'Gagal menyimpan snapshot Stock by Date.';
                                 showStockByDateFeedback(msg, 'danger');
                             },
                             complete: function() {
@@ -4283,7 +4628,8 @@
 
                     $('.station-node, .flow-node-pill').on('click', function() {
                         const loc = $(this).data('location');
-                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass(
+                            'active active-filter');
                         $(this).addClass('active-filter');
                         $('#filterLocation').val(loc);
                         $('#filterStation').val('all');
@@ -4299,7 +4645,8 @@
 
                     $('.pending-station-chip').on('click', function() {
                         const stKey = $(this).data('station');
-                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass(
+                            'active active-filter');
                         $(this).addClass('active');
                         $('#filterLocation').val('all');
                         $('#filterStation').val(stKey);
@@ -4308,12 +4655,16 @@
 
                         const tableEl = document.getElementById('filterStation');
                         if (tableEl) {
-                            tableEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                            tableEl.scrollIntoView({
+                                behavior: 'smooth',
+                                block: 'center'
+                            });
                         }
                     });
 
                     $('#btnResetStationFilter').on('click', function() {
-                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass(
+                            'active active-filter');
                         $(this).addClass('d-none');
                         $('#filterLocation').val('all');
                         $('#filterStation').val('all');
@@ -4374,11 +4725,12 @@
                     });
 
                     // Table filters
-                    $('#filterLocation, #filterStation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue').on(
-                        'change',
-                        function() {
-                            loadTable(1);
-                        });
+                    $('#filterLocation, #filterStation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue')
+                        .on(
+                            'change',
+                            function() {
+                                loadTable(1);
+                            });
 
                     let searchTimer = null;
                     $('#filterSearch').on('input', function() {
@@ -4390,7 +4742,8 @@
                         $('#filterSearch').val('');
                         $('#filterLocation, #filterStation, #filterSpecial, #filterReusedStatus, #filterCondition, #filterTagIssue')
                             .val('all');
-                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass('active active-filter');
+                        $('.station-node, .flow-node-pill, .pending-station-chip').removeClass(
+                            'active active-filter');
                         $('#btnResetStationFilter').addClass('d-none');
                         state.sortBy = 'last_scanned_at';
                         state.sortDir = 'desc';
@@ -4406,7 +4759,8 @@
                             state.sortDir = state.sortDir === 'asc' ? 'desc' : 'asc';
                         } else {
                             state.sortBy = col;
-                            state.sortDir = ['reused', 'photos', 'last_scanned_at'].includes(col) ? 'desc' : 'asc';
+                            state.sortDir = ['reused', 'photos', 'last_scanned_at'].includes(col) ? 'desc' :
+                                'asc';
                         }
                         updateSortHeaderIcons();
                         loadTable(1);
@@ -4419,7 +4773,8 @@
                             state.storySortDir = state.storySortDir === 'asc' ? 'desc' : 'asc';
                         } else {
                             state.storySortBy = col;
-                            state.storySortDir = ['created_at', 'reused_count'].includes(col) ? 'desc' : 'asc';
+                            state.storySortDir = ['created_at', 'reused_count'].includes(col) ? 'desc' :
+                                'asc';
                         }
                         updateSortHeaderIcons();
                         loadScanHistory(1, false);
@@ -4488,18 +4843,27 @@
                             traceQrScanner = new Html5Qrcode('dashboardKempuReader');
                         }
                         $('#cameraTraceStatus').text('Arahkan kamera ke barcode / QR Kempu...');
-                        const config = { fps: 12, qrbox: { width: 240, height: 160 } };
+                        const config = {
+                            fps: 12,
+                            qrbox: {
+                                width: 240,
+                                height: 160
+                            }
+                        };
                         const onSuccess = async (decodedText) => {
                             const code = String(decodedText || '').trim();
                             if (!code) return;
                             await stopTraceCamera();
-                            bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCameraTrace')).hide();
+                            bootstrap.Modal.getOrCreateInstance(document.getElementById(
+                                'modalCameraTrace')).hide();
                             $('#quickTraceInput').val(code);
                             openTraceabilityModal(code);
                         };
 
                         try {
-                            await traceQrScanner.start({ facingMode: traceFacingMode }, config, onSuccess, () => {});
+                            await traceQrScanner.start({
+                                facingMode: traceFacingMode
+                            }, config, onSuccess, () => {});
                             isTraceScannerRunning = true;
                         } catch (err) {
                             try {
@@ -4517,7 +4881,8 @@
                     }
 
                     $('#btnOpenCameraTrace').on('click', function() {
-                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCameraTrace')).show();
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCameraTrace'))
+                            .show();
                     });
 
                     $('#modalCameraTrace').on('shown.bs.modal', function() {
