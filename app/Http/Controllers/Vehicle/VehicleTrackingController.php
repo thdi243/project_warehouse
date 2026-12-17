@@ -2869,6 +2869,65 @@ class VehicleTrackingController extends Controller
     }
 
     /**
+     * Kirim pesan WhatsApp singkat & humanis ke supir saat truk sudah antri check-out (timbangan_out).
+     */
+    public function timbanganSendWaDriver(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'type' => 'required|in:segera_timbang_out,selisih_selesai',
+        ]);
+
+        $transaction = VehicleTransaction::with('vehicle')->findOrFail($id);
+        $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : 'N/A';
+
+        if (strtolower((string) $transaction->status) !== 'timbangan_out') {
+            return response()->json([
+                'success' => false,
+                'message' => "Truk {$noPol} belum berstatus antri Check-Out Timbangan.",
+            ], 422);
+        }
+
+        $driver = $this->resolveDriverInfo($transaction->nama_driver, $transaction->no_hp_driver);
+        $cleanPhone = preg_replace('/[^0-9]/', '', $driver['phone'] ?? '');
+        if (empty($cleanPhone) || strlen($cleanPhone) < 8) {
+            return response()->json([
+                'success' => false,
+                'message' => "Nomor HP supir belum tersedia atau tidak valid untuk truk {$noPol}.",
+            ], 422);
+        }
+
+        $hour = (int) Carbon::now('Asia/Jakarta')->format('G');
+        $salam = $hour < 11 ? 'pagi' : ($hour < 15 ? 'siang' : ($hour < 18 ? 'sore' : 'malam'));
+        $driverName = $driver['name'] ?: 'Supir';
+
+        if ($validated['type'] === 'selisih_selesai') {
+            $message = "Halo Pak {$driverName}, selamat {$salam}. Info untuk truk {$noPol}, pengecekan selisih sudah selesai ya Pak. Mohon segera menuju area Timbangan untuk proses timbang keluar. Terima kasih.";
+        } else {
+            $message = "Halo Pak {$driverName}, selamat {$salam}. Mohon bantuannya untuk truk {$noPol} agar segera menuju area Timbangan untuk proses timbang keluar (Check-Out) ya Pak. Terima kasih.";
+        }
+
+        $res = app(FonnteService::class)->queueMessage(
+            $cleanPhone,
+            $message,
+            120,
+            [],
+            "Timbangan WA Driver ({$validated['type']}) - {$noPol}"
+        );
+
+        if (empty($res['status'])) {
+            return response()->json([
+                'success' => false,
+                'message' => $res['message'] ?? 'Gagal menjadwalkan pesan WhatsApp.',
+            ], 500);
+        }
+
+        return response()->json([
+            'success' => true,
+            'message' => "Pesan WhatsApp berhasil masuk antrian untuk {$driver['display']} (Truk {$noPol}).",
+        ]);
+    }
+
+    /**
      * Follow up from Area (WFG / SMU / WRM / WPM / QC) to Timbangan:
      * 1. unregistered   : Truk sudah berada di area namun belum terdaftar di Timbangan
      * 2. data_correction: Usulan koreksi kesalahan data (vendor, item, jenis, lokasi tujuan, no_pol, no_spb, qty_spb)

@@ -22,6 +22,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Tkbm\ikat_terpal\IkatTerpalController;
 use App\Http\Controllers\Tkbm\ikat_terpal\MasterIkatTerpalController;
 use App\Http\Controllers\Tkbm\upah_smu\UpahSmuController;
+use App\Http\Controllers\WeeklyReport\WeeklyReportController;
 use App\Http\Controllers\TokenAuthController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\Vehicle\VehicleTrackingController;
@@ -237,6 +238,68 @@ Route::middleware('auth')->group(function () {
                     Route::delete('/delete/{id}', [UpahSmuController::class, 'destroy'])->name('tkbm.upah-smu.destroy');
                     Route::get('/export-pdf/{id}', [UpahSmuController::class, 'exportPdf'])->name('tkbm.upah-smu.export-pdf');
                 });
+            });
+        });
+
+        // Weekly Report Slideshow (Menu Terpisah, bukan di Dashboard)
+        Route::prefix('weekly-report')->middleware(['permission:weekly-report'])->group(function () {
+            Route::middleware(['permission:weekly-report-slideshow'])->group(function () {
+                Route::get('/slideshow', [WeeklyReportController::class, 'slideshow'])->name('weekly-report.slideshow');
+                Route::get('/slideshow/data', [WeeklyReportController::class, 'getSlideshowData'])->name('weekly-report.slideshow.data');
+            });
+
+            Route::middleware(['permission:weekly-report-manage'])->group(function () {
+                Route::get('/manage', [WeeklyReportController::class, 'manage'])->name('weekly-report.manage');
+                Route::get('/daily/list', [WeeklyReportController::class, 'dailyList'])->name('weekly-report.daily.list');
+                Route::post('/daily/store', [WeeklyReportController::class, 'dailyStore'])->name('weekly-report.daily.store');
+                Route::put('/daily/update/{id}', [WeeklyReportController::class, 'dailyUpdate'])->name('weekly-report.daily.update');
+                Route::post('/daily/import', [WeeklyReportController::class, 'dailyImportExcel'])->name('weekly-report.daily.import');
+                Route::get('/daily/template', [WeeklyReportController::class, 'dailyDownloadTemplate'])->name('weekly-report.daily.template');
+                Route::delete('/daily/delete/{id}', [WeeklyReportController::class, 'dailyDestroy'])->name('weekly-report.daily.destroy');
+
+                Route::get('/monthly/list', [WeeklyReportController::class, 'monthlyList'])->name('weekly-report.monthly.list');
+                Route::post('/monthly/store', [WeeklyReportController::class, 'monthlyStore'])->name('weekly-report.monthly.store');
+                Route::put('/monthly/update/{id}', [WeeklyReportController::class, 'monthlyUpdate'])->name('weekly-report.monthly.update');
+                Route::post('/monthly/import', [WeeklyReportController::class, 'monthlyImportExcel'])->name('weekly-report.monthly.import');
+                Route::get('/monthly/template', [WeeklyReportController::class, 'monthlyDownloadTemplate'])->name('weekly-report.monthly.template');
+                Route::post('/monthly/sync', [WeeklyReportController::class, 'monthlySync'])->name('weekly-report.monthly.sync');
+                Route::delete('/monthly/delete/{id}', [WeeklyReportController::class, 'monthlyDestroy'])->name('weekly-report.monthly.destroy');
+
+                Route::get('/target/list', [WeeklyReportController::class, 'targetList'])->name('weekly-report.target.list');
+                Route::post('/target/store', [WeeklyReportController::class, 'targetStore'])->name('weekly-report.target.store');
+                Route::put('/target/update/{id}', [WeeklyReportController::class, 'targetUpdate'])->name('weekly-report.target.update');
+
+                Route::get('/plan-actual', [WeeklyReportController::class, 'planActualManage'])->name('weekly-report.plan_actual.manage');
+
+                // Tab 1: Plan Vs Actual Daily
+                Route::get('/plan-actual/list', [WeeklyReportController::class, 'planActualList'])->name('weekly-report.plan_actual.list');
+                Route::post('/plan-actual/store', [WeeklyReportController::class, 'planActualStore'])->name('weekly-report.plan_actual.store');
+                Route::put('/plan-actual/update/{id}', [WeeklyReportController::class, 'planActualUpdate'])->name('weekly-report.plan_actual.update');
+                Route::post('/plan-actual/import', [WeeklyReportController::class, 'planActualImportExcel'])->name('weekly-report.plan_actual.import');
+                Route::get('/plan-actual/template', [WeeklyReportController::class, 'planActualDownloadTemplate'])->name('weekly-report.plan_actual.template');
+                Route::delete('/plan-actual/delete/{id}', [WeeklyReportController::class, 'planActualDestroy'])->name('weekly-report.plan_actual.destroy');
+                Route::get('/plan-actual/auto-trucks', [WeeklyReportController::class, 'planActualAutoTrucks'])->name('weekly-report.plan_actual.auto_trucks');
+
+                // Tab 2: Jam Lembur Daily & Rekap Bulanan
+                Route::get('/overtime/list', [WeeklyReportController::class, 'overtimeList'])->name('weekly-report.overtime.list');
+                Route::get('/overtime/monthly', [WeeklyReportController::class, 'overtimeMonthlySummary'])->name('weekly-report.overtime.monthly');
+                Route::post('/overtime/quota', [WeeklyReportController::class, 'overtimeQuotaSave'])->name('weekly-report.overtime.quota');
+                Route::post('/overtime/monthly/store', [WeeklyReportController::class, 'overtimeMonthlyStore'])->name('weekly-report.overtime.monthly.store');
+                Route::post('/overtime/monthly/sync', [WeeklyReportController::class, 'overtimeMonthlySync'])->name('weekly-report.overtime.monthly.sync');
+                Route::post('/overtime/store', [WeeklyReportController::class, 'overtimeStore'])->name('weekly-report.overtime.store');
+                Route::put('/overtime/update/{id}', [WeeklyReportController::class, 'overtimeUpdate'])->name('weekly-report.overtime.update');
+                Route::post('/overtime/import', [WeeklyReportController::class, 'overtimeImportExcel'])->name('weekly-report.overtime.import');
+                Route::get('/overtime/template', [WeeklyReportController::class, 'overtimeDownloadTemplate'])->name('weekly-report.overtime.template');
+                Route::delete('/overtime/delete/{id}', [WeeklyReportController::class, 'overtimeDestroy'])->name('weekly-report.overtime.destroy');
+
+                // WPM Inventory (Slide 9)
+                Route::get('/wpm-inventory', [WeeklyReportController::class, 'wpmInventoryManage'])->name('weekly-report.wpm_inventory.manage');
+                Route::get('/wpm-inventory/list', [WeeklyReportController::class, 'wpmInventoryList'])->name('weekly-report.wpm_inventory.list');
+                Route::post('/wpm-inventory/store', [WeeklyReportController::class, 'wpmInventoryStore'])->name('weekly-report.wpm_inventory.store');
+                Route::put('/wpm-inventory/update/{id}', [WeeklyReportController::class, 'wpmInventoryUpdate'])->name('weekly-report.wpm_inventory.update');
+                Route::post('/wpm-inventory/import', [WeeklyReportController::class, 'wpmInventoryImportExcel'])->name('weekly-report.wpm_inventory.import');
+                Route::get('/wpm-inventory/template', [WeeklyReportController::class, 'wpmInventoryDownloadTemplate'])->name('weekly-report.wpm_inventory.template');
+                Route::delete('/wpm-inventory/delete/{id}', [WeeklyReportController::class, 'wpmInventoryDestroy'])->name('weekly-report.wpm_inventory.destroy');
             });
         });
 
@@ -1097,6 +1160,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/timbangan/supplier-data', [VehicleTrackingController::class, 'getSupplierData'])->name('timbangan.supplier_data');
             Route::get('/timbangan/driver-lookup', [VehicleTrackingController::class, 'driverLookup'])->name('timbangan.driver_lookup');
             Route::post('/timbangan/follow-up-area/{id}', [VehicleTrackingController::class, 'timbanganFollowUpArea'])->name('timbangan.follow_up_area');
+            Route::post('/timbangan/send-wa-driver/{id}', [VehicleTrackingController::class, 'timbanganSendWaDriver'])->name('timbangan.send_wa_driver');
         });
 
         Route::post('/update-queue/{id}', [VehicleTrackingController::class, 'updateQueueNumber'])->name('update_queue');

@@ -1271,6 +1271,16 @@
                             <i class="ri-logout-box-r-line me-1 align-middle"></i>Check-Out
                         </button>` : '';
 
+                    const waDriverButton = tx.status.toLowerCase() === 'timbangan_out' ?
+                        `<button type="button" class="btn btn-soft-success btn-sm btn-wa-driver-ajax"
+                            data-id="${tx.id}"
+                            data-nopol="${tx.no_pol}"
+                            data-driver="${tx.nama_driver || 'Supir'}"
+                            data-phone="${tx.no_hp_driver || ''}"
+                            title="Kirim WhatsApp ke Supir">
+                            <i class="ri-whatsapp-line me-1 align-middle"></i>WA Supir
+                        </button>` : '';
+
                     const followUpButton = (tx.status.toLowerCase() !== 'completed' && tx.status
                             .toLowerCase() !== 'timbangan_out') ?
                         `<button type="button" class="btn btn-soft-info btn-sm btn-followup-ajax" 
@@ -1329,6 +1339,7 @@
                             <td class="text-center">
                                 <div class="d-flex gap-1 justify-content-end align-items-center">
                                     ${checkOutButton}
+                                    ${waDriverButton}
                                     ${followUpButton}
                                     <button type="button"
                                         class="btn btn-outline-warning btn-sm btn-edit-ajax"
@@ -2057,6 +2068,70 @@
                                 Swal.fire('Error!', xhr.responseJSON?.message ||
                                     'Gagal melakukan check-out.', 'error');
                             }
+                        });
+                    }
+                });
+            });
+
+            // AJAX Kirim WA ke Supir (khusus antri check-out / timbangan_out)
+            $(document).on('click', '.btn-wa-driver-ajax', function() {
+                const id = $(this).data('id');
+                const nopol = $(this).data('nopol');
+                const driver = $(this).data('driver') || 'Supir';
+                const phone = $(this).data('phone') || '-';
+
+                Swal.fire({
+                    title: `<i class="ri-whatsapp-line text-success me-1"></i> Kirim WA ke Supir`,
+                    html: `
+                        <div class="text-start">
+                            <div class="alert alert-light border py-2 px-3 mb-3 fs-12">
+                                <div><strong>Truk:</strong> ${nopol}</div>
+                                <div><strong>Supir:</strong> ${driver} (${phone})</div>
+                            </div>
+                            <label class="form-label fw-semibold fs-13 mb-2">Pilih konfirmasi pesan:</label>
+                            <div class="form-check border rounded p-2 mb-2">
+                                <input class="form-check-input ms-0 me-2" type="radio" name="waDriverType" id="waOpt1" value="segera_timbang_out" checked>
+                                <label class="form-check-label fw-semibold fs-13" for="waOpt1" style="cursor:pointer;">
+                                    1. Segera Timbang Out
+                                    <div class="text-muted fw-normal fs-11 mt-1">Meminta supir segera menuju area Timbangan untuk proses timbang keluar (Check-Out).</div>
+                                </label>
+                            </div>
+                            <div class="form-check border rounded p-2">
+                                <input class="form-check-input ms-0 me-2" type="radio" name="waDriverType" id="waOpt2" value="selisih_selesai">
+                                <label class="form-check-label fw-semibold fs-13" for="waOpt2" style="cursor:pointer;">
+                                    2. Selisih Sudah Selesai, Segera Timbang
+                                    <div class="text-muted fw-normal fs-11 mt-1">Menginfokan pengecekan selisih sudah selesai &amp; meminta supir segera timbang keluar.</div>
+                                </label>
+                            </div>
+                        </div>
+                    `,
+                    showCancelButton: true,
+                    confirmButtonText: '<i class="ri-send-plane-fill me-1"></i> Kirim WA',
+                    cancelButtonText: 'Batal',
+                    confirmButtonColor: '#198754',
+                    showLoaderOnConfirm: true,
+                    preConfirm: () => {
+                        const selectedType = $('input[name="waDriverType"]:checked').val();
+                        return $.ajax({
+                            url: `/vehicle-monitoring/timbangan/send-wa-driver/${id}`,
+                            type: 'POST',
+                            data: {
+                                _token: "{{ csrf_token() }}",
+                                type: selectedType
+                            }
+                        }).catch(xhr => {
+                            Swal.showValidationMessage(xhr.responseJSON?.message || 'Gagal mengirim pesan WhatsApp.');
+                        });
+                    },
+                    allowOutsideClick: () => !Swal.isLoading()
+                }).then((result) => {
+                    if (result.isConfirmed && result.value) {
+                        Swal.fire({
+                            icon: 'success',
+                            title: 'Terkirim!',
+                            text: result.value.message,
+                            timer: 2000,
+                            showConfirmButton: false
                         });
                     }
                 });
