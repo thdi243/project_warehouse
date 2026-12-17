@@ -411,53 +411,62 @@ class KempuProduksiController extends Controller
             ];
         }
 
-        $cuciDate     = $cuciAt->copy()->startOfDay();
-        $today        = Carbon::now()->startOfDay();
-        $diffDays     = (int) $cuciDate->diffInDays($today, false);
-        $earliestDate = $cuciDate->copy()->addDay()->format('d/m/Y');
-        $maxDate      = $cuciDate->copy()->addDays(3)->format('d/m/Y');
+        $now          = Carbon::now();
+        $earliestAt   = $cuciAt->copy()->addHours(24);
+        $maxAt        = $cuciAt->copy()->addHours(72);
+        $diffHours    = (int) $cuciAt->diffInHours($now, false);
+        $diffDays     = (int) floor(max(0, $diffHours) / 24);
+        $earliestDate = $earliestAt->format('d/m/Y H:i');
+        $maxDate      = $maxAt->format('d/m/Y H:i');
         $cuciDateStr  = $cuciAt->format('d/m/Y H:i');
 
-        if ($diffDays < 1) {
-            // H+0 (Hari yang sama dengan pencucian)
+        if ($now->lt($earliestAt)) {
+            // Belum genap +24 jam dari waktu cuci
+            $remainMin   = max(1, (int) $now->diffInMinutes($earliestAt));
+            $remainHours = intdiv($remainMin, 60);
+            $remainM     = $remainMin % 60;
+            $remainText  = $remainHours > 0
+                ? "{$remainHours} jam" . ($remainM > 0 ? " {$remainM} menit" : '')
+                : "{$remainM} menit";
+
             return [
                 'has_cuci'       => true,
                 'cuci_at'        => $cuciAt->toDateTimeString(),
                 'cuci_date'      => $cuciDateStr,
                 'diff_days'      => $diffDays,
-                'h_label'        => 'H+0 (Hari ini)',
+                'h_label'        => 'H+0 (< 24 Jam)',
                 'earliest_date'  => $earliestDate,
                 'max_date'       => $maxDate,
                 'status'         => 'TOO_EARLY',
                 'is_valid_time'  => false,
                 'alert_type'     => 'warning',
-                'alert_title'    => 'Belum Waktunya Filling',
-                'message'        => "Kempu baru dicuci hari ini ({$cuciDateStr}). Filling baru dapat dilakukan mulai besok {$earliestDate} (Wajib H+1 s/d H+3).",
+                'alert_title'    => 'Belum Waktunya Filling (+24 Jam)',
+                'message'        => "Kempu dicuci pada {$cuciDateStr} (kurang {$remainText} lagi untuk genap 24 jam). Filling baru dapat dilakukan mulai {$earliestDate} s/d {$maxDate} (Wajib +24 jam / H+1 s/d H+3).",
             ];
-        } elseif ($diffDays > 3) {
-            // > H+3 (Sudah lebih dari 3 hari, kadaluarsa -> kembali ke QC Pre Cuci Pending)
+        } elseif ($now->gt($maxAt)) {
+            // > 72 jam / H+3 (kadaluarsa -> kembali ke QC Pre Cuci Pending)
             return [
                 'has_cuci'       => true,
                 'cuci_at'        => $cuciAt->toDateTimeString(),
                 'cuci_date'      => $cuciDateStr,
                 'diff_days'      => $diffDays,
-                'h_label'        => "H+{$diffDays} (Kadaluarsa > H+3)",
+                'h_label'        => "H+{$diffDays} (Kadaluarsa > 72 Jam / H+3)",
                 'earliest_date'  => $earliestDate,
                 'max_date'       => $maxDate,
                 'status'         => 'EXPIRED',
                 'is_valid_time'  => false,
                 'alert_type'     => 'warning',
                 'alert_title'    => 'Masa Higienis Kadaluarsa (> H+3)',
-                'message'        => "Masa higienis Cuci Kempu kadaluarsa (> H+3, dicuci {$cuciDateStr}). Kempu dialihkan ke " . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . " dan wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.",
+                'message'        => "Masa higienis Cuci Kempu kadaluarsa (> 72 jam / H+3, dicuci {$cuciDateStr}, batas {$maxDate}). Kempu dialihkan ke " . MasterKempuModel::formatStatusLabel(MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING) . " dan wajib dicek ulang Pre Cuci oleh Tim QC terlebih dahulu sebelum dicuci ulang.",
             ];
         } else {
-            // H+1, H+2, H+3 (Memenuhi syarat)
+            // +24 jam s/d +72 jam (H+1 s/d H+3, Memenuhi syarat)
             return [
                 'has_cuci'       => true,
                 'cuci_at'        => $cuciAt->toDateTimeString(),
                 'cuci_date'      => $cuciDateStr,
                 'diff_days'      => $diffDays,
-                'h_label'        => "H+{$diffDays}",
+                'h_label'        => "H+{$diffDays} ({$diffHours} jam)",
                 'earliest_date'  => $earliestDate,
                 'max_date'       => $maxDate,
                 'status'         => 'VALID',

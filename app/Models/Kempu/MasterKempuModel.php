@@ -594,7 +594,7 @@ class MasterKempuModel extends Model
             $location === strtoupper(self::LOC_ENG) ||
             $location === 'ENG'
         ) {
-            return "Flow Salah! Kempu belum scan Repair oleh Tim Engineering.";
+            return "Flow Salah! Kempu belum scan Repair oleh Tim QC PM.";
         }
 
         // 3. Status Hold oleh QC
