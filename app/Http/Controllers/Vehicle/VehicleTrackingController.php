@@ -5284,9 +5284,8 @@ class VehicleTrackingController extends Controller
                 // Khusus WFG Slipsheet posisi ke-2 (1/2): jangan suruh masuk dock langsung, cukup siap-siap dulu!
                 $footer = $this->dynamicMessageFooter('PERSIAPAN');
                 $rawMessage = "{$greeting},\n"
-                    . "{kendaraan|truk|mobil} *{$noPol}* antriannya {sudah keluar|sudah terbit|sudah jadi} ya pak, nomor *#{$antrian}* ({$categoryLabel}) 👍\n"
-                    . "Saat ini muat *{$categoryLabel}* di dock *{$areaUpper}* masih proses antrian pertama, jadi {mohon siap-siap dulu|tolong bersiap-siap dulu|silakan standby dan siap-siap dulu} {ya pakk|ya pak|yaa pak}. {Jangan langsung masuk ke dock dulu|Tunggu sebentar dulu ya pak}, sambil {menunggu panggilan / arahan langsung dari pengawas dock|menunggu aba-aba masuk dock dari pengawas WFG}.\n"
-                    . "{Jangan jauh-jauh dulu ya pak biar pas dipanggil bisa langsung merapat|Mohon tetap standby ya pak biar pas gilirannya bisa langsung jalan}, dan {$confirm}. 🙏"
+                    . "{Truk|Kendaraan|Mobil} *{$noPol}* antrian *#{$antrian}* ({$categoryLabel}) sudah keluar 👍\n"
+                    . "{Silakan|Mohon} siap-siap dulu di area tunggu, tunggu {panggilan|arahan} masuk dock *{$areaUpper}* dari pengawas {ya pak|yaa pak}. 🙏"
                     . $footer;
                 $message = $this->parseSpintax($rawMessage);
             } else {
@@ -5482,13 +5481,13 @@ class VehicleTrackingController extends Controller
             if ($currentCategory === 'slipsheet') {
                 // Khusus WFG Slipsheet: tekankan untuk siap-siap & tunggu arahan pengawas (jangan langsung masuk dock)
                 $rawMessage = "{$greeting},\n"
-                    . "{kendaraan|truk|mobil} *{$nextNoPol}* (antrian *#{$nextTx->no_antrian}* {$areaUpper}{$jenisLabel}) {siap-siap ya pak|tolong mulai siap-siap ya pak|bersiap-siap ya pak}, {truk di depan|mobil sebelumnya|antrian sebelum bapak} (*{$currentNoPol}*) {sudah mulai|lagi proses} {$actionLabel} di dock *{$areaUpper}* 🚛\n"
-                    . "{Mohon tetap standby dan siap-siap dulu|Tolong bersiap-siap dulu di area tunggu} {ya pakk|ya pak|yaa pak}, {jangan langsung masuk ke dock dulu|tunggu arahan masuk dock dulu} sampai ada {panggilan / arahan langsung dari pengawas dock|info masuk dock dari pengawas WFG}. {Jangan jauh-jauh ya pak biar pas diarahkan bisa langsung jalan|Mohon tetap standby ya pak biar gilirannya tidak terlewat}, dan {$confirm}. 🙏"
+                    . "{Truk|Kendaraan|Mobil} *{$nextNoPol}* (Antrian *#{$nextTx->no_antrian}* {$areaUpper}{$jenisLabel}) {siap-siap ya pak|mulai siap-siap ya pak}, truk depan (*{$currentNoPol}*) lagi {$actionLabel} 🚛\n"
+                    . "{Standby|Siap-siap} dulu di area tunggu, tunggu {panggilan|arahan} masuk dock dari pengawas {ya pak|yaa pak}. 🙏"
                     . $footer;
             } else {
                 $rawMessage = "{$greeting},\n"
-                    . "{kendaraan|truk|mobil} *{$nextNoPol}* (antrian *#{$nextTx->no_antrian}* {$areaUpper}{$jenisLabel}) {siap-siap ya pak|tolong mulai siap-siap ya pak|bersiap ya pak}, {truk di depan|mobil sebelumnya|antrian sebelum bapak} (*{$currentNoPol}*) {sudah mulai|lagi proses} {$actionLabel} di dock *{$areaUpper}* 🚛\n"
-                    . "{Mohon mulai mendekat ke area dock|Bisa mulai merapat dekat dock|Tolong standby dekat dock} {ya pakk|ya pak|yaa pak}, {biar pas dipanggil langsung masuk|supaya pas giliran ga telat|jadi begitu truk depan selesai bisa langsung masuk}. {Kalau pas dipanggil belum siap, giliran bisa digeser ke antrian berikutnya ya pak|Jangan jauh-jauh ya pak, takut kelewat gilirannya}, dan {$confirm}. 🙏"
+                    . "{Truk|Kendaraan|Mobil} *{$nextNoPol}* (Antrian *#{$nextTx->no_antrian}* {$areaUpper}{$jenisLabel}) {siap-siap ya pak|mulai siap-siap ya pak}, truk depan (*{$currentNoPol}*) lagi {$actionLabel} 🚛\n"
+                    . "{Mohon|Silakan} standby dekat dock *{$areaUpper}* biar pas dipanggil bisa langsung masuk {ya pak|yaa pak}. 🙏"
                     . $footer;
             }
             $message = $this->parseSpintax($rawMessage);
@@ -5852,8 +5851,8 @@ class VehicleTrackingController extends Controller
                 // Dock Slipsheet masih 1/2 (masih ada 1 truk sedang proses): beri info siap-siap aja, jangan langsung masuk dock
                 $footer = $this->dynamicMessageFooter('PERSIAPAN');
                 $rawMessage = "{$casualGreeting},\n"
-                    . "{kendaraan|truk|mobil} *{$nextNoPol}*{$antrianNote} {siap-siap ya pak|bersiap-siap ya pak|tolong mulai bersiap ya pak} 👍 antrian *{$targetAreaUpper}{$slotLabel}* sudah semakin dekat (saat ini masih ada 1 truk sedang proses {$actionLabel}).\n"
-                    . "{Mohon siap-siap dan standby dulu|Silakan bersiap-siap dulu di area tunggu} {ya pakk|ya pak|yaa pak}, {jangan langsung masuk ke dock dulu|tunggu sebentar dulu} sambil {menunggu panggilan masuk dock / arahan pengawas|menunggu truk yang di dock selesai dan panggilan dari kami}. {Jangan jauh-jauh ya pak biar pas dipanggil bisa langsung merapat|Biar pas giliran masuk bisa langsung jalan ya pak}, dan {$confirm}. 🙏"
+                    . "{Truk|Kendaraan|Mobil} *{$nextNoPol}*{$antrianNote} {siap-siap ya pak|mulai siap-siap ya pak}, giliran *{$targetAreaUpper}{$slotLabel}* sebentar lagi 👍\n"
+                    . "{Standby|Siap-siap} dulu di area tunggu, tunggu {panggilan|arahan} masuk dock dari pengawas {ya pak|yaa pak}. 🙏"
                     . $footer;
                 $queueContext = "Siap-siap Slipsheet {$targetAreaUpper} Truk {$nextNoPol}";
             } else {
