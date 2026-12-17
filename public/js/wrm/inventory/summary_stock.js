@@ -121,9 +121,14 @@ $(document).ready(function () {
         activeItems.forEach(function (item) {
             const alias = 'mid_' + String(item.mid).replace(/[^a-zA-Z0-9_]/g, '_');
             const val = pageTotals[alias] || 0;
-            footerHtml += `<td class="text-end fw-bold">${formatNumber.display(val)}</td>`;
+            const pal = pageTotals[alias + '_pallet'] || 0;
+            footerHtml += `<td class="text-end fw-bold">
+                <div>${formatNumber.display(val)}</div>
+                <div class="text-muted fw-normal fs-11">${formatNumber.display(pal)} pal</div>
+            </td>`;
         });
 
+        footerHtml += `<td class="text-end fw-bold text-info">${formatNumber.display(pageTotals.total_pallet || 0)}</td>`;
         footerHtml += `<td class="text-end fw-bold text-success">${formatNumber.display(pageTotals.total_qty || 0)}</td>
         </tr>`;
 
@@ -1079,6 +1084,7 @@ $(document).ready(function () {
                         </th>`;
                     });
 
+                    theadHtml += '<th class="text-end" style="min-width: 115px;">Total Pallet</th>';
                     theadHtml += '<th class="text-end" style="min-width: 130px;">Total Qty</th>';
                     theadHtml += '</tr>';
 
@@ -1103,7 +1109,7 @@ $(document).ready(function () {
         function fetchStockByDateData() {
             const $tbody = $table.find('tbody');
             $tbody.html(
-                `<tr><td colspan="${2 + activeStockByDateItemsGlobal.length}" class="text-center py-4 text-muted"><i class="ri-loader-4-line ri-spin me-2 fs-5"></i>Loading data...</td></tr>`
+                `<tr><td colspan="${3 + activeStockByDateItemsGlobal.length}" class="text-center py-4 text-muted"><i class="ri-loader-4-line ri-spin me-2 fs-5"></i>Loading data...</td></tr>`
             );
 
             $.ajax({
@@ -1124,7 +1130,7 @@ $(document).ready(function () {
 
                     if (data.length === 0) {
                         $tbody.html(
-                            `<tr><td colspan="${2 + activeStockByDateItemsGlobal.length}" class="text-center py-4 text-muted">Tidak ada data stock pada rentang tanggal ini.</td></tr>`
+                            `<tr><td colspan="${3 + activeStockByDateItemsGlobal.length}" class="text-center py-4 text-muted">Tidak ada data stock pada rentang tanggal ini.</td></tr>`
                         );
                         $('#table-stock-by-date-footer').empty();
                         $('#table-stock-by-date-pagination').empty();
@@ -1139,9 +1145,14 @@ $(document).ready(function () {
                         activeStockByDateItemsGlobal.forEach(function (item) {
                             const alias = 'mid_' + String(item.mid).replace(/[^a-zA-Z0-9_]/g, '_');
                             const val = parseFloat(row[alias] || 0);
-                            html += `<td class="text-end">${formatNumber.display(val)}</td>`;
+                            const pal = parseInt(row[alias + '_pallet'] || 0, 10);
+                            html += `<td class="text-end">
+                                <div>${formatNumber.display(val)}</div>
+                                <div class="text-muted fs-11">${formatNumber.display(pal)} pal</div>
+                            </td>`;
                         });
 
+                        html += `<td class="text-end fw-bold text-info">${formatNumber.display(row.total_pallet || 0)}</td>`;
                         html += `<td class="text-end fw-bold text-primary">${formatNumber.display(row.total_qty || 0)}</td>`;
                         html += '</tr>';
                     });
@@ -1159,7 +1170,7 @@ $(document).ready(function () {
                 },
                 error: function (xhr, status, error) {
                     $tbody.html(
-                        `<tr><td colspan="${2 + activeStockByDateItemsGlobal.length}" class="text-center text-danger py-4">Gagal memuat data: ${error}</td></tr>`
+                        `<tr><td colspan="${3 + activeStockByDateItemsGlobal.length}" class="text-center text-danger py-4">Gagal memuat data: ${error}</td></tr>`
                     );
                 }
             });

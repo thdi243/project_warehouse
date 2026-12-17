@@ -19,6 +19,12 @@ class StockByDate extends Model
         'barang_id',
         'tanggal',
         'qty',
+        'qty_pallet',
+    ];
+
+    protected $casts = [
+        'qty'        => 'float',
+        'qty_pallet' => 'integer',
     ];
 
     public function barang()
@@ -36,28 +42,38 @@ class StockByDate extends Model
         $endOfDay = $dateStr . ' 23:59:59';
 
         // Current active stock on hand (ground truth - UNREST, QI, BLOCKED only)
-        $currentSoh = DB::table('wrm_stock_on_hand')
+        $currentSohAgg = DB::table('wrm_stock_on_hand')
             ->where('barang_id', $barangId)
             ->whereNotIn('status', ['ISSUED', 'RESERVED', 'BA WAITING'])
-            ->sum('qty');
+            ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(pallet_id) as total_pallet')
+            ->first();
+        $currentSoh = (float) ($currentSohAgg->total_qty ?? 0);
+        $currentSohPallet = (int) ($currentSohAgg->total_pallet ?? 0);
 
         // Sum of all outbound movements after this date
-        $outAfter = StockMovement::where('barang_id', $barangId)
+        $outAgg = StockMovement::where('barang_id', $barangId)
             ->where('jenis', 'out')
             ->where('tanggal', '>', $endOfDay)
-            ->sum('qty');
+            ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(*) as total_pallet')
+            ->first();
+        $outAfter = (float) ($outAgg->total_qty ?? 0);
+        $outPalletAfter = (int) ($outAgg->total_pallet ?? 0);
 
         // Sum of all inbound movements after this date
-        $inAfter = StockMovement::where('barang_id', $barangId)
+        $inAgg = StockMovement::where('barang_id', $barangId)
             ->where('jenis', 'in')
             ->where('tanggal', '>', $endOfDay)
-            ->sum('qty');
+            ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(*) as total_pallet')
+            ->first();
+        $inAfter = (float) ($inAgg->total_qty ?? 0);
+        $inPalletAfter = (int) ($inAgg->total_pallet ?? 0);
 
         $qty = $currentSoh + $outAfter - $inAfter;
+        $qtyPallet = max(0, $currentSohPallet + $outPalletAfter - $inPalletAfter);
 
         self::updateOrCreate(
             ['barang_id' => $barangId, 'tanggal' => $dateStr],
-            ['qty' => $qty]
+            ['qty' => $qty, 'qty_pallet' => $qtyPallet]
         );
 
         // Update all subsequent dates that exist in the database for this item
@@ -69,19 +85,24 @@ class StockByDate extends Model
             $subDateStr = Carbon::parse($subDate)->toDateString();
             $subEndOfDay = $subDateStr . ' 23:59:59';
 
-            $outAfterSub = StockMovement::where('barang_id', $barangId)
+            $outSubAgg = StockMovement::where('barang_id', $barangId)
                 ->where('jenis', 'out')
                 ->where('tanggal', '>', $subEndOfDay)
-                ->sum('qty');
+                ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(*) as total_pallet')
+                ->first();
 
-            $inAfterSub = StockMovement::where('barang_id', $barangId)
+            $inSubAgg = StockMovement::where('barang_id', $barangId)
                 ->where('jenis', 'in')
                 ->where('tanggal', '>', $subEndOfDay)
-                ->sum('qty');
+                ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(*) as total_pallet')
+                ->first();
 
             self::where('barang_id', $barangId)
                 ->where('tanggal', $subDateStr)
-                ->update(['qty' => $currentSoh + $outAfterSub - $inAfterSub]);
+                ->update([
+                    'qty'        => $currentSoh + (float) ($outSubAgg->total_qty ?? 0) - (float) ($inSubAgg->total_qty ?? 0),
+                    'qty_pallet' => max(0, $currentSohPallet + (int) ($outSubAgg->total_pallet ?? 0) - (int) ($inSubAgg->total_pallet ?? 0)),
+                ]);
         }
     }
 
@@ -100,23 +121,26 @@ class StockByDate extends Model
         // 1. Current active stock on hand (UNREST, QI, BLOCKED only) grouped by barang_id
         $activeSoh = DB::table('wrm_stock_on_hand')
             ->whereNotIn('status', ['ISSUED', 'RESERVED', 'BA WAITING'])
-            ->select('barang_id', DB::raw('SUM(qty) as total_qty'))
+            ->select('barang_id', DB::raw('SUM(qty) as total_qty'), DB::raw('COUNT(pallet_id) as total_pallet'))
             ->groupBy('barang_id')
-            ->pluck('total_qty', 'barang_id');
+            ->get()
+            ->keyBy('barang_id');
 
         // 2. Out movements after the specified date
         $outMovements = StockMovement::where('jenis', 'out')
             ->where('tanggal', '>', $endOfDay)
-            ->select('barang_id', DB::raw('SUM(qty) as total_qty'))
+            ->select('barang_id', DB::raw('SUM(qty) as total_qty'), DB::raw('COUNT(*) as total_pallet'))
             ->groupBy('barang_id')
-            ->pluck('total_qty', 'barang_id');
+            ->get()
+            ->keyBy('barang_id');
 
         // 3. In movements after the specified date
         $inMovements = StockMovement::where('jenis', 'in')
             ->where('tanggal', '>', $endOfDay)
-            ->select('barang_id', DB::raw('SUM(qty) as total_qty'))
+            ->select('barang_id', DB::raw('SUM(qty) as total_qty'), DB::raw('COUNT(*) as total_pallet'))
             ->groupBy('barang_id')
-            ->pluck('total_qty', 'barang_id');
+            ->get()
+            ->keyBy('barang_id');
 
         // 4. Get all master barang IDs
         $barangIds = MasterBarangModel::pluck('id');
@@ -125,16 +149,26 @@ class StockByDate extends Model
         $records = [];
 
         foreach ($barangIds as $barangId) {
-            $soh = (float) ($activeSoh[$barangId] ?? 0);
-            $outAfter = (float) ($outMovements[$barangId] ?? 0);
-            $inAfter = (float) ($inMovements[$barangId] ?? 0);
+            $sohRow = $activeSoh->get($barangId);
+            $outRow = $outMovements->get($barangId);
+            $inRow  = $inMovements->get($barangId);
+
+            $soh = (float) ($sohRow->total_qty ?? 0);
+            $outAfter = (float) ($outRow->total_qty ?? 0);
+            $inAfter = (float) ($inRow->total_qty ?? 0);
+
+            $sohPallet = (int) ($sohRow->total_pallet ?? 0);
+            $outPalletAfter = (int) ($outRow->total_pallet ?? 0);
+            $inPalletAfter = (int) ($inRow->total_pallet ?? 0);
 
             $qty = $soh + $outAfter - $inAfter;
+            $qtyPallet = max(0, $sohPallet + $outPalletAfter - $inPalletAfter);
 
             $records[] = [
                 'barang_id'  => $barangId,
                 'tanggal'    => $dateStr,
                 'qty'        => $qty,
+                'qty_pallet' => $qtyPallet,
                 'created_at' => $now,
                 'updated_at' => $now,
             ];
@@ -142,7 +176,7 @@ class StockByDate extends Model
 
         // Batch upsert into wrm_stock_by_date
         foreach (array_chunk($records, 500) as $chunk) {
-            self::upsert($chunk, ['barang_id', 'tanggal'], ['qty', 'updated_at']);
+            self::upsert($chunk, ['barang_id', 'tanggal'], ['qty', 'qty_pallet', 'updated_at']);
         }
 
         return count($records);
@@ -159,10 +193,13 @@ class StockByDate extends Model
         $barangIds = MasterBarangModel::pluck('id');
         foreach ($barangIds as $barangId) {
             // Current Active SOH (UNREST, QI, BLOCKED only)
-            $currentSoh = DB::table('wrm_stock_on_hand')
+            $currentSohAgg = DB::table('wrm_stock_on_hand')
                 ->where('barang_id', $barangId)
                 ->whereNotIn('status', ['ISSUED', 'RESERVED', 'BA WAITING'])
-                ->sum('qty');
+                ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(pallet_id) as total_pallet')
+                ->first();
+            $currentSoh = (float) ($currentSohAgg->total_qty ?? 0);
+            $currentSohPallet = (int) ($currentSohAgg->total_pallet ?? 0);
 
             // Find all dates where movements occurred for this item
             $dates = StockMovement::where('barang_id', $barangId)
@@ -173,22 +210,26 @@ class StockByDate extends Model
             foreach ($dates as $date) {
                 $endOfDay = $date . ' 23:59:59';
 
-                $outAfter = StockMovement::where('barang_id', $barangId)
+                $outAgg = StockMovement::where('barang_id', $barangId)
                     ->where('jenis', 'out')
                     ->where('tanggal', '>', $endOfDay)
-                    ->sum('qty');
+                    ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(*) as total_pallet')
+                    ->first();
 
-                $inAfter = StockMovement::where('barang_id', $barangId)
+                $inAgg = StockMovement::where('barang_id', $barangId)
                     ->where('jenis', 'in')
                     ->where('tanggal', '>', $endOfDay)
-                    ->sum('qty');
+                    ->selectRaw('COALESCE(SUM(qty), 0) as total_qty, COUNT(*) as total_pallet')
+                    ->first();
 
-                $qty = $currentSoh + $outAfter - $inAfter;
+                $qty = $currentSoh + (float) ($outAgg->total_qty ?? 0) - (float) ($inAgg->total_qty ?? 0);
+                $qtyPallet = max(0, $currentSohPallet + (int) ($outAgg->total_pallet ?? 0) - (int) ($inAgg->total_pallet ?? 0));
 
                 self::create([
-                    'barang_id' => $barangId,
-                    'tanggal'   => $date,
-                    'qty'       => $qty
+                    'barang_id'  => $barangId,
+                    'tanggal'    => $date,
+                    'qty'        => $qty,
+                    'qty_pallet' => $qtyPallet,
                 ]);
             }
         }

@@ -1618,14 +1618,18 @@ class MonitoringController extends Controller
                 'wrm_stock_by_date.tanggal',
                 'wrm_master_barang.mid',
                 'wrm_master_barang.id as barang_id',
-                'wrm_stock_by_date.qty'
+                'wrm_stock_by_date.qty',
+                'wrm_stock_by_date.qty_pallet'
             )
             ->get();
 
         // Group by tanggal and mid
         $stockMap = [];
         foreach ($stockRecords as $rec) {
-            $stockMap[$rec->tanggal][$rec->mid] = (float) $rec->qty;
+            $stockMap[$rec->tanggal][$rec->mid] = [
+                'qty'        => (float) $rec->qty,
+                'qty_pallet' => (int) ($rec->qty_pallet ?? 0),
+            ];
         }
 
         // Build row data
@@ -1634,29 +1638,40 @@ class MonitoringController extends Controller
         foreach ($items as $item) {
             $alias = 'mid_' . preg_replace('/[^a-zA-Z0-9_]/', '_', $item->mid);
             $pageTotals[$alias] = 0;
+            $pageTotals[$alias . '_pallet'] = 0;
         }
         $pageTotalQty = 0;
+        $pageTotalPallet = 0;
 
         foreach ($pagedDates as $date) {
             $row = [
                 'tanggal' => $date,
                 'formatted_tanggal' => Carbon::parse($date)->translatedFormat('d M Y'),
-                'total_qty' => 0
+                'total_qty' => 0,
+                'total_pallet' => 0,
             ];
 
             foreach ($items as $item) {
                 $alias = 'mid_' . preg_replace('/[^a-zA-Z0-9_]/', '_', $item->mid);
-                $qty = (float) ($stockMap[$date][$item->mid] ?? 0);
+                $cell = $stockMap[$date][$item->mid] ?? ['qty' => 0, 'qty_pallet' => 0];
+                $qty = (float) $cell['qty'];
+                $pal = (int) $cell['qty_pallet'];
+
                 $row[$alias] = $qty;
+                $row[$alias . '_pallet'] = $pal;
                 $row['total_qty'] += $qty;
+                $row['total_pallet'] += $pal;
 
                 $pageTotals[$alias] += $qty;
+                $pageTotals[$alias . '_pallet'] += $pal;
             }
 
             $pageTotalQty += $row['total_qty'];
+            $pageTotalPallet += $row['total_pallet'];
             $data[] = $row;
         }
         $pageTotals['total_qty'] = $pageTotalQty;
+        $pageTotals['total_pallet'] = $pageTotalPallet;
 
         return response()->json([
             'draw' => intval($request->draw),

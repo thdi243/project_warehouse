@@ -32,14 +32,14 @@ class SyncStockByDate extends Command
 
         try {
             if ($this->option('all')) {
-                $this->info('Reconstructing all historical records...');
+                $this->info('Reconstructing all historical records (qty & qty_pallet)...');
                 StockByDate::syncAllHistory();
-                $this->info('Successfully reconstructed all historical stock by date records.');
+                $this->info('Successfully reconstructed all historical stock by date records (qty & qty_pallet).');
             } else {
                 $date = $this->option('date') ?? now()->toDateString();
-                $this->info("Syncing stock by date for: {$date}");
+                $this->info("Syncing stock by date (qty & qty_pallet) for: {$date}");
                 $count = StockByDate::syncDailyStock($date);
-                $this->info("Successfully synced {$count} items for date {$date}.");
+                $this->info("Successfully synced {$count} items (qty & qty_pallet) for date {$date}.");
             }
 
             return Command::SUCCESS;
