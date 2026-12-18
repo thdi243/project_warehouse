@@ -29,9 +29,12 @@ use App\Http\Controllers\Vehicle\VehicleTrackingController;
 use App\Http\Controllers\Kempu\KempuQcController;
 use App\Http\Controllers\Kempu\KempuProduksiController;
 use App\Http\Controllers\Kempu\KempuEngController;
+use App\Http\Controllers\Maintenance\MtcSipilController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/mtc-sipil/approvers', [MtcSipilController::class, 'apiApprovers']);
 
 Route::prefix('dashboard')->group(function () {
     Route::get('/user', [BpsDashboardController::class, 'userDashboard']);

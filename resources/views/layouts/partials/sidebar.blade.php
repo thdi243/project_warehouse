@@ -55,6 +55,8 @@
                                 'pas-menu',
                                 'pas-kempu',
                                 'vehicle-monitoring-menu',
+                                'weekly-report',
+                                'mtc-sipil-menu',
                                 'master-wfg',
                                 'master-wsp',
                                 'master-wrm',
@@ -76,8 +78,11 @@
                                     'pas-menu',
                                     'pas-kempu',
                                     'vehicle-monitoring-menu',
+                                    'weekly-report',
+                                    'mtc-sipil-menu',
                                 ]))
                             <li class="menu-title"><span data-key="t-menu">Warehouse Menu</span></li>
+                            @include('layouts.partials.sidebar.weekly_report')
                             @include('layouts.partials.sidebar.vehicle_monitoring')
                             @include('layouts.partials.sidebar.tkbm')
                             @include('layouts.partials.sidebar.wsp')
@@ -87,6 +92,7 @@
                             @include('layouts.partials.sidebar.wpm')
                             @include('layouts.partials.sidebar.wcp')
                             @include('layouts.partials.sidebar.pas')
+                            @include('layouts.partials.sidebar.mtc_sipil')
                             {{-- @include('layouts.partials.sidebar.qc') --}}
                             {{-- @include('layouts.partials.sidebar.eng') --}}
                             {{-- @include('layouts.partials.sidebar.produksi') --}}
@@ -114,6 +120,7 @@
                         @include('layouts.partials.sidebar.dashboard')
 
                         <li class="menu-title"><span data-key="t-menu">Warehouse Menu</span></li>
+                        @include('layouts.partials.sidebar.weekly_report')
                         @include('layouts.partials.sidebar.vehicle_monitoring')
                         @include('layouts.partials.sidebar.tkbm')
                         @include('layouts.partials.sidebar.wsp')
@@ -123,6 +130,7 @@
                         @include('layouts.partials.sidebar.wpm')
                         @include('layouts.partials.sidebar.wcp')
                         @include('layouts.partials.sidebar.pas')
+                        @include('layouts.partials.sidebar.mtc_sipil')
                         {{-- @include('layouts.partials.sidebar.qc') --}}
                         {{-- @include('layouts.partials.sidebar.eng') --}}
                         {{-- @include('layouts.partials.sidebar.produksi') --}}

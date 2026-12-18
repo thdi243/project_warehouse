@@ -48,4 +48,10 @@ return [
         'url' => env('PRODUCTION_URL', 'http://10.11.10.130:8095'),
     ],
 
+    'engineering' => [
+        'url'     => env('ENGINEERING_API_URL', 'http://127.0.0.1:8000'),
+        'api_key' => env('ENGINEERING_MTC_API_KEY', ''),
+        'timeout' => (int) env('ENGINEERING_API_TIMEOUT', 15),
+    ],
+
 ];
