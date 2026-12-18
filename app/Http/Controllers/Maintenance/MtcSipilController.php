@@ -9,14 +9,49 @@ use App\Services\EngineeringMtcSipilService;
 use Illuminate\Http\Client\Response as HttpClientResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Str;
 
 class MtcSipilController extends Controller
 {
-    private const SOURCE_APP = 'warehouse';
-
     public function __construct(private EngineeringMtcSipilService $api)
     {
+    }
+
+    private function resolveDeptContext(?string $rawDept = null): array
+    {
+        $raw = $rawDept !== null ? $rawDept : (Auth::user()?->departemen ?? '');
+        $clean = strtolower(trim((string) $raw));
+
+        if (
+            in_array($clean, ['exp', 'expedisi', 'ekspedisi'], true)
+            || str_contains($clean, 'expedisi')
+            || str_contains($clean, 'ekspedisi')
+        ) {
+            return [
+                'source_app' => 'expedisi',
+                'dept'       => 'expedisi',
+                'label'      => 'Expedisi',
+                'aliases'    => ['exp', 'expedisi', 'ekspedisi'],
+            ];
+        }
+
+        if ($clean === '' || in_array($clean, ['wrh', 'warehouse', 'gudang', 'wh', 'it', 'ite'], true)) {
+            return [
+                'source_app' => 'warehouse',
+                'dept'       => 'warehouse',
+                'label'      => 'Warehouse',
+                'aliases'    => ['wrh', 'warehouse', 'gudang', 'wh'],
+            ];
+        }
+
+        return [
+            'source_app' => Str::slug($clean, '_'),
+            'dept'       => $clean,
+            'label'      => Str::title($clean),
+            'aliases'    => [$clean],
+        ];
     }
 
     private function jsonApiResponse(array $res, int $defaultStatus = 200)
@@ -31,8 +66,14 @@ class MtcSipilController extends Controller
         return response()->json($res, $httpStatus);
     }
 
-    private function getLocalApproversByPermission(string $permissionName, array $fallbackJabatans)
+    private function getLocalApproversByPermission(string $permissionName, array $fallbackJabatans, array $deptAliases = [])
     {
+        $applyDeptFilter = function ($query) use ($deptAliases) {
+            if (!empty($deptAliases)) {
+                $query->whereIn(DB::raw('LOWER(TRIM(COALESCE(departemen, "")))'), $deptAliases);
+            }
+        };
+
         $users = User::query()
             ->where(function ($q) {
                 $q->where('is_active', true)->orWhereNull('is_active');
@@ -44,6 +85,7 @@ class MtcSipilController extends Controller
                     $p->where('name', $permissionName);
                 });
             })
+            ->tap($applyDeptFilter)
             ->orderBy('nama_lengkap')
             ->orderBy('username')
             ->get(['id', 'username', 'nama_lengkap', 'jabatan', 'departemen']);
@@ -53,7 +95,7 @@ class MtcSipilController extends Controller
                 ->where(function ($q) {
                     $q->where('is_active', true)->orWhereNull('is_active');
                 })
-                ->whereRaw('LOWER(TRIM(COALESCE(departemen, ""))) IN ("warehouse", "wrh", "gudang", "wh")')
+                ->tap($applyDeptFilter)
                 ->whereIn('jabatan', $fallbackJabatans)
                 ->orderBy('nama_lengkap')
                 ->orderBy('username')
@@ -81,7 +123,7 @@ class MtcSipilController extends Controller
         return $user->hasPermission('super-admin') || $user->hasRole('super-admin') || ($user->is_admin ?? false);
     }
 
-    private function sendApprovalNotification(int $userId, int $mainId, ?string $area, ?string $tanggal): void
+    private function sendApprovalNotification(int $userId, int $mainId, ?string $area, ?string $tanggal, string $deptLabel = 'Warehouse'): void
     {
         if ($userId <= 0) {
             return;
@@ -92,7 +134,7 @@ class MtcSipilController extends Controller
             'user_id'         => $userId,
             'notifiable_type' => 'MtcSipilUser',
             'notifiable_id'   => $mainId,
-            'title'           => 'Approval Inspeksi Sipil (Warehouse)',
+            'title'           => "Approval Inspeksi Sipil ({$deptLabel})",
             'message'         => 'Inspeksi Sipil area ' . ($area ?: '-') . ' tanggal ' . $tglLabel . ' menunggu persetujuan Anda.',
             'url'             => route('mtc.sipil.approval.index'),
             'is_read'         => false,
@@ -103,18 +145,24 @@ class MtcSipilController extends Controller
 
     public function formIndex()
     {
-        return view('maintenance.sipil.form');
+        $ctx = $this->resolveDeptContext();
+        return view('maintenance.sipil.form', [
+            'deptLabel' => $ctx['label'],
+            'sourceApp' => $ctx['source_app'],
+        ]);
     }
 
     public function getConfig()
     {
-        $res = $this->api->getConfig(self::SOURCE_APP);
+        $ctx = $this->resolveDeptContext();
+        $res = $this->api->getConfig($ctx['dept']);
 
         if (!empty($res['status']) && isset($res['data'])) {
             $res['data']['approvers'] = [
-                'staff'      => $this->getLocalApproversByPermission('mtc-sipil-approval-staff', ['foreman', 'staff', 'operator']),
-                'supervisor' => $this->getLocalApproversByPermission('mtc-sipil-approval-supervisor', ['supervisor', 'dept_head']),
+                'staff'      => $this->getLocalApproversByPermission('mtc-sipil-approval-staff', ['foreman', 'staff', 'operator'], $ctx['aliases']),
+                'supervisor' => $this->getLocalApproversByPermission('mtc-sipil-approval-supervisor', ['supervisor', 'dept_head'], $ctx['aliases']),
             ];
+            $res['data']['dept_context'] = $ctx;
         }
 
         return $this->jsonApiResponse($res);
@@ -133,11 +181,13 @@ class MtcSipilController extends Controller
             }
         }
 
+        $ctx = $this->resolveDeptContext($request->query('dept'));
+
         return response()->json([
             'status' => true,
             'data'   => [
-                'staff'      => $this->getLocalApproversByPermission('mtc-sipil-approval-staff', ['foreman', 'staff', 'operator']),
-                'supervisor' => $this->getLocalApproversByPermission('mtc-sipil-approval-supervisor', ['supervisor', 'dept_head']),
+                'staff'      => $this->getLocalApproversByPermission('mtc-sipil-approval-staff', ['foreman', 'staff', 'operator'], $ctx['aliases']),
+                'supervisor' => $this->getLocalApproversByPermission('mtc-sipil-approval-supervisor', ['supervisor', 'dept_head'], $ctx['aliases']),
             ],
         ]);
     }
@@ -169,6 +219,7 @@ class MtcSipilController extends Controller
             ], 422);
         }
 
+        $ctx = $this->resolveDeptContext();
         $user = Auth::user();
         $staffUser = User::find($request->input('staff_id'));
         $spvUser = User::find($request->input('supervisor_id'));
@@ -182,7 +233,7 @@ class MtcSipilController extends Controller
             'departemen'        => $request->input('departemen'),
             'catatan'           => $request->input('catatan'),
             'checklists'        => $request->input('checklists'),
-            'source_app'        => self::SOURCE_APP,
+            'source_app'        => $ctx['source_app'],
             'submitted_by_id'   => $user->id,
             'submitted_by_name' => $user->nama_lengkap ?: $user->username,
             'external_approvers' => [
@@ -209,7 +260,8 @@ class MtcSipilController extends Controller
                 $nextApproverId,
                 (int) $res['data']['id'],
                 $request->input('area'),
-                $request->input('tanggal')
+                $request->input('tanggal'),
+                $ctx['label']
             );
         }
 
@@ -220,13 +272,18 @@ class MtcSipilController extends Controller
 
     public function dataIndex()
     {
-        return view('maintenance.sipil.data');
+        $ctx = $this->resolveDeptContext();
+        return view('maintenance.sipil.data', [
+            'deptLabel' => $ctx['label'],
+            'sourceApp' => $ctx['source_app'],
+        ]);
     }
 
     public function getData(Request $request)
     {
+        $ctx = $this->resolveDeptContext();
         $filters = array_filter([
-            'source_app' => self::SOURCE_APP,
+            'source_app' => $ctx['source_app'],
             'start_date' => $request->query('start_date'),
             'end_date'   => $request->query('end_date'),
             'area'       => $request->query('area'),
@@ -248,6 +305,7 @@ class MtcSipilController extends Controller
 
     public function update(Request $request, $id)
     {
+        $ctx = $this->resolveDeptContext();
         $payload = $request->only([
             'tanggal',
             'waktu_mulai',
@@ -258,7 +316,7 @@ class MtcSipilController extends Controller
             'catatan',
             'checklists',
         ]);
-        $payload['source_app'] = self::SOURCE_APP;
+        $payload['source_app'] = $ctx['source_app'];
 
         $res = $this->api->update((int) $id, $payload);
         return $this->jsonApiResponse($res);
@@ -266,7 +324,8 @@ class MtcSipilController extends Controller
 
     public function destroy($id)
     {
-        $res = $this->api->delete((int) $id, self::SOURCE_APP);
+        $ctx = $this->resolveDeptContext();
+        $res = $this->api->delete((int) $id, $ctx['source_app']);
         return $this->jsonApiResponse($res);
     }
 
@@ -304,14 +363,19 @@ class MtcSipilController extends Controller
 
     public function approvalIndex()
     {
-        return view('maintenance.sipil.approval');
+        $ctx = $this->resolveDeptContext();
+        return view('maintenance.sipil.approval', [
+            'deptLabel' => $ctx['label'],
+            'sourceApp' => $ctx['source_app'],
+        ]);
     }
 
     public function approvalData(Request $request)
     {
+        $ctx = $this->resolveDeptContext();
         $isAdmin = $this->isSipilAdmin();
         $params = [
-            'source_app' => self::SOURCE_APP,
+            'source_app' => $ctx['source_app'],
             'status'     => $request->query('status', 'pending'),
             'is_admin'   => $isAdmin ? 1 : 0,
         ];
@@ -330,9 +394,10 @@ class MtcSipilController extends Controller
 
     public function approve(Request $request, $id)
     {
+        $ctx = $this->resolveDeptContext();
         $user = Auth::user();
         $res = $this->api->approve((int) $id, [
-            'source_app'    => self::SOURCE_APP,
+            'source_app'    => $ctx['source_app'],
             'approver_id'   => $user->id,
             'approver_name' => $user->nama_lengkap ?: $user->username,
             'is_admin'      => $this->isSipilAdmin(),
@@ -345,7 +410,8 @@ class MtcSipilController extends Controller
                     (int) $next['external_approver_id'],
                     (int) ($next['mtc_main_id'] ?? 0),
                     $next['area'] ?? null,
-                    $next['tanggal'] ?? null
+                    $next['tanggal'] ?? null,
+                    $ctx['label']
                 );
             }
         }
@@ -366,9 +432,10 @@ class MtcSipilController extends Controller
             ], 422);
         }
 
+        $ctx = $this->resolveDeptContext();
         $user = Auth::user();
         $res = $this->api->reject((int) $id, [
-            'source_app'    => self::SOURCE_APP,
+            'source_app'    => $ctx['source_app'],
             'approver_id'   => $user->id,
             'approver_name' => $user->nama_lengkap ?: $user->username,
             'catatan'       => $request->input('catatan'),
@@ -392,9 +459,10 @@ class MtcSipilController extends Controller
             ], 422);
         }
 
+        $ctx = $this->resolveDeptContext();
         $user = Auth::user();
         $res = $this->api->massApprove([
-            'source_app'    => self::SOURCE_APP,
+            'source_app'    => $ctx['source_app'],
             'approver_id'   => $user->id,
             'approver_name' => $user->nama_lengkap ?: $user->username,
             'ids'           => $request->input('ids'),
@@ -408,7 +476,8 @@ class MtcSipilController extends Controller
                         (int) $next['external_approver_id'],
                         (int) ($next['mtc_main_id'] ?? 0),
                         $next['area'] ?? null,
-                        $next['tanggal'] ?? null
+                        $next['tanggal'] ?? null,
+                        $ctx['label']
                     );
                 }
             }
@@ -432,9 +501,10 @@ class MtcSipilController extends Controller
             ], 422);
         }
 
+        $ctx = $this->resolveDeptContext();
         $user = Auth::user();
         $res = $this->api->massReject([
-            'source_app'    => self::SOURCE_APP,
+            'source_app'    => $ctx['source_app'],
             'approver_id'   => $user->id,
             'approver_name' => $user->nama_lengkap ?: $user->username,
             'ids'           => $request->input('ids'),

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Data Inspeksi Sipil (Warehouse)')
+@section('title', 'Data Inspeksi Sipil (' . ($deptLabel ?? 'Warehouse') . ')')
 
 @section('styles')
     <style>
@@ -54,9 +54,9 @@
             <div class="card card-soft shadow-sm">
                 <div class="card-header d-flex align-items-center justify-content-between flex-wrap gap-2">
                     <div>
-                        <h4 class="fw-bold mb-1">Data Inspeksi Sipil (Warehouse)</h4>
+                        <h4 class="fw-bold mb-1">Data Inspeksi Sipil ({{ $deptLabel ?? 'Warehouse' }})</h4>
                         <div class="text-muted small">Daftar laporan inspeksi kondisi bangunan &amp; fasilitas area
-                            Warehouse</div>
+                            {{ $deptLabel ?? 'Warehouse' }}</div>
                     </div>
                     <div class="d-flex gap-2">
                         @can('permission', 'mtc-sipil-approval')
@@ -550,7 +550,7 @@
                     $('#editWaktuSelesai').val((d.waktu_selesai || '').slice(0, 5));
                     $('#editArea').val(d.area || '');
                     $('#editLokasi').val(d.lokasi || '');
-                    $('#editDepartemen').val(d.departemen || 'Warehouse');
+                    $('#editDepartemen').val(d.departemen || @json($deptLabel ?? 'Warehouse'));
                     $('#editCatatan').val(d.catatan || '');
 
                     const results = d.checklist_results || d.checklistResults || [];

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Approval Inspeksi Sipil (Warehouse)')
+@section('title', 'Approval Inspeksi Sipil (' . ($deptLabel ?? 'Warehouse') . ')')
 
 @section('styles')
     <style>
@@ -32,8 +32,8 @@
             <div class="card card-soft shadow-sm">
                 <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
                     <div>
-                        <h4 class="fw-bold mb-1">Approval Inspeksi Sipil (Warehouse)</h4>
-                        <p class="text-muted small mb-0">Daftar laporan inspeksi sipil area Warehouse yang menunggu
+                        <h4 class="fw-bold mb-1">Approval Inspeksi Sipil ({{ $deptLabel ?? 'Warehouse' }})</h4>
+                        <p class="text-muted small mb-0">Daftar laporan inspeksi sipil area {{ $deptLabel ?? 'Warehouse' }} yang menunggu
                             persetujuan Anda</p>
                     </div>
                     <div class="btn-group" role="group">

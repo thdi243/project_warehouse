@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Form Inspeksi Sipil (Warehouse)')
+@section('title', 'Form Inspeksi Sipil (' . ($deptLabel ?? 'Warehouse') . ')')
 
 @section('styles')
     <style>
@@ -99,7 +99,7 @@
             <div class="row">
                 <div class="col-12">
                     <div class="page-title-box d-sm-flex align-items-center justify-content-between">
-                        <h4 class="mb-sm-0 font-size-18">Form Inspeksi Sipil (Area Warehouse)</h4>
+                        <h4 class="mb-sm-0 font-size-18">Form Inspeksi Sipil (Area {{ $deptLabel ?? 'Warehouse' }})</h4>
                         <div class="page-title-right">
                             <ol class="breadcrumb m-0">
                                 <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
@@ -176,7 +176,7 @@
                             <div class="col-lg-2 col-md-4 col-sm-6">
                                 <label class="form-label fw-semibold">Departemen <span class="text-danger">*</span></label>
                                 <input type="text" id="suDepartemen" name="departemen" class="form-control"
-                                    value="Warehouse" required readonly>
+                                    value="{{ $deptLabel ?? 'Warehouse' }}" required readonly>
                             </div>
                         </div>
 
@@ -231,24 +231,24 @@
             <div class="modal-content border-0 shadow">
                 <div class="modal-header border-bottom">
                     <div>
-                        <h5 class="modal-title fw-bold mb-0">Konfirmasi Approver Warehouse</h5>
-                        <small class="text-muted">Pilih Staff &amp; Supervisor Warehouse untuk persetujuan laporan</small>
+                        <h5 class="modal-title fw-bold mb-0">Konfirmasi Approver {{ $deptLabel ?? 'Warehouse' }}</h5>
+                        <small class="text-muted">Pilih Staff &amp; Supervisor {{ $deptLabel ?? 'Warehouse' }} untuk persetujuan laporan</small>
                     </div>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body">
                     <div class="mb-3">
-                        <label class="form-label fw-semibold">Diperiksa Oleh (Staff / Foreman Warehouse) <span
+                        <label class="form-label fw-semibold">Diperiksa Oleh (Staff / Foreman {{ $deptLabel ?? 'Warehouse' }}) <span
                                 class="text-danger">*</span></label>
                         <select class="form-select" id="suStaffDropdown">
-                            <option value="">Pilih Staff Warehouse...</option>
+                            <option value="">Pilih Staff {{ $deptLabel ?? 'Warehouse' }}...</option>
                         </select>
                     </div>
                     <div class="mb-2">
-                        <label class="form-label fw-semibold">Diketahui Oleh (Supervisor Warehouse) <span
+                        <label class="form-label fw-semibold">Diketahui Oleh (Supervisor {{ $deptLabel ?? 'Warehouse' }}) <span
                                 class="text-danger">*</span></label>
                         <select class="form-select" id="suSupervisorDropdown">
-                            <option value="">Pilih Supervisor Warehouse...</option>
+                            <option value="">Pilih Supervisor {{ $deptLabel ?? 'Warehouse' }}...</option>
                         </select>
                     </div>
                 </div>
@@ -267,6 +267,7 @@
 @section('scripts')
     <script>
         $(document).ready(function() {
+            const DEFAULT_DEPT_LABEL = @json($deptLabel ?? 'Warehouse');
             const ROUTES = {
                 config: "{{ route('mtc.sipil.config') }}",
                 store: "{{ route('mtc.sipil.store') }}",
@@ -344,7 +345,7 @@
 
                 if (!areas.length) {
                     $area.append(
-                        '<option value="" disabled>Tidak ada area Sipil untuk Warehouse di master Engineering</option>'
+                        `<option value="" disabled>Tidak ada area Sipil untuk ${escapeHtml(DEFAULT_DEPT_LABEL)} di master Engineering</option>`
                     );
                 } else {
                     areas.forEach(a => {
@@ -369,14 +370,14 @@
 
             function populateApprovers(approvers) {
                 const $staff = $('#suStaffDropdown');
-                $staff.empty().append('<option value="">-- Pilih Staff Warehouse --</option>');
+                $staff.empty().append(`<option value="">-- Pilih Staff ${escapeHtml(DEFAULT_DEPT_LABEL)} --</option>`);
                 (approvers.staff || []).forEach(u => {
                     const label = u.nama_lengkap ? `${u.nama_lengkap} (${u.username})` : u.username;
                     $staff.append(`<option value="${u.id}">${escapeHtml(label)}</option>`);
                 });
 
                 const $spv = $('#suSupervisorDropdown');
-                $spv.empty().append('<option value="">-- Pilih Supervisor Warehouse --</option>');
+                $spv.empty().append(`<option value="">-- Pilih Supervisor ${escapeHtml(DEFAULT_DEPT_LABEL)} --</option>`);
                 (approvers.supervisor || []).forEach(u => {
                     const label = u.nama_lengkap ? `${u.nama_lengkap} (${u.username})` : u.username;
                     $spv.append(`<option value="${u.id}">${escapeHtml(label)}</option>`);
@@ -456,7 +457,7 @@
                 const info = areaMap[areaName];
                 if (info) {
                     $('#suLokasi').val(info.lokasi || '');
-                    $('#suDepartemen').val(info.dept || 'Warehouse');
+                    $('#suDepartemen').val(info.dept || DEFAULT_DEPT_LABEL);
                 } else {
                     $('#suLokasi').val('');
                 }
@@ -514,7 +515,7 @@
             $('#btnResetForm').on('click', function() {
                 $('#formSipilUser')[0].reset();
                 $('#suArea').val('').trigger('change');
-                $('#suDepartemen').val('Warehouse');
+                $('#suDepartemen').val(DEFAULT_DEPT_LABEL);
                 $('.su-item-card').removeClass('is-ok is-ng is-invalid-card');
                 $('.su-status-radio').prop('checked', false).data('waschecked', false);
                 $('.su-ket-input').val('').removeClass('is-invalid').prop('required', false);
