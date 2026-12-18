@@ -34,6 +34,15 @@
                         </a>
                     </li>
                 @endcan
+                @can('permission', 'mtc-sipil-agenda')
+                    <li class="nav-item">
+                        <a href="{{ route('mtc.sipil.agenda.index') }}"
+                            class="nav-link {{ request()->routeIs('mtc.sipil.agenda.*') ? 'active' : '' }}"
+                            data-key="t-mtc-sipil-agenda">
+                            <i class="bx bx-git-commit fs-12"></i> Agenda Sipil
+                        </a>
+                    </li>
+                @endcan
             </ul>
         </div>
     </li>

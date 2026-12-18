@@ -152,6 +152,31 @@ class MtcSipilController extends Controller
         ]);
     }
 
+    // ==================== AGENDA ====================
+
+    public function agendaIndex()
+    {
+        $ctx = $this->resolveDeptContext();
+        return view('maintenance.sipil.agenda', [
+            'deptLabel' => $ctx['label'],
+            'sourceApp' => $ctx['source_app'],
+        ]);
+    }
+
+    public function agendaData(Request $request)
+    {
+        $ctx = $this->resolveDeptContext();
+        $params = array_filter([
+            'dept'   => $ctx['dept'],
+            'tahun'  => $request->query('tahun', now()->year),
+            'bulan'  => $request->query('bulan', 'all'),
+            'search' => $request->query('search'),
+        ], fn($v) => $v !== null && $v !== '');
+
+        $res = $this->api->getAgenda($params);
+        return $this->jsonApiResponse($res);
+    }
+
     public function getConfig()
     {
         $ctx = $this->resolveDeptContext();

@@ -77,6 +77,16 @@ class EngineeringMtcSipilService
         }
     }
 
+    public function getAgenda(array $params): array
+    {
+        try {
+            $response = $this->client()->get($this->endpoint('agenda'), $params);
+            return $this->formatResponse($response);
+        } catch (ConnectionException|\Throwable $e) {
+            return $this->handleException($e, 'getAgenda');
+        }
+    }
+
     public function store(array $payload): array
     {
         try {

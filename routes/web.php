@@ -122,6 +122,11 @@ Route::middleware('auth')->group(function () {
             Route::post('/store', [MtcSipilController::class, 'store'])->name('store');
         });
 
+        Route::middleware(['permission:mtc-sipil-agenda'])->group(function () {
+            Route::get('/agenda', [MtcSipilController::class, 'agendaIndex'])->name('agenda.index');
+            Route::get('/agenda/data', [MtcSipilController::class, 'agendaData'])->name('agenda.data');
+        });
+
         Route::middleware(['permission:mtc-sipil-data'])->group(function () {
             Route::get('/data', [MtcSipilController::class, 'dataIndex'])->name('data.index');
             Route::get('/data/list', [MtcSipilController::class, 'getData'])->name('data.list');
