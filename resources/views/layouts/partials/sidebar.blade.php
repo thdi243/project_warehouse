@@ -82,7 +82,7 @@
                                     'mtc-sipil-menu',
                                 ]))
                             <li class="menu-title"><span data-key="t-menu">Warehouse Menu</span></li>
-                            @include('layouts.partials.sidebar.weekly_report')
+                            {{-- @include('layouts.partials.sidebar.weekly_report') --}}
                             @include('layouts.partials.sidebar.vehicle_monitoring')
                             @include('layouts.partials.sidebar.tkbm')
                             @include('layouts.partials.sidebar.wsp')
@@ -120,7 +120,7 @@
                         @include('layouts.partials.sidebar.dashboard')
 
                         <li class="menu-title"><span data-key="t-menu">Warehouse Menu</span></li>
-                        @include('layouts.partials.sidebar.weekly_report')
+                        {{-- @include('layouts.partials.sidebar.weekly_report') --}}
                         @include('layouts.partials.sidebar.vehicle_monitoring')
                         @include('layouts.partials.sidebar.tkbm')
                         @include('layouts.partials.sidebar.wsp')
