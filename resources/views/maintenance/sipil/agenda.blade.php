@@ -20,24 +20,46 @@
             overflow-x: auto;
         }
 
+        .ag-matrix-table {
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
         .ag-matrix-table th,
         .ag-matrix-table td {
             vertical-align: middle;
             font-size: 0.85rem;
         }
 
-        .ag-sticky-col {
+        .ag-matrix-table .ag-sticky-col {
             position: sticky;
             left: 0;
-            z-index: 2;
-            background: var(--vz-card-bg-custom, #fff);
+            z-index: 4;
+            background-color: #ffffff !important;
             min-width: 210px;
-            box-shadow: 2px 0 6px rgba(15, 23, 42, 0.04);
+            border-right: 1px solid rgba(148, 163, 184, 0.35);
+            box-shadow: 2px 0 6px rgba(15, 23, 42, 0.06);
+        }
+
+        .ag-matrix-table tbody tr:hover .ag-sticky-col {
+            background-color: #f8fafc !important;
         }
 
         .ag-matrix-table thead .ag-sticky-col {
-            z-index: 3;
-            background: var(--vz-light, #f8fafc);
+            z-index: 5;
+            background-color: #f3f6f9 !important;
+        }
+
+        [data-layout-mode="dark"] .ag-matrix-table .ag-sticky-col {
+            background-color: #212529 !important;
+        }
+
+        [data-layout-mode="dark"] .ag-matrix-table tbody tr:hover .ag-sticky-col {
+            background-color: #2a2f34 !important;
+        }
+
+        [data-layout-mode="dark"] .ag-matrix-table thead .ag-sticky-col {
+            background-color: #282c31 !important;
         }
 
         .ag-pill {
