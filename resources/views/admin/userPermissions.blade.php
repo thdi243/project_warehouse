@@ -45,9 +45,11 @@
             align-items: center;
             justify-content: space-between;
         }
+
         .permission-section:first-of-type .permission-section-header {
             margin-top: 0.5rem;
         }
+
         .permission-item {
             transition: all 0.2s;
             padding: 10px;
@@ -55,10 +57,12 @@
             border: 1px solid transparent;
             height: 100%;
         }
+
         .permission-item:hover {
             background-color: #f3f6f9;
             border-color: #e2e8f0;
         }
+
         .cursor-pointer {
             cursor: pointer;
         }
@@ -68,9 +72,20 @@
 @section('content')
     <div class="page-content">
         <div class="container-fluid">
-
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h4 class="mb-0">Manajemen User & Permission</h4>
+            <!-- Breadcrumb & Header -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="page-title-box d-sm-flex align-items-center justify-content-between">
+                        <h4 class="mb-sm-0 font-size-18">Manajemen User Permission</h4>
+                        <div class="page-title-right">
+                            <ol class="breadcrumb m-0">
+                                <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
+                                <li class="breadcrumb-item">Admin</li>
+                                <li class="breadcrumb-item active">Manajemen User Permission</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             @if (session('success'))
@@ -82,7 +97,7 @@
 
             <!-- Daftar User -->
             <div class="card shadow-sm">
-                <div class="card-header bg-light d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-3">
                     <h5 class="mb-0">Daftar User</h5>
 
                     <!-- Search Bar -->
@@ -379,7 +394,8 @@
                     let checkboxesHtml = '';
                     // Define display names for sections if needed, or just format the string
                     const formatSection = (str) => {
-                        return str.split('_').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
+                        return str.split('_').map(word => word.charAt(0).toUpperCase() + word
+                            .slice(1)).join(' ');
                     };
 
                     for (const section in grouped) {
@@ -393,17 +409,17 @@
                                     ${grouped[section].map(perm => {
                                         let checked = perm.checked ? 'checked' : '';
                                         return `
-                                            <div class="col-md-6 col-lg-4 mb-2 permission-item-container">
-                                                <div class="form-check permission-item">
-                                                    <input class="form-check-input mt-2" type="checkbox" name="permissions[]" 
-                                                           value="${perm.id}" id="perm-${perm.id}" ${checked}>
-                                                    <label class="form-check-label cursor-pointer w-100 ms-1" for="perm-${perm.id}">
-                                                        <div class="fw-semibold text-dark mb-0" style="font-size: 0.85rem;">${perm.name}</div>
-                                                        <div class="text-muted small lh-sm" style="font-size: 0.75rem;">${perm.description || 'No description'}</div>
-                                                    </label>
-                                                </div>
-                                            </div>
-                                        `;
+                                                    <div class="col-md-6 col-lg-4 mb-2 permission-item-container">
+                                                        <div class="form-check permission-item">
+                                                            <input class="form-check-input mt-2" type="checkbox" name="permissions[]" 
+                                                                   value="${perm.id}" id="perm-${perm.id}" ${checked}>
+                                                            <label class="form-check-label cursor-pointer w-100 ms-1" for="perm-${perm.id}">
+                                                                <div class="fw-semibold text-dark mb-0" style="font-size: 0.85rem;">${perm.name}</div>
+                                                                <div class="text-muted small lh-sm" style="font-size: 0.75rem;">${perm.description || 'No description'}</div>
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                `;
                                     }).join('')}
                                 </div>
                             </div>
@@ -426,14 +442,15 @@
                     $('.permission-section').each(function() {
                         let hasVisible = false;
                         let sectionEl = $(this);
-                        
+
                         sectionEl.find('.permission-item-container').each(function() {
-                            let itemLabel = $(this).find('label').text().toLowerCase();
+                            let itemLabel = $(this).find('label').text()
+                                .toLowerCase();
                             let isMatch = itemLabel.includes(val);
                             $(this).toggle(isMatch);
                             if (isMatch) hasVisible = true;
                         });
-                        
+
                         // Toggle section visibility based on whether it has matching items
                         sectionEl.toggle(hasVisible);
                     });

@@ -11,7 +11,26 @@ class PermissionController extends Controller
 {
     public function index()
     {
-        return view('admin.permissions');
+        $defaultSections = [
+            'warehouse_raw_material',
+            'warehouse_finish_goods',
+            'warehouse_sparepart',
+            'warehouse_co_product',
+            'warehouse_packaging_material',
+        ];
+
+        $dbSections = Permission::whereNotNull('section')
+            ->where('section', '!=', '')
+            ->distinct()
+            ->orderBy('section')
+            ->pluck('section')
+            ->toArray();
+
+        $sections = collect(array_merge($defaultSections, $dbSections))
+            ->unique()
+            ->values();
+
+        return view('admin.permissions', compact('sections'));
     }
 
     public function store(Request $request)
@@ -32,9 +51,10 @@ class PermissionController extends Controller
 
     public function data(Request $request)
     {
-        $perPage = $request->input('per_page', 15);
+        $perPage = max(10, min(100, (int) $request->input('per_page', 15)));
         $page = $request->input('page', 1);
         $search = $request->input('search');
+        $section = $request->input('section');
 
         $query = Permission::query();
 
@@ -44,6 +64,14 @@ class PermissionController extends Controller
                   ->orWhere('section', 'like', '%' . $search . '%')
                   ->orWhere('description', 'like', '%' . $search . '%');
             });
+        }
+
+        if ($section === '__empty__') {
+            $query->where(function ($q) {
+                $q->whereNull('section')->orWhere('section', '');
+            });
+        } elseif (!empty($section)) {
+            $query->where('section', $section);
         }
 
         $permissions = $query->latest()->paginate($perPage, ['*'], 'page', $page)->withQueryString();
@@ -69,7 +97,7 @@ class PermissionController extends Controller
     {
         $request->validate([
             'name'        => 'required|max:100|unique:permissions,name,' . $permission->id,
-            'section'     => 'required|max:100',
+            'section'     => 'nullable|max:100',
             'description' => 'nullable|max:255',
         ]);
 

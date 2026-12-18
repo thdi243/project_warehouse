@@ -1,23 +1,95 @@
 @extends('layouts.app')
 
+@section('styles')
+    <style>
+        .select2-container--default .select2-selection--single {
+            min-height: 38px;
+            border: 1px solid #ced4da;
+            border-radius: 0.375rem;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            line-height: 36px;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 36px;
+        }
+    </style>
+@endsection
+
 @section('content')
     <div class="page-content">
         <div class="container-fluid">
-
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <h4 class="mb-0">Manajemen Permission</h4>
-                <button id="btn-add-new" class="btn btn-primary">+ Tambah Permission Baru</button>
+            <!-- Breadcrumb & Header -->
+            <div class="row">
+                <div class="col-12">
+                    <div class="page-title-box d-sm-flex align-items-center justify-content-between">
+                        <h4 class="mb-sm-0 font-size-18">Manajemen Permission</h4>
+                        <div class="page-title-right">
+                            <ol class="breadcrumb m-0">
+                                <li class="breadcrumb-item"><a href="{{ route('dashboard') }}">Dashboard</a></li>
+                                <li class="breadcrumb-item">Admin</li>
+                                <li class="breadcrumb-item active">Manajemen Permission</li>
+                            </ol>
+                        </div>
+                    </div>
+                </div>
             </div>
-
             <!-- Tabel Daftar -->
             <div class="card shadow-sm border-0">
-                <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                    <h5 class="mb-0">Daftar Permission</h5>
-                    <div class="d-flex align-items-center gap-3">
-                        <div id="table-loading" class="spinner-border spinner-border-sm text-primary d-none" role="status">
+                <div
+                    class="card-header bg-white border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2 py-3">
+                    <div class="d-flex align-items-center gap-2">
+                        <h5 class="card-title mb-0 fw-semibold">Daftar Permission</h5>
+                        <span class="badge badge-soft-primary text-primary rounded-pill" id="total-badge">0</span>
+                        <div id="table-loading" class="spinner-border spinner-border-sm text-primary d-none ms-1"
+                            role="status">
                             <span class="visually-hidden">Memuat...</span>
                         </div>
-                        <input type="text" id="search-input" class="form-control form-control-sm" placeholder="Cari permission..." style="width: 250px;">
+                    </div>
+                    <button id="btn-add-new" class="btn btn-primary px-3">
+                        <i class="ri-add-line align-bottom me-1"></i> Add Permission
+                    </button>
+                </div>
+
+                <!-- Filter & Search Bar -->
+                <div class="card-body border-bottom bg-light-subtle py-3">
+                    <div class="row g-2 align-items-center">
+                        <div class="col-md-5 col-sm-12">
+                            <div class="input-group">
+                                <span class="input-group-text bg-white border-end-0 text-muted">
+                                    <i class="ri-search-line"></i>
+                                </span>
+                                <input type="text" id="search-input" class="form-control border-start-0"
+                                    placeholder="Cari nama permission, section, atau deskripsi...">
+                            </div>
+                        </div>
+                        <div class="col-md-4 col-sm-7">
+                            <select id="filter-section" class="form-select">
+                                <option value="">Semua Section</option>
+                                @foreach ($sections ?? [] as $sec)
+                                    <option value="{{ $sec }}">
+                                        {{ str_contains($sec, '_') ? Str::title(str_replace('_', ' ', $sec)) : $sec }}
+                                    </option>
+                                @endforeach
+                                <option value="__empty__">(Tanpa Section)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2 col-sm-3">
+                            <select id="per-page" class="form-select">
+                                <option value="15" selected>15 / hal</option>
+                                <option value="25">25 / hal</option>
+                                <option value="50">50 / hal</option>
+                                <option value="100">100 / hal</option>
+                            </select>
+                        </div>
+                        <div class="col-md-1 col-sm-2">
+                            <button type="button" id="btn-reset-filter" class="btn btn-outline-secondary w-100"
+                                title="Reset Filter">
+                                <i class="ri-refresh-line"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 
@@ -37,7 +109,7 @@
                             <tbody id="permission-tbody">
                                 <!-- Data dimuat via AJAX -->
                                 <tr>
-                                    <td colspan="5" class="text-center py-4 text-muted">Memuat data...</td>
+                                    <td colspan="6" class="text-center py-4 text-muted">Memuat data...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -71,7 +143,8 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label">Nama Permission <span class="text-danger">*</span></label>
-                                <input type="text" name="name" id="name" class="form-control" required autofocus>
+                                <input type="text" name="name" id="name" class="form-control" required
+                                    autofocus>
                                 <div class="invalid-feedback" id="name-error"></div>
                                 <small class="text-muted d-block">(unik, lowercase-with-dash)</small>
                             </div>
@@ -79,13 +152,15 @@
                             <div class="col-md-6">
                                 <label class="form-label">Section</label>
                                 <select name="section" id="section" class="form-select">
-                                    <option value="">Pilih Section</option>
-                                    <option value="warehouse_raw_material">Warehouse Raw Material</option>
-                                    <option value="warehouse_finish_goods">Warehouse Finish Goods</option>
-                                    <option value="warehouse_sparepart">Warehouse Sparepart</option>
-                                    <option value="warehouse_co_product">Warehouse Co Product</option>
-                                    <option value="warehouse_packaging_material">Warehouse Packaging Material</option>
+                                    <option value=""></option>
+                                    @foreach ($sections ?? [] as $sec)
+                                        <option value="{{ $sec }}">
+                                            {{ str_contains($sec, '_') ? Str::title(str_replace('_', ' ', $sec)) : $sec }}
+                                        </option>
+                                    @endforeach
                                 </select>
+                                <small class="text-muted d-block">Pilih section yang ada atau ketik nama baru lalu tekan
+                                    Enter</small>
                                 <div class="invalid-feedback" id="section-error"></div>
                             </div>
 
@@ -115,6 +190,16 @@
         $(document).ready(function() {
             let currentPage = 1;
 
+            if ($.fn.select2) {
+                $('#section').select2({
+                    dropdownParent: $('#permissionModal'),
+                    placeholder: 'Pilih atau ketik section baru...',
+                    allowClear: true,
+                    tags: true,
+                    width: '100%'
+                });
+            }
+
             loadTable();
 
             let searchTimeout = null;
@@ -125,27 +210,47 @@
                 }, 300);
             });
 
+            $('#filter-section, #per-page').on('change', function() {
+                loadTable(1);
+            });
+
+            $('#btn-reset-filter').on('click', function() {
+                $('#search-input').val('');
+                $('#filter-section').val('');
+                $('#per-page').val('15');
+                loadTable(1);
+            });
+
             function loadTable(page = 1) {
                 currentPage = page;
                 $('#table-loading').removeClass('d-none');
 
-                let search = $('#search-input').val() || '';
-                let url = "{{ route('admin.permissions.data') }}?page=" + page + "&search=" + encodeURIComponent(search);
+                let params = $.param({
+                    page: page,
+                    search: $('#search-input').val() || '',
+                    section: $('#filter-section').val() || '',
+                    per_page: $('#per-page').val() || 15
+                });
+                let url = "{{ route('admin.permissions.data') }}?" + params;
 
                 $.get(url, function(response) {
                     let tbody = $('#permission-tbody');
                     tbody.empty();
+                    $('#total-badge').text(response.total ?? 0);
 
                     if (response.data && Array.isArray(response.data) && response.data.length > 0) {
                         response.data.forEach(function(item, index) {
                             let globalIndex = index + 1 + (response.current_page - 1) * response
                                 .per_page;
+                            let sectionBadge = item.section ?
+                                `<span class="badge bg-info-subtle text-info">${item.section}</span>` :
+                                '<span class="text-muted">-</span>';
 
                             let row = `
                                 <tr data-id="${item.id}">
                                     <td class="text-center">${globalIndex}</td>
                                     <td><code>${item.name}</code></td>
-                                    <td>${item.section || '-'}</td>
+                                    <td>${sectionBadge}</td>
                                     <td>${item.description || '-'}</td>
                                     <td>${new Date(item.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })}</td>
                                     <td class="text-center">
@@ -158,7 +263,7 @@
                         });
                     } else {
                         tbody.html(
-                            '<tr><td colspan="5" class="text-center py-4 text-muted">Tidak ada data permission.</td></tr>'
+                            '<tr><td colspan="6" class="text-center py-4 text-muted">Tidak ada data permission.</td></tr>'
                         );
                     }
 
@@ -170,7 +275,7 @@
                 }).fail(function(xhr, status, error) {
                     console.log(xhr.responseText); // debug kalau error
                     $('#permission-tbody').html(
-                        '<tr><td colspan="5" class="text-center py-4 text-danger">Gagal memuat data.</td></tr>'
+                        '<tr><td colspan="6" class="text-center py-4 text-danger">Gagal memuat data.</td></tr>'
                     );
                     $('#table-loading').addClass('d-none');
                     Swal.fire('Error', 'Gagal memuat data tabel', 'error');
@@ -191,6 +296,7 @@
             function resetForm() {
                 $('#permission-form')[0].reset();
                 $('#permission_id, #form_method').val('');
+                $('#section').val('').trigger('change');
                 $('#permissionModalLabel').text('Tambah Permission Baru');
                 $('#btn-submit').text('Simpan');
                 $('.invalid-feedback').text('').removeClass('d-block');
@@ -205,6 +311,8 @@
             // Submit form via AJAX
             $('#permission-form').submit(function(e) {
                 e.preventDefault();
+                $('.invalid-feedback').text('').removeClass('d-block');
+
                 $('#loading').removeClass('d-none');
                 $('#btn-submit').prop('disabled', true);
 
@@ -213,13 +321,10 @@
                     "{{ route('admin.permissions.update', ':id') }}".replace(':id', id) :
                     "{{ route('admin.permissions.store') }}";
 
-                // Selalu pakai POST, spoof dengan _method
-                let ajaxMethod = 'POST';
-
                 $.ajax({
                     url: url,
-                    method: ajaxMethod,
-                    data: $(this).serialize(), // sudah include _token & _method
+                    method: 'POST',
+                    data: $(this).serialize(),
                     success: function(res) {
                         Swal.fire({
                             title: 'Sukses!',
@@ -230,7 +335,7 @@
                         });
                         $('#permissionModal').modal('hide');
                         loadTable(id ? currentPage :
-                        1); // Stay on page if update, go to 1 if new
+                            1); // Stay on page if update, go to 1 if new
                     },
                     error: function(xhr) {
                         let errors = xhr.responseJSON?.errors || {};
@@ -255,7 +360,11 @@
                     $('#permission_id').val(data.id);
                     $('#form_method').val('PUT');
                     $('#name').val(data.name);
-                    $('#section').val(data.section);
+                    if (data.section && $('#section option[value="' + data.section.replace(/"/g,
+                            '\\"') + '"]').length === 0) {
+                        $('#section').append(new Option(data.section, data.section, true, true));
+                    }
+                    $('#section').val(data.section || '').trigger('change');
                     $('#description').val(data.description);
                     $('#permissionModalLabel').text('Edit Permission: ' + data.name);
                     $('#btn-submit').text('Update');
