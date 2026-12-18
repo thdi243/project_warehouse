@@ -361,7 +361,7 @@ class WeeklyReportController extends Controller
         $mpTotalDefault    = max(1, $mpBas + $mpSmu);
         $mpBasDefault      = max(1, $mpBas);
         $targetBoxPerMpBas = (float) ($target->target_box_per_mp_bas ?? 3600);
-        $mpBasDetail       = $target->mp_bas_detail ?: 'Checker = 6 | Admin = 2 | OP FL = 4 | Op PM = 6 | SC = 1';
+        $mpBasDetail       = ($target?->mp_bas_detail) ?: 'Checker = 6 | Admin = 2 | OP FL = 4 | Op PM = 6 | SC = 1';
 
         $s5DailyCategories = ['Avg'];
         $s5DailyInbound    = [0];
