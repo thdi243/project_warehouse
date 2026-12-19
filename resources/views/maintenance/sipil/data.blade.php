@@ -83,11 +83,19 @@
                             <label class="form-label">Tanggal Selesai</label>
                             <input type="date" class="form-control" id="filterEndDate">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
+                            <label class="form-label">Tipe</label>
+                            <select class="form-select" id="filterJenisMtc">
+                                <option value="">Semua Tipe</option>
+                                <option value="Sipil">Sipil Teknisi</option>
+                                <option value="Sipil User">Sipil User</option>
+                            </select>
+                        </div>
+                        <div class="col-md-2">
                             <label class="form-label">Area</label>
                             <input type="text" class="form-control" id="filterArea" placeholder="Cari nama area...">
                         </div>
-                        <div class="col-md-3">
+                        <div class="col-md-2">
                             <label class="form-label">Status Approval</label>
                             <select class="form-select" id="filterStatus">
                                 <option value="">Semua Status</option>
@@ -111,6 +119,7 @@
                             <thead class="table-light">
                                 <tr>
                                     <th width="50">No</th>
+                                    <th>Tipe</th>
                                     <th>Tanggal &amp; Waktu</th>
                                     <th>Area &amp; Lokasi</th>
                                     <th>Pelapor</th>
@@ -121,7 +130,7 @@
                             </thead>
                             <tbody id="tbodySipil">
                                 <tr>
-                                    <td colspan="7" class="text-center text-muted py-4">Memuat data...</td>
+                                    <td colspan="8" class="text-center text-muted py-4">Memuat data...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -292,12 +301,13 @@
                 const start = (page - 1) * PAGE_SIZE;
 
                 $('#tbodySipil').html(
-                    '<tr><td colspan="7" class="text-center text-muted py-4">Memuat data...</td></tr>');
+                    '<tr><td colspan="8" class="text-center text-muted py-4">Memuat data...</td></tr>');
 
                 $.ajax({
                     url: ROUTES.list,
                     type: 'GET',
                     data: {
+                        jenis_mtc: $('#filterJenisMtc').val(),
                         start_date: $('#filterStartDate').val(),
                         end_date: $('#filterEndDate').val(),
                         area: $('#filterArea').val(),
@@ -315,7 +325,7 @@
                         const msg = xhr.responseJSON?.message ||
                             'Gagal memuat data dari server Engineering.';
                         $('#tbodySipil').html(
-                            `<tr><td colspan="7" class="text-center text-danger py-4">${escapeHtml(msg)}</td></tr>`
+                            `<tr><td colspan="8" class="text-center text-danger py-4">${escapeHtml(msg)}</td></tr>`
                         );
                     }
                 });
@@ -324,25 +334,40 @@
             function renderTable(rows, startIndex) {
                 if (!rows.length) {
                     $('#tbodySipil').html(
-                        '<tr><td colspan="7" class="text-center text-muted py-4">Tidak ada data inspeksi ditemukan.</td></tr>'
+                        '<tr><td colspan="8" class="text-center text-muted py-4">Tidak ada data inspeksi ditemukan.</td></tr>'
                     );
                     return;
                 }
 
                 let html = '';
                 rows.forEach((row, idx) => {
+                    const isTeknisi = row.jenis_mtc === 'Sipil';
+                    const tipeBadge = isTeknisi ?
+                        '<span class="badge bg-primary-subtle text-primary">Sipil Teknisi</span>' :
+                        '<span class="badge bg-info-subtle text-info">Sipil User</span>';
+
                     const results = row.checklist_results || row.checklistResults || [];
-                    const okCount = results.filter(r => r.status === 'ok').length;
-                    const ngCount = results.filter(r => r.status === 'ng').length;
+                    let okCount = results.filter(r => r.status === 'ok').length;
+                    let ngCount = results.filter(r => r.status === 'ng').length;
+                    if (!results.length && row.sipil) {
+                        const legacyKeys = ['plumbing', 'plafon', 'lantai', 'dinding', 'jendela', 'pintu',
+                            'rooling_fast_door'
+                        ];
+                        okCount = legacyKeys.filter(k => row.sipil[k] === true || row.sipil[k] === 1).length;
+                        ngCount = legacyKeys.filter(k => row.sipil[k] === false || row.sipil[k] === 0).length;
+                    }
+
                     const pelapor = row.submitted_by_name || row.created_by?.username || '-';
                     const timeStr = row.waktu_selesai ?
                         `${(row.waktu_mulai || '').slice(0, 5)} - ${(row.waktu_selesai || '').slice(0, 5)}` :
                         ((row.waktu_mulai || '').slice(0, 5) || '-');
                     const isFinalApproved = (row.status || '').toLowerCase() === 'approved';
+                    const canModify = !isTeknisi && !isFinalApproved;
 
                     html += `
                         <tr>
                             <td>${startIndex + idx + 1}</td>
+                            <td>${tipeBadge}</td>
                             <td>
                                 <div class="fw-semibold">${formatDate(row.tanggal)}</div>
                                 <small class="text-muted">${escapeHtml(timeStr)}</small>
@@ -353,8 +378,8 @@
                             </td>
                             <td>${escapeHtml(pelapor)}</td>
                             <td>
-                                <span class="badge bg-success-subtle text-success me-1">Ya: ${okCount}</span>
-                                <span class="badge bg-danger-subtle text-danger">Tidak: ${ngCount}</span>
+                                <span class="badge bg-success-subtle text-success me-1">OK: ${okCount}</span>
+                                <span class="badge bg-danger-subtle text-danger">NG: ${ngCount}</span>
                             </td>
                             <td>${statusBadge(row.status)}</td>
                             <td class="text-center text-nowrap">
@@ -364,7 +389,7 @@
                                 <button type="button" class="btn btn-sm btn-secondary btn-tracking" data-id="${row.id}" title="Tracking Approval">
                                     <i class="mdi mdi-timeline-check-outline"></i>
                                 </button>
-                                ${!isFinalApproved ? `
+                                ${canModify ? `
                                             <button type="button" class="btn btn-sm btn-warning btn-edit" data-id="${row.id}" title="Edit">
                                                 <i class="mdi mdi-pencil"></i>
                                             </button>
@@ -372,7 +397,7 @@
                                 <a href="${ROUTES.downloadBase}/${row.id}" class="btn btn-sm btn-success" title="Download PDF" target="_blank">
                                     <i class="mdi mdi-file-pdf-box"></i>
                                 </a>
-                                ${!isFinalApproved ? `
+                                ${canModify ? `
                                             <button type="button" class="btn btn-sm btn-danger btn-delete" data-id="${row.id}" title="Hapus">
                                                 <i class="mdi mdi-trash-can-outline"></i>
                                             </button>
@@ -418,14 +443,14 @@
                 }
             });
 
-            $('#filterStartDate, #filterEndDate, #filterStatus').on('change', () => loadData(1));
+            $('#filterStartDate, #filterEndDate, #filterStatus, #filterJenisMtc').on('change', () => loadData(1));
             $('#filterArea').on('input', function() {
                 clearTimeout(filterTimer);
                 filterTimer = setTimeout(() => loadData(1), 350);
             });
 
             $('#btnReset').on('click', function() {
-                $('#filterStartDate, #filterEndDate, #filterArea, #filterStatus').val('');
+                $('#filterStartDate, #filterEndDate, #filterArea, #filterStatus, #filterJenisMtc').val('');
                 loadData(1);
             });
 
@@ -443,40 +468,108 @@
 
                     $('#detailSub').text(`${d.area || '-'} • ${formatDate(d.tanggal)}`);
 
-                    const results = d.checklist_results || d.checklistResults || [];
-                    const grouped = {};
-                    results.forEach(r => {
-                        const grp = r.checklist?.group?.nama_group || 'Checklist';
-                        if (!grouped[grp]) grouped[grp] = [];
-                        grouped[grp].push(r);
-                    });
+                    const isTeknisi = d.jenis_mtc === 'Sipil';
+                    const tipeBadge = isTeknisi ?
+                        '<span class="badge bg-primary-subtle text-primary">Sipil Teknisi</span>' :
+                        '<span class="badge bg-info-subtle text-info">Sipil User</span>';
 
+                    const results = d.checklist_results || d.checklistResults || [];
                     let checklistHtml = '';
-                    Object.keys(grouped).forEach(grpName => {
-                        checklistHtml += `<h6 class="fw-bold text-primary mt-3 mb-2">${escapeHtml(grpName)}</h6>
+
+                    if (results.length) {
+                        const grouped = {};
+                        results.forEach(r => {
+                            const grp = r.checklist?.group?.nama_group || 'Checklist';
+                            if (!grouped[grp]) grouped[grp] = [];
+                            grouped[grp].push(r);
+                        });
+
+                        Object.keys(grouped).forEach(grpName => {
+                            checklistHtml += `<h6 class="fw-bold text-primary mt-3 mb-2">${escapeHtml(grpName)}</h6>
+                            <table class="table table-sm table-bordered mb-2">
+                                <thead class="table-light">
+                                    <tr><th>Item</th><th>Standar</th><th width="90" class="text-center">Status</th><th>Keterangan</th></tr>
+                                </thead><tbody>`;
+                            grouped[grpName].forEach(item => {
+                                const badge = item.status === 'ok' ?
+                                    '<span class="badge bg-success">Ya</span>' :
+                                    '<span class="badge bg-danger">Tidak</span>';
+                                checklistHtml += `
+                                    <tr>
+                                        <td class="fw-semibold">${escapeHtml(item.checklist?.label || '-')}</td>
+                                        <td class="small text-muted">${escapeHtml(item.checklist?.standar || '-')}</td>
+                                        <td class="text-center">${badge}</td>
+                                        <td class="small">${escapeHtml(item.keterangan || '-')}</td>
+                                    </tr>
+                                `;
+                            });
+                            checklistHtml += '</tbody></table>';
+                        });
+                    } else if (d.sipil) {
+                        const legacyFields = [
+                            ['plumbing', 'Plumbing'],
+                            ['plafon', 'Plafon'],
+                            ['lantai', 'Lantai'],
+                            ['dinding', 'Dinding'],
+                            ['jendela', 'Jendela'],
+                            ['pintu', 'Pintu'],
+                            ['rooling_fast_door', 'Rooling / Fast Door'],
+                        ];
+                        checklistHtml +=
+                            `<h6 class="fw-bold text-primary mt-3 mb-2">Checklist Sipil</h6>
                         <table class="table table-sm table-bordered mb-2">
-                            <thead class="table-light">
-                                <tr><th>Item</th><th>Standar</th><th width="90" class="text-center">Status</th><th>Keterangan</th></tr>
-                            </thead><tbody>`;
-                        grouped[grpName].forEach(item => {
-                            const badge = item.status === 'ok' ?
-                                '<span class="badge bg-success">Ya</span>' :
-                                '<span class="badge bg-danger">Tidak</span>';
-                            checklistHtml += `
-                                <tr>
-                                    <td class="fw-semibold">${escapeHtml(item.checklist?.label || '-')}</td>
-                                    <td class="small text-muted">${escapeHtml(item.checklist?.standar || '-')}</td>
-                                    <td class="text-center">${badge}</td>
-                                    <td class="small">${escapeHtml(item.keterangan || '-')}</td>
-                                </tr>
-                            `;
+                            <thead class="table-light"><tr><th>Item</th><th width="100" class="text-center">Status</th></tr></thead><tbody>`;
+                        legacyFields.forEach(([key, label]) => {
+                            const val = d.sipil[key];
+                            const badge = val === null || val === undefined ?
+                                '<span class="badge bg-secondary">No Check</span>' :
+                                (val ? '<span class="badge bg-success">OK</span>' :
+                                    '<span class="badge bg-danger">NG</span>');
+                            checklistHtml +=
+                                `<tr><td class="fw-semibold">${label}</td><td class="text-center">${badge}</td></tr>`;
                         });
                         checklistHtml += '</tbody></table>';
-                    });
+                    }
+
+                    let materialHtml = '';
+                    if (isTeknisi) {
+                        const keb = d.kebutuhan_material || d.kebutuhanMaterial || [];
+                        const peng = d.penggantian_material || d.penggantianMaterial || [];
+                        materialHtml +=
+                            `<h6 class="fw-bold text-primary mt-3 mb-2">Kebutuhan Material</h6>`;
+                        if (keb.length) {
+                            materialHtml +=
+                                `<table class="table table-sm table-bordered mb-2"><thead class="table-light"><tr><th>MID</th><th>Deskripsi</th><th width="90" class="text-center">Qty</th></tr></thead><tbody>`;
+                            keb.forEach(m => {
+                                materialHtml +=
+                                    `<tr><td>${escapeHtml(m.mid || '-')}</td><td>${escapeHtml(m.deskripsi || '-')}</td><td class="text-center">${escapeHtml(m.qty)} ${escapeHtml(m.uom || '')}</td></tr>`;
+                            });
+                            materialHtml += `</tbody></table>`;
+                        } else {
+                            materialHtml +=
+                                `<div class="text-muted small fst-italic mb-2">Tidak ada kebutuhan material</div>`;
+                        }
+
+                        materialHtml +=
+                            `<h6 class="fw-bold text-primary mt-3 mb-2">Penggantian Material</h6>`;
+                        if (peng.length) {
+                            materialHtml +=
+                                `<table class="table table-sm table-bordered mb-2"><thead class="table-light"><tr><th>MID</th><th>Deskripsi</th><th width="90" class="text-center">Qty</th></tr></thead><tbody>`;
+                            peng.forEach(m => {
+                                materialHtml +=
+                                    `<tr><td>${escapeHtml(m.mid || '-')}</td><td>${escapeHtml(m.deskripsi || '-')}</td><td class="text-center">${escapeHtml(m.qty)} ${escapeHtml(m.uom || '')}</td></tr>`;
+                            });
+                            materialHtml += `</tbody></table>`;
+                        } else {
+                            materialHtml +=
+                                `<div class="text-muted small fst-italic mb-2">Tidak ada penggantian material</div>`;
+                        }
+                    }
 
                     $('#detailBody').html(`
                         <table class="table table-sm table-borderless mb-3">
-                            <tr><th width="160">Pelapor</th><td>: ${escapeHtml(d.submitted_by_name || d.created_by?.username || '-')}</td></tr>
+                            <tr><th width="160">Tipe</th><td>: ${tipeBadge}</td></tr>
+                            <tr><th>Pelapor</th><td>: ${escapeHtml(d.submitted_by_name || d.created_by?.username || '-')}</td></tr>
                             <tr><th>Tanggal</th><td>: ${formatDate(d.tanggal)} (${escapeHtml(d.waktu_mulai || '-')} - ${escapeHtml(d.waktu_selesai || '-')})</td></tr>
                             <tr><th>Area / Lokasi</th><td>: ${escapeHtml(d.area || '-')} / ${escapeHtml(d.lokasi || '-')}</td></tr>
                             <tr><th>Departemen</th><td>: ${escapeHtml(d.departemen || '-')}</td></tr>
@@ -484,6 +577,7 @@
                             <tr><th>Catatan</th><td>: ${escapeHtml(d.catatan || '-')}</td></tr>
                         </table>
                         ${checklistHtml || '<div class="text-muted">Tidak ada item checklist.</div>'}
+                        ${materialHtml}
                     `);
                 }).fail(function() {
                     $('#detailBody').html(

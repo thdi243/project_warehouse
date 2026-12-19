@@ -309,6 +309,8 @@ class MtcSipilController extends Controller
         $ctx = $this->resolveDeptContext();
         $filters = array_filter([
             'source_app' => $ctx['source_app'],
+            'dept'       => $ctx['dept'],
+            'jenis_mtc'  => $request->query('jenis_mtc'),
             'start_date' => $request->query('start_date'),
             'end_date'   => $request->query('end_date'),
             'area'       => $request->query('area'),
