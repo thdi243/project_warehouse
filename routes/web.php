@@ -336,6 +336,29 @@ Route::middleware('auth')->group(function () {
                 Route::post('/wpm-inventory/import', [WeeklyReportController::class, 'wpmInventoryImportExcel'])->name('weekly-report.wpm_inventory.import');
                 Route::get('/wpm-inventory/template', [WeeklyReportController::class, 'wpmInventoryDownloadTemplate'])->name('weekly-report.wpm_inventory.template');
                 Route::delete('/wpm-inventory/delete/{id}', [WeeklyReportController::class, 'wpmInventoryDestroy'])->name('weekly-report.wpm_inventory.destroy');
+
+                // WRM Report (Slides 10-13)
+                Route::get('/wrm', [WeeklyReportController::class, 'wrmManage'])->name('weekly-report.wrm.manage');
+                Route::get('/wrm/capacity/list', [WeeklyReportController::class, 'wrmCapacityList'])->name('weekly-report.wrm.capacity.list');
+                Route::post('/wrm/capacity/store', [WeeklyReportController::class, 'wrmCapacityStore'])->name('weekly-report.wrm.capacity.store');
+                Route::post('/wrm/capacity/seed-default', [WeeklyReportController::class, 'wrmCapacitySeedDefault'])->name('weekly-report.wrm.capacity.seed');
+                Route::put('/wrm/capacity/update/{id}', [WeeklyReportController::class, 'wrmCapacityUpdate'])->name('weekly-report.wrm.capacity.update');
+                Route::delete('/wrm/capacity/delete/{id}', [WeeklyReportController::class, 'wrmCapacityDestroy'])->name('weekly-report.wrm.capacity.destroy');
+
+                Route::get('/wrm/incoming/list', [WeeklyReportController::class, 'wrmIncomingList'])->name('weekly-report.wrm.incoming.list');
+                Route::post('/wrm/incoming/store', [WeeklyReportController::class, 'wrmIncomingStore'])->name('weekly-report.wrm.incoming.store');
+                Route::put('/wrm/incoming/update/{id}', [WeeklyReportController::class, 'wrmIncomingUpdate'])->name('weekly-report.wrm.incoming.update');
+                Route::delete('/wrm/incoming/delete/{id}', [WeeklyReportController::class, 'wrmIncomingDestroy'])->name('weekly-report.wrm.incoming.destroy');
+
+                Route::get('/wrm/transfer/list', [WeeklyReportController::class, 'wrmTransferList'])->name('weekly-report.wrm.transfer.list');
+                Route::post('/wrm/transfer/store', [WeeklyReportController::class, 'wrmTransferStore'])->name('weekly-report.wrm.transfer.store');
+                Route::put('/wrm/transfer/update/{id}', [WeeklyReportController::class, 'wrmTransferUpdate'])->name('weekly-report.wrm.transfer.update');
+                Route::delete('/wrm/transfer/delete/{id}', [WeeklyReportController::class, 'wrmTransferDestroy'])->name('weekly-report.wrm.transfer.destroy');
+
+                Route::get('/wrm/gula-kelapa/list', [WeeklyReportController::class, 'wrmGulaKelapaList'])->name('weekly-report.wrm.gula_kelapa.list');
+                Route::post('/wrm/gula-kelapa/store', [WeeklyReportController::class, 'wrmGulaKelapaStore'])->name('weekly-report.wrm.gula_kelapa.store');
+                Route::put('/wrm/gula-kelapa/update/{id}', [WeeklyReportController::class, 'wrmGulaKelapaUpdate'])->name('weekly-report.wrm.gula_kelapa.update');
+                Route::delete('/wrm/gula-kelapa/delete/{id}', [WeeklyReportController::class, 'wrmGulaKelapaDestroy'])->name('weekly-report.wrm.gula_kelapa.destroy');
             });
         });
 

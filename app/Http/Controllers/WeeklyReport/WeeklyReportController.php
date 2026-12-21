@@ -12,6 +12,10 @@ use App\Models\WeeklyReport\WfgPlanActualDaily;
 use App\Models\WeeklyReport\WfgThroughputDaily;
 use App\Models\WeeklyReport\WfgThroughputMonthly;
 use App\Models\WeeklyReport\WpmInventoryWeekly;
+use App\Models\WeeklyReport\WrmCapacityWeekly;
+use App\Models\WeeklyReport\WrmGulaKelapaWeekly;
+use App\Models\WeeklyReport\WrmIncomingDaily;
+use App\Models\WeeklyReport\WrmTransferDaily;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -554,6 +558,10 @@ class WeeklyReportController extends Controller
             ],
             'slide8' => $this->buildSlide8VehicleAnalytics($monthStart, $monthEnd),
             'slide9' => $this->buildSlide9WpmCapacity($weekMonday),
+            'slide10' => $this->buildSlide10WrmCapacity($weekMonday),
+            'slide11' => $this->buildSlide11WrmIncoming($effectiveStart, $effectiveEnd),
+            'slide12' => $this->buildSlide12WrmTransfer($effectiveStart, $effectiveEnd),
+            'slide13' => $this->buildSlide13WrmGulaKelapa($year),
         ]);
     }
 
@@ -3035,6 +3043,915 @@ class WeeklyReportController extends Controller
             'total'       => $totalRow,
             'soh_history' => $sohHistory,
             'note'        => $note,
+        ];
+    }
+
+    /* =========================================================================
+     * SLIDES 10-13 MANAGEMENT: WRM CAPACITY, INCOMING, TRANSFER & GULA KELAPA
+     * ========================================================================= */
+
+    public function wrmManage()
+    {
+        $years = $this->getAvailableYears();
+        $gkYears = WrmGulaKelapaWeekly::selectRaw('DISTINCT year')->pluck('year')->map(fn ($y) => (int) $y)->toArray();
+        $years = array_values(array_unique(array_merge($years, $gkYears)));
+        rsort($years);
+        $defaultYear = $years[0] ?? (int) now()->year;
+
+        return view('weekly_report.wrm_manage', compact('years', 'defaultYear'));
+    }
+
+    // --- TAB 1: WRM CAPACITY (SLIDE 10) ---
+    public function wrmCapacityList(Request $request)
+    {
+        $query = WrmCapacityWeekly::query();
+        if ($request->filled('week_start')) {
+            $mon = Carbon::parse($request->week_start)->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+            $query->whereDate('week_start', $mon);
+        } elseif ($request->filled('year') && (int) $request->year > 0) {
+            $query->whereYear('week_start', (int) $request->year);
+        }
+
+        $rows = $query->orderByDesc('week_start')->orderBy('sort_order')->orderBy('id')->get();
+        return response()->json(['status' => true, 'data' => $rows]);
+    }
+
+    public function wrmCapacitySeedDefault(Request $request)
+    {
+        $request->validate(['week_start' => 'required|date']);
+        $monday = Carbon::parse($request->week_start)->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+
+        if (WrmCapacityWeekly::whereDate('week_start', $monday)->exists()) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Data WRM Capacity untuk week {$monday} sudah ada.",
+            ], 422);
+        }
+
+        $defaults = [
+            ['mid' => '20000156', 'description' => 'GARAM HALUS', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 0, 'wrm6' => 1363, 'whu_max_ppic' => 670],
+            ['mid' => '20000054', 'description' => 'GULA PASIR', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 0, 'wrm6' => 1175, 'whu_max_ppic' => 1955],
+            ['mid' => '20001351', 'description' => 'LIQUID CARAMEL COLOR CLASS III', 'row_type' => 'item', 'wrm3' => 93, 'wrm5' => 0, 'wrm6' => 0, 'whu_max_ppic' => 360],
+            ['mid' => '20001400', 'description' => 'LIQUID CARAMEL COLOR CLASS IV', 'row_type' => 'item', 'wrm3' => 2, 'wrm5' => 0, 'wrm6' => 0, 'whu_max_ppic' => 5],
+            ['mid' => '20000057', 'description' => 'MSG', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 0, 'wrm6' => 57, 'whu_max_ppic' => 74],
+            ['mid' => '20000097', 'description' => 'ND 08505', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 0, 'wrm6' => 13, 'whu_max_ppic' => 1],
+            ['mid' => '20000311', 'description' => 'ND 17103', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 0, 'wrm6' => 21, 'whu_max_ppic' => 1],
+            ['mid' => '20001730', 'description' => 'PREMIUM BLACK BEAN SOY SAUCE', 'row_type' => 'item', 'wrm3' => 348, 'wrm5' => 0, 'wrm6' => 0, 'whu_max_ppic' => 163],
+            ['mid' => '20001731', 'description' => 'PREMIUM YELLOW BEAN SOY SAUCE', 'row_type' => 'item', 'wrm3' => 1717, 'wrm5' => 0, 'wrm6' => 0, 'whu_max_ppic' => 1385],
+            ['mid' => '20001270', 'description' => 'GULA KELAPA GRADE B', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 88, 'wrm6' => 0, 'whu_max_ppic' => 190],
+            ['mid' => '20000812', 'description' => 'GULA KELAPA', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 1591, 'wrm6' => 0, 'whu_max_ppic' => 1603],
+            ['mid' => '20000860', 'description' => 'GULA TEBU', 'row_type' => 'item', 'wrm3' => 0, 'wrm5' => 1268, 'wrm6' => 0, 'whu_max_ppic' => 7903],
+            ['mid' => null, 'description' => 'KAPASITAS TIDAK DAPAT DIISI', 'row_type' => 'unusable', 'wrm3' => 0, 'wrm5' => 1198, 'wrm6' => 0, 'whu_max_ppic' => 0],
+            ['mid' => null, 'description' => 'PACKAGING MATERIAL (WPM)', 'row_type' => 'wpm', 'wrm3' => 0, 'wrm5' => 0, 'wrm6' => 2300, 'whu_max_ppic' => 2300],
+            ['mid' => null, 'description' => 'MSG (PAS)', 'row_type' => 'pas', 'wrm3' => 0, 'wrm5' => 0, 'wrm6' => 479, 'whu_max_ppic' => null],
+            ['mid' => null, 'description' => 'UN USE LOCATION', 'row_type' => 'unused', 'wrm3' => 2065, 'wrm5' => 0, 'wrm6' => 0, 'whu_max_ppic' => 0],
+        ];
+
+        $now = now();
+        $rows = [];
+        foreach ($defaults as $idx => $d) {
+            $rows[] = array_merge($d, [
+                'week_start' => $monday,
+                'sort_order' => $idx + 1,
+                'created_by' => Auth::id(),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+        WrmCapacityWeekly::insert($rows);
+
+        return response()->json([
+            'status'  => true,
+            'message' => "16 baris template WRM Capacity untuk week {$monday} berhasil dimuat.",
+        ]);
+    }
+
+    public function wrmCapacityStore(Request $request)
+    {
+        $v = $request->validate([
+            'week_start'   => 'required|date',
+            'mid'          => 'nullable|string|max:30',
+            'description'  => 'required|string|max:150',
+            'row_type'     => 'required|in:item,unusable,wpm,pas,unused',
+            'wrm3'         => 'required|integer|min:0',
+            'wrm5'         => 'required|integer|min:0',
+            'wrm6'         => 'required|integer|min:0',
+            'whu_max_ppic' => 'nullable|integer|min:0',
+            'sort_order'   => 'nullable|integer|min:0',
+        ]);
+
+        $monday = Carbon::parse($v['week_start'])->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+        WrmCapacityWeekly::create([
+            'week_start'   => $monday,
+            'mid'          => $v['mid'] ?? null,
+            'description'  => strtoupper(trim($v['description'])),
+            'row_type'     => $v['row_type'],
+            'wrm3'         => (int) $v['wrm3'],
+            'wrm5'         => (int) $v['wrm5'],
+            'wrm6'         => (int) $v['wrm6'],
+            'whu_max_ppic' => $request->filled('whu_max_ppic') ? (int) $v['whu_max_ppic'] : null,
+            'sort_order'   => (int) ($v['sort_order'] ?? 0),
+            'created_by'   => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Baris WRM Capacity berhasil ditambahkan.']);
+    }
+
+    public function wrmCapacityUpdate(Request $request, $id)
+    {
+        $row = WrmCapacityWeekly::findOrFail($id);
+        $v = $request->validate([
+            'week_start'   => 'required|date',
+            'mid'          => 'nullable|string|max:30',
+            'description'  => 'required|string|max:150',
+            'row_type'     => 'required|in:item,unusable,wpm,pas,unused',
+            'wrm3'         => 'required|integer|min:0',
+            'wrm5'         => 'required|integer|min:0',
+            'wrm6'         => 'required|integer|min:0',
+            'whu_max_ppic' => 'nullable|integer|min:0',
+            'sort_order'   => 'nullable|integer|min:0',
+        ]);
+
+        $monday = Carbon::parse($v['week_start'])->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+        $row->update([
+            'week_start'   => $monday,
+            'mid'          => $v['mid'] ?? null,
+            'description'  => strtoupper(trim($v['description'])),
+            'row_type'     => $v['row_type'],
+            'wrm3'         => (int) $v['wrm3'],
+            'wrm5'         => (int) $v['wrm5'],
+            'wrm6'         => (int) $v['wrm6'],
+            'whu_max_ppic' => $request->filled('whu_max_ppic') ? (int) $v['whu_max_ppic'] : null,
+            'sort_order'   => (int) ($v['sort_order'] ?? $row->sort_order),
+            'created_by'   => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Baris WRM Capacity berhasil diperbarui.']);
+    }
+
+    public function wrmCapacityDestroy($id)
+    {
+        WrmCapacityWeekly::findOrFail($id)->delete();
+        return response()->json(['status' => true, 'message' => 'Baris WRM Capacity berhasil dihapus.']);
+    }
+
+    // --- TAB 2: WRM INCOMING UPDATES (SLIDE 11) ---
+    public function wrmIncomingList(Request $request)
+    {
+        $query = WrmIncomingDaily::query();
+        $this->applyDailyDateFilters($query, $request);
+        $paginator = $query->orderByDesc('tanggal')->orderBy('item_name')->paginate(30);
+
+        return response()->json([
+            'status' => true,
+            'data'   => $paginator->items(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'from'         => $paginator->firstItem(),
+                'to'           => $paginator->lastItem(),
+            ],
+        ]);
+    }
+
+    public function wrmIncomingStore(Request $request)
+    {
+        $v = $request->validate([
+            'tanggal'   => 'required|date',
+            'item_name' => 'required|string|max:120',
+            'qty_kg'    => 'required|numeric|min:0',
+        ]);
+
+        $dt = Carbon::parse($v['tanggal'])->format('Y-m-d');
+        $item = strtoupper(trim($v['item_name']));
+
+        WrmIncomingDaily::updateOrCreate(
+            ['tanggal' => $dt, 'item_name' => $item],
+            ['qty_kg' => (float) $v['qty_kg'], 'created_by' => Auth::id()]
+        );
+
+        return response()->json(['status' => true, 'message' => "Incoming {$item} ({$dt}) berhasil disimpan."]);
+    }
+
+    public function wrmIncomingUpdate(Request $request, $id)
+    {
+        $row = WrmIncomingDaily::findOrFail($id);
+        $v = $request->validate([
+            'tanggal'   => 'required|date',
+            'item_name' => 'required|string|max:120',
+            'qty_kg'    => 'required|numeric|min:0',
+        ]);
+
+        $dt = Carbon::parse($v['tanggal'])->format('Y-m-d');
+        $item = strtoupper(trim($v['item_name']));
+
+        $row->update([
+            'tanggal'    => $dt,
+            'item_name'  => $item,
+            'qty_kg'     => (float) $v['qty_kg'],
+            'created_by' => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => "Incoming {$item} berhasil diperbarui."]);
+    }
+
+    public function wrmIncomingDestroy($id)
+    {
+        WrmIncomingDaily::findOrFail($id)->delete();
+        return response()->json(['status' => true, 'message' => 'Data Incoming WRM berhasil dihapus.']);
+    }
+
+    // --- TAB 3: WRM TRANSFER / RESERVASI PRODUKSI (SLIDE 12) ---
+    public function wrmTransferList(Request $request)
+    {
+        $query = WrmTransferDaily::query();
+        $this->applyDailyDateFilters($query, $request);
+        $paginator = $query->orderByDesc('tanggal')->orderBy('item_name')->paginate(30);
+
+        return response()->json([
+            'status' => true,
+            'data'   => $paginator->items(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'from'         => $paginator->firstItem(),
+                'to'           => $paginator->lastItem(),
+            ],
+        ]);
+    }
+
+    public function wrmTransferStore(Request $request)
+    {
+        $v = $request->validate([
+            'tanggal'    => 'required|date',
+            'item_name'  => 'required|string|max:150',
+            'qty_pallet' => 'required|integer|min:0',
+        ]);
+
+        $dt = Carbon::parse($v['tanggal'])->format('Y-m-d');
+        $item = strtoupper(trim($v['item_name']));
+
+        WrmTransferDaily::updateOrCreate(
+            ['tanggal' => $dt, 'item_name' => $item],
+            ['qty_pallet' => (int) $v['qty_pallet'], 'created_by' => Auth::id()]
+        );
+
+        return response()->json(['status' => true, 'message' => "Transfer {$item} ({$dt}) berhasil disimpan."]);
+    }
+
+    public function wrmTransferUpdate(Request $request, $id)
+    {
+        $row = WrmTransferDaily::findOrFail($id);
+        $v = $request->validate([
+            'tanggal'    => 'required|date',
+            'item_name'  => 'required|string|max:150',
+            'qty_pallet' => 'required|integer|min:0',
+        ]);
+
+        $dt = Carbon::parse($v['tanggal'])->format('Y-m-d');
+        $item = strtoupper(trim($v['item_name']));
+
+        $row->update([
+            'tanggal'    => $dt,
+            'item_name'  => $item,
+            'qty_pallet' => (int) $v['qty_pallet'],
+            'created_by' => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => "Transfer {$item} berhasil diperbarui."]);
+    }
+
+    public function wrmTransferDestroy($id)
+    {
+        WrmTransferDaily::findOrFail($id)->delete();
+        return response()->json(['status' => true, 'message' => 'Data Transfer WRM berhasil dihapus.']);
+    }
+
+    // --- TAB 4: WRM HISTORY TRANSFER GULA KELAPA (SLIDE 13) ---
+    public function wrmGulaKelapaList(Request $request)
+    {
+        $query = WrmGulaKelapaWeekly::query();
+        if ($request->filled('year') && (int) $request->year > 0) {
+            $query->where('year', (int) $request->year);
+        }
+
+        $rows = $query->orderByDesc('year')->orderByDesc('week_number')->get();
+        return response()->json(['status' => true, 'data' => $rows]);
+    }
+
+    public function wrmGulaKelapaStore(Request $request)
+    {
+        $v = $request->validate([
+            'year'             => 'required|integer|min:2020|max:2100',
+            'week_number'      => 'required|integer|min:1|max:53',
+            'gula_kelapa_b_kg' => 'required|numeric|min:0',
+            'gula_kelapa_kg'   => 'required|numeric|min:0',
+            'working_days'     => 'nullable|integer|min:1|max:7',
+            'avg_per_day_kg'   => 'nullable|numeric|min:0',
+        ]);
+
+        $gkB  = (float) $v['gula_kelapa_b_kg'];
+        $gk   = (float) $v['gula_kelapa_kg'];
+        $tot  = round($gkB + $gk, 2);
+        $days = (int) ($v['working_days'] ?? 6);
+        $avg  = $request->filled('avg_per_day_kg')
+            ? round((float) $v['avg_per_day_kg'], 2)
+            : ($days > 0 ? round($tot / $days, 2) : $tot);
+
+        WrmGulaKelapaWeekly::updateOrCreate(
+            ['year' => (int) $v['year'], 'week_number' => (int) $v['week_number']],
+            [
+                'gula_kelapa_b_kg'  => $gkB,
+                'gula_kelapa_kg'    => $gk,
+                'total_transfer_kg' => $tot,
+                'working_days'      => $days,
+                'avg_per_day_kg'    => $avg,
+                'created_by'        => Auth::id(),
+            ]
+        );
+
+        return response()->json(['status' => true, 'message' => "History Gula Kelapa W{$v['week_number']} ({$v['year']}) berhasil disimpan."]);
+    }
+
+    public function wrmGulaKelapaUpdate(Request $request, $id)
+    {
+        $row = WrmGulaKelapaWeekly::findOrFail($id);
+        $v = $request->validate([
+            'year'             => 'required|integer|min:2020|max:2100',
+            'week_number'      => 'required|integer|min:1|max:53',
+            'gula_kelapa_b_kg' => 'required|numeric|min:0',
+            'gula_kelapa_kg'   => 'required|numeric|min:0',
+            'working_days'     => 'nullable|integer|min:1|max:7',
+            'avg_per_day_kg'   => 'nullable|numeric|min:0',
+        ]);
+
+        $gkB  = (float) $v['gula_kelapa_b_kg'];
+        $gk   = (float) $v['gula_kelapa_kg'];
+        $tot  = round($gkB + $gk, 2);
+        $days = (int) ($v['working_days'] ?? 6);
+        $avg  = $request->filled('avg_per_day_kg')
+            ? round((float) $v['avg_per_day_kg'], 2)
+            : ($days > 0 ? round($tot / $days, 2) : $tot);
+
+        $row->update([
+            'year'              => (int) $v['year'],
+            'week_number'       => (int) $v['week_number'],
+            'gula_kelapa_b_kg'  => $gkB,
+            'gula_kelapa_kg'    => $gk,
+            'total_transfer_kg' => $tot,
+            'working_days'      => $days,
+            'avg_per_day_kg'    => $avg,
+            'created_by'        => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => "History Gula Kelapa W{$v['week_number']} berhasil diperbarui."]);
+    }
+
+    public function wrmGulaKelapaDestroy($id)
+    {
+        WrmGulaKelapaWeekly::findOrFail($id)->delete();
+        return response()->json(['status' => true, 'message' => 'Data History Gula Kelapa berhasil dihapus.']);
+    }
+
+    // --- SLIDESHOW BUILDERS FOR SLIDES 10-13 (CONNECTED TO LIVE WRM INVENTORY + MANUAL SUPPLEMENT) ---
+    private function buildSlide10WrmCapacity(Carbon $weekMonday): array
+    {
+        $liveSohRows = DB::table('wrm_stock_on_hand as s')
+            ->join('wrm_master_barang as br', 's.barang_id', '=', 'br.id')
+            ->leftJoin('wrm_master_bin as bin', 's.loc_id', '=', 'bin.id')
+            ->leftJoin('wrm_master_location as loc', 'bin.loc_id', '=', 'loc.id')
+            ->whereNotIn('s.status', ['ISSUED', 'RESERVED', 'BA WAITING'])
+            ->select('br.mid', 'br.nama_barang', 'loc.gudang', DB::raw('COUNT(*) as pallet_cnt'))
+            ->groupBy('br.mid', 'br.nama_barang', 'loc.gudang')
+            ->get();
+
+        $targetDate = WrmCapacityWeekly::whereDate('week_start', '<=', $weekMonday->format('Y-m-d'))->max('week_start');
+        if (!$targetDate) {
+            $targetDate = WrmCapacityWeekly::max('week_start');
+        }
+
+        $manualRows = $targetDate
+            ? WrmCapacityWeekly::whereDate('week_start', $targetDate)->orderBy('sort_order')->orderBy('id')->get()
+            : collect();
+
+        $manualPpicByMid  = [];
+        $manualPpicByDesc = [];
+        $manualSpecialRows = [];
+
+        foreach ($manualRows as $mr) {
+            if ($mr->row_type === 'item') {
+                if ($mr->whu_max_ppic !== null) {
+                    if (!empty($mr->mid)) {
+                        $manualPpicByMid[trim((string) $mr->mid)] = (int) $mr->whu_max_ppic;
+                    }
+                    $manualPpicByDesc[strtoupper(trim((string) $mr->description))] = (int) $mr->whu_max_ppic;
+                }
+            } else {
+                $manualSpecialRows[] = $mr;
+            }
+        }
+
+        $formattedRows    = [];
+        $sumWrm3NoUnused  = 0;
+        $sumWrm5          = 0;
+        $sumWrm6          = 0;
+        $sumUnusedWrm3    = 0;
+        $sumPpic          = 0;
+
+        if ($liveSohRows->isNotEmpty()) {
+            $groupedItems = [];
+            foreach ($liveSohRows as $r) {
+                $midKey  = trim((string) ($r->mid ?? ''));
+                $descKey = strtoupper(trim((string) $r->nama_barang));
+                $mapKey  = $midKey . '|' . $descKey;
+
+                if (!isset($groupedItems[$mapKey])) {
+                    $groupedItems[$mapKey] = [
+                        'mid'         => $midKey,
+                        'description' => $descKey,
+                        'wrm3'        => 0,
+                        'wrm5'        => 0,
+                        'wrm6'        => 0,
+                    ];
+                }
+
+                $gudangNorm = strtoupper(str_replace(' ', '', (string) ($r->gudang ?? '')));
+                $cnt = (int) $r->pallet_cnt;
+                if ($gudangNorm === 'WRM3') {
+                    $groupedItems[$mapKey]['wrm3'] += $cnt;
+                } elseif ($gudangNorm === 'WRM5') {
+                    $groupedItems[$mapKey]['wrm5'] += $cnt;
+                } elseif ($gudangNorm === 'WRM6') {
+                    $groupedItems[$mapKey]['wrm6'] += $cnt;
+                }
+            }
+
+            usort($groupedItems, function ($a, $b) {
+                $cmp = strcmp((string) $a['mid'], (string) $b['mid']);
+                return $cmp !== 0 ? $cmp : strcmp((string) $a['description'], (string) $b['description']);
+            });
+
+            foreach ($groupedItems as $item) {
+                $w3     = $item['wrm3'];
+                $w5     = $item['wrm5'];
+                $w6     = $item['wrm6'];
+                $aktWhu = $w3 + $w5 + $w6;
+
+                $ppic = $manualPpicByMid[$item['mid']] ?? $manualPpicByDesc[$item['description']] ?? null;
+
+                $sumWrm3NoUnused += $w3;
+                $sumWrm5         += $w5;
+                $sumWrm6         += $w6;
+                if ($ppic !== null) {
+                    $sumPpic += $ppic;
+                }
+
+                $formattedRows[] = [
+                    'mid'          => $item['mid'],
+                    'description'  => $item['description'],
+                    'row_type'     => 'item',
+                    'wrm3'         => $w3,
+                    'wrm5'         => $w5,
+                    'wrm6'         => $w6,
+                    'aktual_whu'   => $aktWhu,
+                    'whu_max_ppic' => $ppic,
+                ];
+            }
+
+            foreach ($manualSpecialRows as $r) {
+                $w3     = (int) $r->wrm3;
+                $w5     = (int) $r->wrm5;
+                $w6     = (int) $r->wrm6;
+                $aktWhu = $w3 + $w5 + $w6;
+
+                if ($r->row_type === 'unused') {
+                    $sumUnusedWrm3 += $w3;
+                } else {
+                    $sumWrm3NoUnused += $w3;
+                    $sumWrm5         += $w5;
+                    $sumWrm6         += $w6;
+                }
+                if ($r->whu_max_ppic !== null) {
+                    $sumPpic += (int) $r->whu_max_ppic;
+                }
+
+                $formattedRows[] = [
+                    'mid'          => $r->mid ?? '',
+                    'description'  => $r->description,
+                    'row_type'     => $r->row_type,
+                    'wrm3'         => $w3,
+                    'wrm5'         => $w5,
+                    'wrm6'         => $w6,
+                    'aktual_whu'   => $aktWhu,
+                    'whu_max_ppic' => $r->whu_max_ppic,
+                ];
+            }
+        } else {
+            foreach ($manualRows as $r) {
+                $w3     = (int) $r->wrm3;
+                $w5     = (int) $r->wrm5;
+                $w6     = (int) $r->wrm6;
+                $aktWhu = $w3 + $w5 + $w6;
+
+                if ($r->row_type === 'unused') {
+                    $sumUnusedWrm3 += $w3;
+                } else {
+                    $sumWrm3NoUnused += $w3;
+                    $sumWrm5         += $w5;
+                    $sumWrm6         += $w6;
+                }
+                if ($r->whu_max_ppic !== null) {
+                    $sumPpic += (int) $r->whu_max_ppic;
+                }
+
+                $formattedRows[] = [
+                    'mid'          => $r->mid ?? '',
+                    'description'  => $r->description,
+                    'row_type'     => $r->row_type,
+                    'wrm3'         => $w3,
+                    'wrm5'         => $w5,
+                    'wrm6'         => $w6,
+                    'aktual_whu'   => $aktWhu,
+                    'whu_max_ppic' => $r->whu_max_ppic,
+                ];
+            }
+        }
+
+        $aktualTotal = $sumWrm3NoUnused + $sumWrm5 + $sumWrm6;
+        $maxCap = ['wrm3' => 5412, 'wrm5' => 9600, 'wrm6' => 6570, 'total' => 21582, 'ppic' => $sumPpic];
+
+        return [
+            'rows' => $formattedRows,
+            'summary' => [
+                'aktual_stock' => ['wrm3' => $sumWrm3NoUnused, 'wrm5' => $sumWrm5, 'wrm6' => $sumWrm6, 'total' => $aktualTotal],
+                'max_capacity' => $maxCap,
+                'pct_whu' => [
+                    'wrm3'  => $maxCap['wrm3'] > 0 ? round((($sumWrm3NoUnused + $sumUnusedWrm3) / $maxCap['wrm3']) * 100, 2) : 0,
+                    'wrm5'  => $maxCap['wrm5'] > 0 ? round(($sumWrm5 / $maxCap['wrm5']) * 100, 2) : 0,
+                    'wrm6'  => $maxCap['wrm6'] > 0 ? round(($sumWrm6 / $maxCap['wrm6']) * 100, 2) : 0,
+                    'total' => $maxCap['total'] > 0 ? round(($aktualTotal / $maxCap['total']) * 100, 2) : 0,
+                    'ppic'  => $sumPpic > 0 ? round(($aktualTotal / $sumPpic) * 100, 2) : 0,
+                ],
+            ],
+        ];
+    }
+
+    private function fetchLiveWrmIncoming(Carbon $start, Carbon $end): array
+    {
+        $startStr = $start->format('Y-m-d');
+        $endStr   = $end->format('Y-m-d');
+
+        $sohRows = DB::table('wrm_stock_on_hand as s')
+            ->join('wrm_master_barang as br', 's.barang_id', '=', 'br.id')
+            ->whereRaw('DATE(s.incoming_date) BETWEEN ? AND ?', [$startStr, $endStr])
+            ->selectRaw('DATE(s.incoming_date) as dt, br.nama_barang, SUM(s.qty) as qty_kg')
+            ->groupByRaw('DATE(s.incoming_date), br.nama_barang')
+            ->get();
+
+        $sohSpbs = DB::table('wrm_stock_on_hand')
+            ->whereRaw('DATE(incoming_date) BETWEEN ? AND ?', [$startStr, $endStr])
+            ->whereNotNull('no_spb')
+            ->distinct()
+            ->pluck('no_spb')
+            ->all();
+
+        $inboundQuery = DB::table('wrm_stock_inbound as i')
+            ->join('wrm_stock_inbound_details as d', 'd.inbound_id', '=', 'i.id')
+            ->join('wrm_master_barang as br', 'd.barang_id', '=', 'br.id')
+            ->whereRaw('DATE(i.incoming_date) BETWEEN ? AND ?', [$startStr, $endStr]);
+
+        if (!empty($sohSpbs)) {
+            $inboundQuery->where(function ($q) use ($sohSpbs) {
+                $q->whereNull('i.no_spb')->orWhereNotIn('i.no_spb', $sohSpbs);
+            });
+        }
+
+        $inboundRows = $inboundQuery
+            ->selectRaw('DATE(i.incoming_date) as dt, br.nama_barang, SUM(d.qty) as qty_kg')
+            ->groupByRaw('DATE(i.incoming_date), br.nama_barang')
+            ->get();
+
+        $merged = [];
+        foreach ([$sohRows, $inboundRows] as $dataset) {
+            foreach ($dataset as $r) {
+                $dt   = (string) $r->dt;
+                $item = strtoupper(trim((string) $r->nama_barang));
+                $key  = $dt . '|' . $item;
+                if (!isset($merged[$key])) {
+                    $merged[$key] = ['tanggal' => $dt, 'item_name' => $item, 'qty_kg' => 0.0];
+                }
+                $merged[$key]['qty_kg'] += (float) $r->qty_kg;
+            }
+        }
+
+        $result = array_values($merged);
+        usort($result, function ($a, $b) {
+            $cmp = strcmp($a['tanggal'], $b['tanggal']);
+            return $cmp !== 0 ? $cmp : strcmp($a['item_name'], $b['item_name']);
+        });
+
+        return $result;
+    }
+
+    private function buildSlide11WrmIncoming(Carbon $start, Carbon $end): array
+    {
+        $rows = $this->fetchLiveWrmIncoming($start, $end);
+
+        if (empty($rows)) {
+            $manual = WrmIncomingDaily::whereBetween('tanggal', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+                ->orderBy('tanggal')
+                ->get();
+            $rows = $manual->map(fn ($r) => [
+                'tanggal'   => $r->tanggal->format('Y-m-d'),
+                'item_name' => strtoupper(trim((string) $r->item_name)),
+                'qty_kg'    => (float) $r->qty_kg,
+            ])->all();
+        }
+
+        if (empty($rows)) {
+            $candidates = array_filter([
+                DB::table('wrm_stock_on_hand')
+                    ->whereRaw('YEAR(incoming_date) BETWEEN 2020 AND 2100')
+                    ->selectRaw('MAX(DATE(incoming_date)) as dt')->value('dt'),
+                DB::table('wrm_stock_inbound as i')
+                    ->join('wrm_stock_inbound_details as d', 'd.inbound_id', '=', 'i.id')
+                    ->whereRaw('YEAR(i.incoming_date) BETWEEN 2020 AND 2100')
+                    ->selectRaw('MAX(DATE(i.incoming_date)) as dt')->value('dt'),
+                WrmIncomingDaily::whereRaw('YEAR(tanggal) BETWEEN 2020 AND 2100')
+                    ->selectRaw('MAX(DATE(tanggal)) as dt')->value('dt'),
+            ]);
+
+            if (!empty($candidates)) {
+                $latestDate = max($candidates);
+                $lMon = Carbon::parse($latestDate)->startOfWeek(Carbon::MONDAY);
+                $lSat = $lMon->copy()->addDays(5);
+                $start = $lMon;
+
+                $rows = $this->fetchLiveWrmIncoming($lMon, $lSat);
+                if (empty($rows)) {
+                    $manual = WrmIncomingDaily::whereBetween('tanggal', [$lMon->format('Y-m-d'), $lSat->format('Y-m-d')])
+                        ->orderBy('tanggal')
+                        ->get();
+                    $rows = $manual->map(fn ($r) => [
+                        'tanggal'   => $r->tanggal->format('Y-m-d'),
+                        'item_name' => strtoupper(trim((string) $r->item_name)),
+                        'qty_kg'    => (float) $r->qty_kg,
+                    ])->all();
+                }
+            }
+        }
+
+        $rowColl    = collect($rows);
+        $dates      = $rowColl->pluck('tanggal')->unique()->values()->all();
+        $dateLabels = array_map(fn ($d) => Carbon::parse($d)->format('j/M/y'), $dates);
+        $items      = $rowColl->pluck('item_name')->unique()->values()->all();
+
+        $dailyTotals = [];
+        foreach ($dates as $dt) {
+            $dailyTotals[] = round((float) $rowColl->where('tanggal', $dt)->sum('qty_kg'));
+        }
+
+        $stackedSeries = [];
+        $itemTotalsMap = [];
+        foreach ($items as $item) {
+            $data = [];
+            $sumItem = 0;
+            foreach ($dates as $dt) {
+                $val = round((float) $rowColl->where('tanggal', $dt)->where('item_name', $item)->sum('qty_kg'));
+                $data[] = $val;
+                $sumItem += $val;
+            }
+            $stackedSeries[] = ['name' => $item, 'data' => $data];
+            $itemTotalsMap[$item] = $sumItem;
+        }
+        asort($itemTotalsMap);
+
+        $grandKg     = array_sum($dailyTotals);
+        $grandTon    = round($grandKg / 1000);
+        $avgTon      = round(($grandKg / 6) / 1000);
+        $topItemName = !empty($itemTotalsMap) ? array_key_last($itemTotalsMap) : '-';
+        $topItemTon  = !empty($itemTotalsMap) ? round(end($itemTotalsMap) / 1000) : 0;
+        $mName       = self::MONTH_FULL_ID[(int) $start->month] ?? $start->format('F');
+
+        return [
+            'date_labels'    => $dateLabels,
+            'daily_totals'   => $dailyTotals,
+            'stacked_series' => $stackedSeries,
+            'item_labels'    => array_keys($itemTotalsMap),
+            'item_totals'    => array_values($itemTotalsMap),
+            'highlights'     => [
+                "Total Incoming di W{$start->weekOfMonth} {$mName} Mencapai " . number_format($grandTon, 0, ',', '.') . " Ton dalam 6 Hari Kerja, dengan rata-rata " . number_format($avgTon, 0, ',', '.') . " Ton per hari.",
+                "Item Tertinggi ada pada bongkaran " . ucwords(strtolower($topItemName)) . " sebanyak " . number_format($topItemTon, 0, ',', '.') . " Ton.",
+            ],
+        ];
+    }
+
+    private function fetchLiveWrmTransfers(Carbon $start, Carbon $end): array
+    {
+        $rows = DB::table('wrm_stock_transfers as t')
+            ->join('wrm_stock_transfer_details as d', 'd.transfer_id', '=', 't.id')
+            ->join('wrm_master_barang as br', 'd.barang_id', '=', 'br.id')
+            ->whereRaw('DATE(COALESCE(t.tgl_gi, t.tgl_reservasi)) BETWEEN ? AND ?', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+            ->selectRaw('DATE(COALESCE(t.tgl_gi, t.tgl_reservasi)) as dt, br.nama_barang, COUNT(*) as qty_pallet')
+            ->groupByRaw('DATE(COALESCE(t.tgl_gi, t.tgl_reservasi)), br.nama_barang')
+            ->orderBy('dt')
+            ->orderBy('br.nama_barang')
+            ->get();
+
+        return $rows->map(fn ($r) => [
+            'tanggal'    => (string) $r->dt,
+            'item_name'  => strtoupper(trim((string) $r->nama_barang)),
+            'qty_pallet' => (int) $r->qty_pallet,
+        ])->all();
+    }
+
+    private function buildSlide12WrmTransfer(Carbon $start, Carbon $end): array
+    {
+        $rows = $this->fetchLiveWrmTransfers($start, $end);
+
+        if (empty($rows)) {
+            $manual = WrmTransferDaily::whereBetween('tanggal', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+                ->orderBy('tanggal')
+                ->get();
+            $rows = $manual->map(fn ($r) => [
+                'tanggal'    => $r->tanggal->format('Y-m-d'),
+                'item_name'  => strtoupper(trim((string) $r->item_name)),
+                'qty_pallet' => (int) $r->qty_pallet,
+            ])->all();
+        }
+
+        if (empty($rows)) {
+            $candidates = array_filter([
+                DB::table('wrm_stock_transfers')
+                    ->whereRaw('YEAR(COALESCE(tgl_gi, tgl_reservasi)) BETWEEN 2020 AND 2100')
+                    ->selectRaw('MAX(DATE(COALESCE(tgl_gi, tgl_reservasi))) as dt')->value('dt'),
+                WrmTransferDaily::whereRaw('YEAR(tanggal) BETWEEN 2020 AND 2100')
+                    ->selectRaw('MAX(DATE(tanggal)) as dt')->value('dt'),
+            ]);
+
+            if (!empty($candidates)) {
+                $latestDate = max($candidates);
+                $lMon = Carbon::parse($latestDate)->startOfWeek(Carbon::MONDAY);
+                $lSat = $lMon->copy()->addDays(5);
+                $start = $lMon;
+
+                $rows = $this->fetchLiveWrmTransfers($lMon, $lSat);
+                if (empty($rows)) {
+                    $manual = WrmTransferDaily::whereBetween('tanggal', [$lMon->format('Y-m-d'), $lSat->format('Y-m-d')])
+                        ->orderBy('tanggal')
+                        ->get();
+                    $rows = $manual->map(fn ($r) => [
+                        'tanggal'    => $r->tanggal->format('Y-m-d'),
+                        'item_name'  => strtoupper(trim((string) $r->item_name)),
+                        'qty_pallet' => (int) $r->qty_pallet,
+                    ])->all();
+                }
+            }
+        }
+
+        $rowColl    = collect($rows);
+        $dates      = $rowColl->pluck('tanggal')->unique()->values()->all();
+        $dateLabels = array_map(fn ($d) => Carbon::parse($d)->format('j/M/Y'), $dates);
+        $items      = $rowColl->pluck('item_name')->unique()->values()->all();
+
+        $dailyTotals = [];
+        foreach ($dates as $dt) {
+            $dailyTotals[] = (int) $rowColl->where('tanggal', $dt)->sum('qty_pallet');
+        }
+
+        $stackedSeries = [];
+        $itemTotalsMap = [];
+        foreach ($items as $item) {
+            $data = [];
+            $sumItem = 0;
+            foreach ($dates as $dt) {
+                $val = (int) $rowColl->where('tanggal', $dt)->where('item_name', $item)->sum('qty_pallet');
+                $data[] = $val;
+                $sumItem += $val;
+            }
+            $stackedSeries[] = ['name' => $item, 'data' => $data];
+            $itemTotalsMap[$item] = $sumItem;
+        }
+        asort($itemTotalsMap);
+
+        $grandPallet = array_sum($dailyTotals);
+        $dayCount    = max(1, count($dates));
+        $avgPallet   = round($grandPallet / $dayCount);
+        $topItemName = !empty($itemTotalsMap) ? array_key_last($itemTotalsMap) : '-';
+        $topItemVal  = !empty($itemTotalsMap) ? (int) end($itemTotalsMap) : 0;
+        $mName       = self::MONTH_FULL_ID[(int) $start->month] ?? $start->format('F');
+
+        $detailLabels = array_merge(array_keys($itemTotalsMap), ['Grand Total']);
+        $detailTotals = array_merge(array_values($itemTotalsMap), [$grandPallet]);
+
+        return [
+            'date_labels'    => $dateLabels,
+            'daily_totals'   => $dailyTotals,
+            'stacked_series' => $stackedSeries,
+            'detail_labels'  => $detailLabels,
+            'detail_totals'  => $detailTotals,
+            'highlights'     => [
+                "Total transfer W{$start->weekOfMonth} {$mName} dengan {$dayCount} Hari transfer sebanyak " . number_format($grandPallet, 0, ',', '.') . " pallet dengan rata-rata " . number_format($avgPallet, 0, ',', '.') . " pallet per hari.",
+                "Item tertinggi reservasi Produksi ada pada " . ucwords(strtolower($topItemName)) . " sebanyak " . number_format($topItemVal, 0, ',', '.') . " Pallet.",
+            ],
+        ];
+    }
+
+    private function buildSlide13WrmGulaKelapa(int $year): array
+    {
+        $liveWeeks = DB::table('wrm_stock_transfers as t')
+            ->join('wrm_stock_transfer_details as d', 'd.transfer_id', '=', 't.id')
+            ->join('wrm_master_barang as br', 'd.barang_id', '=', 'br.id')
+            ->where(function ($q) {
+                $q->whereIn('br.mid', ['20000812', '20001270'])
+                  ->orWhereRaw('UPPER(br.nama_barang) LIKE ?', ['%GULA KELAPA%']);
+            })
+            ->whereNotNull(DB::raw('COALESCE(t.tgl_gi, t.tgl_reservasi)'))
+            ->selectRaw("
+                YEARWEEK(COALESCE(t.tgl_gi, t.tgl_reservasi), 3) as yw,
+                SUM(CASE WHEN br.mid = '20001270' OR UPPER(br.nama_barang) LIKE '%GRADE B%' THEN COALESCE(d.qty_actual, d.qty_barcode, 0) ELSE 0 END) as gk_b,
+                SUM(CASE WHEN br.mid = '20001270' OR UPPER(br.nama_barang) LIKE '%GRADE B%' THEN 0 ELSE COALESCE(d.qty_actual, d.qty_barcode, 0) END) as gk,
+                COUNT(DISTINCT DATE(COALESCE(t.tgl_gi, t.tgl_reservasi))) as working_days
+            ")
+            ->groupByRaw('yw')
+            ->get();
+
+        $merged = [];
+        foreach (WrmGulaKelapaWeekly::all() as $mr) {
+            $k = "{$mr->year}-{$mr->week_number}";
+            $merged[$k] = [
+                'year'             => (int) $mr->year,
+                'week_number'      => (int) $mr->week_number,
+                'gula_kelapa_b_kg' => (float) $mr->gula_kelapa_b_kg,
+                'gula_kelapa_kg'   => (float) $mr->gula_kelapa_kg,
+                'working_days'     => max(1, (int) $mr->working_days),
+                'avg_per_day_kg'   => $mr->avg_per_day_kg !== null ? (float) $mr->avg_per_day_kg : null,
+            ];
+        }
+
+        foreach ($liveWeeks as $lw) {
+            $yw = (int) $lw->yw;
+            if ($yw <= 0) {
+                continue;
+            }
+            $isoYear = (int) floor($yw / 100);
+            $isoWeek = (int) ($yw % 100);
+            $k = "{$isoYear}-{$isoWeek}";
+            $merged[$k] = [
+                'year'             => $isoYear,
+                'week_number'      => $isoWeek,
+                'gula_kelapa_b_kg' => (float) $lw->gk_b,
+                'gula_kelapa_kg'   => (float) $lw->gk,
+                'working_days'     => max(1, (int) $lw->working_days),
+                'avg_per_day_kg'   => null,
+            ];
+        }
+
+        $yearFiltered = array_values(array_filter($merged, fn ($r) => $r['year'] === $year));
+        $finalList    = !empty($yearFiltered) ? $yearFiltered : array_values($merged);
+
+        usort($finalList, function ($a, $b) {
+            return $a['year'] !== $b['year']
+                ? ($a['year'] <=> $b['year'])
+                : ($a['week_number'] <=> $b['week_number']);
+        });
+
+        $finalList = array_slice($finalList, -26);
+
+        $weeks    = [];
+        $gkB      = [];
+        $gk       = [];
+        $total    = [];
+        $avgDaily = [];
+
+        foreach ($finalList as $r) {
+            $b   = round($r['gula_kelapa_b_kg']);
+            $g   = round($r['gula_kelapa_kg']);
+            $tot = $b + $g;
+            $avg = $r['avg_per_day_kg'] !== null
+                ? round($r['avg_per_day_kg'])
+                : round($tot / max(1, $r['working_days']));
+
+            $weeks[]    = (string) $r['week_number'];
+            $gkB[]      = $b;
+            $gk[]       = $g;
+            $total[]    = $tot;
+            $avgDaily[] = $avg;
+        }
+
+        $overallAvg = count($avgDaily) > 0 ? round(array_sum($avgDaily) / count($avgDaily), 2) : 0.0;
+
+        return [
+            'weeks'             => $weeks,
+            'gula_kelapa_b'     => $gkB,
+            'gula_kelapa'       => $gk,
+            'total_transfer'    => $total,
+            'avg_per_day'       => $avgDaily,
+            'avg_last_26_weeks' => $overallAvg,
         ];
     }
 }

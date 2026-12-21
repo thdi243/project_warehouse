@@ -39,6 +39,13 @@
                             <i class="bx bx-git-commit fs-12"></i> WPM Inventory
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="{{ route('weekly-report.wrm.manage') }}"
+                            class="nav-link menu-link {{ request()->routeIs('weekly-report.wrm.manage') ? 'active' : '' }}"
+                            data-key="t-weekly-wrm-manage">
+                            <i class="bx bx-git-commit fs-12"></i> WRM Report
+                        </a>
+                    </li>
                 @endcan
             </ul>
         </div>

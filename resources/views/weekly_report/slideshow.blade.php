@@ -943,6 +943,87 @@
                 font-weight: 700;
                 color: #111827;
             }
+
+            /* === SLIDES 10-13: WRM === */
+            .s10-table-wrap {
+                background: #ffffff;
+                border: 1px solid #6b7280;
+                overflow: auto;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .s10-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11.5px;
+            }
+
+            .s10-table thead th {
+                background: #b91c1c;
+                color: #ffffff;
+                font-weight: 700;
+                padding: 5px 8px;
+                border: 1px solid #374151;
+                white-space: nowrap;
+            }
+
+            .s10-table tbody td,
+            .s10-table tfoot td {
+                padding: 2.5px 8px;
+                border: 1px solid #374151;
+                color: #111827;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .s10-row-unusable td { background: #e06666; font-weight: 700; }
+            .s10-row-pas td { background: #b6d7a8; font-weight: 700; }
+            .s10-row-unused td { background: #ffff00; font-weight: 700; }
+            .s10-pct-hi { background: #ffff00 !important; font-weight: 800; }
+
+            .s11-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .s11-col {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                min-height: 0;
+            }
+
+            .s11-col .s5-chart-card {
+                flex: 1;
+                min-height: 0;
+            }
+
+            .s11-highlight {
+                background: #f3f4f6;
+                border: 1.5px solid #2563eb;
+                padding: 10px 14px;
+                color: #111827;
+                font-size: 13px;
+            }
+
+            .s12-highlight {
+                background: #4f81bd;
+                border: 1.5px solid #1e3a8a;
+                padding: 10px 14px;
+                color: #ffffff;
+                font-size: 13px;
+            }
+
+            .s13-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+                flex: 1;
+                min-height: 0;
+            }
         </style>
     </head>
 
@@ -976,7 +1057,7 @@
                 <button type="button" id="btnPrev" class="btn btn-sm btn-secondary">
                     <i class="ri-arrow-left-s-line"></i> Prev
                 </button>
-                <span class="badge bg-danger px-3 py-2 fs-12" id="slideIndicator">Slide 1 / 9</span>
+                <span class="badge bg-danger px-3 py-2 fs-12" id="slideIndicator">Slide 1 / 13</span>
                 <button type="button" id="btnNext" class="btn btn-sm btn-secondary">
                     Next <i class="ri-arrow-right-s-line"></i>
                 </button>
@@ -1576,13 +1657,171 @@
                     <div class="bar-grey"></div>
                 </div>
             </section>
+
+            <!-- ==================== SLIDE 10: (WRM) - TOTAL CAPACITY ==================== -->
+            <section class="slide-frame" id="slide10">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WRM) - Total Capacity</h2>
+                        <div class="update-text">Update : <span id="s10UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s10-table-wrap">
+                        <table class="s10-table">
+                            <thead>
+                                <tr>
+                                    <th>MID</th>
+                                    <th>DESC</th>
+                                    <th class="text-end">WRM3</th>
+                                    <th class="text-end">WRM5</th>
+                                    <th class="text-end">WRM6</th>
+                                    <th class="text-end">AKTUAL WHU</th>
+                                    <th class="text-end">WHU MAX PPIC</th>
+                                </tr>
+                            </thead>
+                            <tbody id="s10TableTbody"></tbody>
+                            <tfoot id="s10TableTfoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 11: (WRM) - INCOMING UPDATES ==================== -->
+            <section class="slide-frame" id="slide11">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WRM) - Incoming Updates</h2>
+                        <div class="update-text">Update : <span id="s11UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s11-grid">
+                        <div class="s11-col">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">Jumlah Harian Bongkaran WRM (Kg)</div>
+                                <div class="chart-canvas-box" id="chartSlide11Daily"></div>
+                            </div>
+                            <div class="s11-highlight">
+                                <div class="fw-bold mb-1">Highlight</div>
+                                <ul class="mb-0 ps-3" id="s11Highlights"></ul>
+                            </div>
+                        </div>
+                        <div class="s11-col">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">DETAIL BONGKARAN WRM (KG)</div>
+                                <div class="chart-canvas-box" id="chartSlide11Stacked"></div>
+                            </div>
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">Detail Bongkaran WRM (Kg)</div>
+                                <div class="chart-canvas-box" id="chartSlide11ByItem"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 12: (WRM) - RESERVASI PRODUKSI ==================== -->
+            <section class="slide-frame" id="slide12">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WRM) - Reservasi Produksi</h2>
+                        <div class="update-text">Update : <span id="s12UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s11-grid">
+                        <div class="s11-col">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">Detail Daily Transfer WRM ke Produksi (Pallet)</div>
+                                <div class="chart-canvas-box" id="chartSlide12Stacked"></div>
+                            </div>
+                            <div class="s12-highlight">
+                                <div class="fw-bold mb-1">Highlight</div>
+                                <ul class="mb-0 ps-3" id="s12Highlights"></ul>
+                            </div>
+                        </div>
+                        <div class="s11-col">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">Jumlah Transfer ke Produksi (Pallet)</div>
+                                <div class="chart-canvas-box" id="chartSlide12Daily"></div>
+                            </div>
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">Detail Material Transfer ke Produksi (Pallet)</div>
+                                <div class="chart-canvas-box" id="chartSlide12Detail"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- ==================== SLIDE 13: (WRM) - HISTORY TRANSFER GULA KELAPA ==================== -->
+            <section class="slide-frame" id="slide13">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WRM) - History Transfer Gula Kelapa</h2>
+                        <div class="update-text">Update : <span id="s13UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s13-grid">
+                        <div class="s5-chart-card">
+                            <div class="s5-chart-title" id="s13LeftTitle">Total Transfer Gula Kelapa (Kg)</div>
+                            <div class="chart-canvas-box" id="chartSlide13Weekly"></div>
+                        </div>
+                        <div class="s11-col">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title" id="s13RightTitle">Rata-Rata Transfer Gula Kelapa (Kg/Hari)</div>
+                                <div class="chart-canvas-box" id="chartSlide13Avg"></div>
+                            </div>
+                            <div class="s9-note-box" id="s13AvgNote">*Average last 26 weeks = 0 Kg /Day</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
         </div>
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="{{ asset('material/assets/libs/apexcharts/apexcharts.min.js') }}"></script>
         <script>
             $(document).ready(function() {
-                const totalSlides = 9;
+                const totalSlides = 13;
                 let currentSlide = 1;
                 let chartDonut = null;
                 let chartDaily = null;
@@ -1597,6 +1836,9 @@
                 let chartSlide8Hourly = null;
                 let chartSlide9Capacity = null;
                 let chartSlide9Soh = null;
+                let chartSlide11Daily = null, chartSlide11Stacked = null, chartSlide11ByItem = null;
+                let chartSlide12Stacked = null, chartSlide12Daily = null, chartSlide12Detail = null;
+                let chartSlide13Weekly = null, chartSlide13Avg = null;
                 let lastPayload = null;
 
                 function fmtId(val) {
@@ -1632,6 +1874,9 @@
                         if (currentSlide === 7) renderSlide7Charts(lastPayload);
                         if (currentSlide === 8) renderSlide8Charts(lastPayload);
                         if (currentSlide === 9) renderSlide9Charts(lastPayload);
+                        if (currentSlide === 11) renderSlide11Charts(lastPayload);
+                        if (currentSlide === 12) renderSlide12Charts(lastPayload);
+                        if (currentSlide === 13) renderSlide13Charts(lastPayload);
                     }
                 }
 
@@ -1673,6 +1918,9 @@
                             if (currentSlide === 7) renderSlide7Charts(lastPayload);
                             if (currentSlide === 8) renderSlide8Charts(lastPayload);
                             if (currentSlide === 9) renderSlide9Charts(lastPayload);
+                            if (currentSlide === 11) renderSlide11Charts(lastPayload);
+                            if (currentSlide === 12) renderSlide12Charts(lastPayload);
+                            if (currentSlide === 13) renderSlide13Charts(lastPayload);
                         }
                     }, 150);
                 });
@@ -1963,6 +2211,76 @@
                                 <td class="${totPctCls}">${Math.round(Number(s9Tot.pct || 0))}%</td>
                             </tr>`);
 
+                        // Slide 10
+                        const s10 = res.slide10 || {};
+                        $('#s10UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        const s10Rows = s10.rows || [];
+                        let s10Body = '';
+                        if (s10Rows.length === 0) {
+                            s10Body = '<tr><td colspan="7" class="text-center py-4 text-muted">Belum ada data WRM Total Capacity.</td></tr>';
+                        } else {
+                            s10Rows.forEach(r => {
+                                const cls = r.row_type === 'unusable' ? 's10-row-unusable'
+                                    : (r.row_type === 'pas' ? 's10-row-pas'
+                                    : (r.row_type === 'unused' ? 's10-row-unused' : ''));
+                                s10Body += `<tr class="${cls}">
+                                    <td class="font-monospace">${r.mid || ''}</td>
+                                    <td class="fw-semibold">${r.description || ''}</td>
+                                    <td class="text-end">${fmtId(r.wrm3)}</td>
+                                    <td class="text-end">${r.row_type === 'unused' ? '' : fmtId(r.wrm5)}</td>
+                                    <td class="text-end">${r.row_type === 'unused' ? '' : fmtId(r.wrm6)}</td>
+                                    <td class="text-end fw-semibold">${fmtId(r.aktual_whu)}</td>
+                                    <td class="text-end">${r.whu_max_ppic !== null && r.whu_max_ppic !== undefined ? fmtId(r.whu_max_ppic) : ''}</td>
+                                </tr>`;
+                            });
+                        }
+                        $('#s10TableTbody').html(s10Body);
+                        const s10Sum = s10.summary || {};
+                        const akt = s10Sum.aktual_stock || {};
+                        const maxC = s10Sum.max_capacity || {};
+                        const pctW = s10Sum.pct_whu || {};
+                        $('#s10TableTfoot').html(`
+                            <tr class="fw-bold">
+                                <td colspan="2">AKTUAL STOCK (PALLET)</td>
+                                <td class="text-end">${fmtId(akt.wrm3)}</td>
+                                <td class="text-end">${fmtId(akt.wrm5)}</td>
+                                <td class="text-end">${fmtId(akt.wrm6)}</td>
+                                <td class="text-end">${fmtId(akt.total)}</td>
+                                <td class="text-end">${fmtId(akt.total)}</td>
+                            </tr>
+                            <tr class="fw-bold">
+                                <td colspan="2">Max Capacity (Pallet)</td>
+                                <td class="text-end">${fmtId(maxC.wrm3)}</td>
+                                <td class="text-end">${fmtId(maxC.wrm5)}</td>
+                                <td class="text-end">${fmtId(maxC.wrm6)}</td>
+                                <td class="text-end">${fmtId(maxC.total)}</td>
+                                <td class="text-end">${fmtId(maxC.ppic)}</td>
+                            </tr>
+                            <tr class="fw-bold">
+                                <td colspan="2">% WHU</td>
+                                <td class="text-end">${fmtPctId(pctW.wrm3, 2)}</td>
+                                <td class="text-end">${fmtPctId(pctW.wrm5, 2)}</td>
+                                <td class="text-end">${fmtPctId(pctW.wrm6, 2)}</td>
+                                <td class="text-end s10-pct-hi">${fmtPctId(pctW.total, 2)}</td>
+                                <td class="text-end s10-pct-hi">${fmtPctId(pctW.ppic, 2)}</td>
+                            </tr>
+                        `);
+
+                        // Slide 11
+                        const s11 = res.slide11 || {};
+                        $('#s11UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        $('#s11Highlights').html((s11.highlights || []).map(h => `<li>${h}</li>`).join(''));
+
+                        // Slide 12
+                        const s12 = res.slide12 || {};
+                        $('#s12UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        $('#s12Highlights').html((s12.highlights || []).map(h => `<li>${h}</li>`).join(''));
+
+                        // Slide 13
+                        const s13 = res.slide13 || {};
+                        $('#s13UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        $('#s13AvgNote').text(`*Average last 26 weeks = ${Number(s13.avg_last_26_weeks || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kg /Day`);
+
                         if (currentSlide === 2) renderSlide2Donut(res);
                         if (currentSlide === 3) renderSlide3Charts(res);
                         if (currentSlide === 4) renderSlide4Charts(res);
@@ -1971,6 +2289,9 @@
                         if (currentSlide === 7) renderSlide7Charts(res);
                         if (currentSlide === 8) renderSlide8Charts(res);
                         if (currentSlide === 9) renderSlide9Charts(res);
+                        if (currentSlide === 11) renderSlide11Charts(res);
+                        if (currentSlide === 12) renderSlide12Charts(res);
+                        if (currentSlide === 13) renderSlide13Charts(res);
                     });
                 }
 
@@ -3143,6 +3464,162 @@
                             grid: { borderColor: '#e5e7eb', padding: { bottom: 8 } }
                         });
                         chartSlide9Soh.render();
+                    }
+                }
+
+                function renderSlide11Charts(res) {
+                    [chartSlide11Daily, chartSlide11Stacked, chartSlide11ByItem].forEach(c => { if (c) c.destroy(); });
+                    chartSlide11Daily = chartSlide11Stacked = chartSlide11ByItem = null;
+                    const s11 = res?.slide11;
+                    if (!s11) return;
+
+                    const elD = document.getElementById('chartSlide11Daily');
+                    if (elD) {
+                        chartSlide11Daily = new ApexCharts(elD, {
+                            chart: { type: 'bar', height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [{ name: 'Qty (Kg)', data: s11.daily_totals || [] }],
+                            colors: ['#4f81bd'],
+                            plotOptions: { bar: { columnWidth: '52%', borderRadius: 2, dataLabels: { position: 'top' } } },
+                            dataLabels: { enabled: true, offsetY: -18, formatter: v => fmtId(v), style: { fontSize: '11px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s11.date_labels || [], labels: { style: { fontSize: '11px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 6 } }
+                        });
+                        chartSlide11Daily.render();
+                    }
+
+                    const elS = document.getElementById('chartSlide11Stacked');
+                    if (elS) {
+                        chartSlide11Stacked = new ApexCharts(elS, {
+                            chart: { type: 'bar', stacked: true, height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: s11.stacked_series || [],
+                            colors: ['#4f81bd', '#ed7d31', '#a5a5a5', '#ffc000', '#5b9bd5'],
+                            plotOptions: { bar: { columnWidth: '52%', borderRadius: 2 } },
+                            dataLabels: { enabled: true, formatter: v => v > 0 ? fmtId(v) : '', style: { fontSize: '10px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s11.date_labels || [], labels: { style: { fontSize: '10.5px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            legend: { position: 'top', fontSize: '10.5px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 6 } }
+                        });
+                        chartSlide11Stacked.render();
+                    }
+
+                    const elI = document.getElementById('chartSlide11ByItem');
+                    if (elI) {
+                        chartSlide11ByItem = new ApexCharts(elI, {
+                            chart: { type: 'bar', height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [{ name: 'Total (Kg)', data: s11.item_totals || [] }],
+                            colors: ['#4f81bd'],
+                            plotOptions: { bar: { columnWidth: '48%', borderRadius: 2, dataLabels: { position: 'top' } } },
+                            dataLabels: { enabled: true, offsetY: -18, formatter: v => fmtId(v), style: { fontSize: '10.5px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s11.item_labels || [], labels: { style: { fontSize: '10px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 6 } }
+                        });
+                        chartSlide11ByItem.render();
+                    }
+                }
+
+                function renderSlide12Charts(res) {
+                    [chartSlide12Stacked, chartSlide12Daily, chartSlide12Detail].forEach(c => { if (c) c.destroy(); });
+                    chartSlide12Stacked = chartSlide12Daily = chartSlide12Detail = null;
+                    const s12 = res?.slide12;
+                    if (!s12) return;
+
+                    const elS = document.getElementById('chartSlide12Stacked');
+                    if (elS) {
+                        chartSlide12Stacked = new ApexCharts(elS, {
+                            chart: { type: 'bar', stacked: true, height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: s12.stacked_series || [],
+                            colors: ['#4f81bd', '#ed7d31', '#a5a5a5', '#ffc000', '#2563eb', '#70ad47', '#9dc3e6', '#f4b183', '#d9d9d9'],
+                            plotOptions: { bar: { columnWidth: '52%', dataLabels: { total: { enabled: true, style: { fontSize: '10px', fontWeight: 700, color: '#111827' } } } } },
+                            dataLabels: { enabled: true, formatter: v => v > 0 ? fmtId(v) : '', style: { fontSize: '9.5px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s12.date_labels || [], labels: { style: { fontSize: '10.5px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            legend: { position: 'right', fontSize: '10px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 6 } }
+                        });
+                        chartSlide12Stacked.render();
+                    }
+
+                    const elD = document.getElementById('chartSlide12Daily');
+                    if (elD) {
+                        chartSlide12Daily = new ApexCharts(elD, {
+                            chart: { type: 'bar', height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [{ name: 'Total Pallet', data: s12.daily_totals || [] }],
+                            colors: ['#4f81bd'],
+                            plotOptions: { bar: { columnWidth: '52%', borderRadius: 2, dataLabels: { position: 'top' } } },
+                            dataLabels: { enabled: true, offsetY: -18, formatter: v => fmtId(v), style: { fontSize: '11px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s12.date_labels || [], labels: { style: { fontSize: '10.5px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 6 } }
+                        });
+                        chartSlide12Daily.render();
+                    }
+
+                    const elDet = document.getElementById('chartSlide12Detail');
+                    if (elDet) {
+                        chartSlide12Detail = new ApexCharts(elDet, {
+                            chart: { type: 'bar', height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [{ name: 'Pallet', data: s12.detail_totals || [] }],
+                            colors: ['#4f81bd'],
+                            plotOptions: { bar: { columnWidth: '56%', borderRadius: 2, dataLabels: { position: 'top' } } },
+                            dataLabels: { enabled: true, offsetY: -18, formatter: v => fmtId(v), style: { fontSize: '10px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s12.detail_labels || [], labels: { rotate: -35, style: { fontSize: '9.5px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 8 } }
+                        });
+                        chartSlide12Detail.render();
+                    }
+                }
+
+                function renderSlide13Charts(res) {
+                    [chartSlide13Weekly, chartSlide13Avg].forEach(c => { if (c) c.destroy(); });
+                    chartSlide13Weekly = chartSlide13Avg = null;
+                    const s13 = res?.slide13;
+                    if (!s13) return;
+
+                    const elW = document.getElementById('chartSlide13Weekly');
+                    if (elW) {
+                        chartSlide13Weekly = new ApexCharts(elW, {
+                            chart: { type: 'bar', height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [
+                                { name: 'Gula Kelapa B (Kg)', data: s13.gula_kelapa_b || [] },
+                                { name: 'Gula Kelapa (Kg)', data: s13.gula_kelapa || [] },
+                                { name: 'Total Transfer (Kg)', data: s13.total_transfer || [] }
+                            ],
+                            colors: ['#2563eb', '#dc2626', '#70ad47'],
+                            plotOptions: { bar: { columnWidth: '68%', dataLabels: { position: 'top' } } },
+                            dataLabels: { enabled: false },
+                            xaxis: { categories: s13.weeks || [], labels: { style: { fontSize: '10px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            legend: { position: 'bottom', offsetY: -4, fontSize: '11px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 8 } },
+                            tooltip: { shared: true, intersect: false, y: { formatter: v => fmtId(v) + ' Kg' } }
+                        });
+                        chartSlide13Weekly.render();
+                    }
+
+                    const elA = document.getElementById('chartSlide13Avg');
+                    if (elA) {
+                        chartSlide13Avg = new ApexCharts(elA, {
+                            chart: { type: 'line', height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [{ name: 'Rata2 /Hari', data: s13.avg_per_day || [] }],
+                            colors: ['#2563eb'],
+                            stroke: { width: 2.5, curve: 'straight' },
+                            markers: { size: 4 },
+                            dataLabels: {
+                                enabled: true,
+                                offsetY: -8,
+                                formatter: v => fmtId(v),
+                                style: { fontSize: '9.5px', fontWeight: 700, colors: ['#1e3a8a'] }
+                            },
+                            xaxis: { categories: s13.weeks || [], labels: { style: { fontSize: '10px', colors: '#111827' } } },
+                            yaxis: { min: 0, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            legend: { position: 'bottom', offsetY: -4, showForSingleSeries: true, fontSize: '11px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 8 } }
+                        });
+                        chartSlide13Avg.render();
                     }
                 }
 
