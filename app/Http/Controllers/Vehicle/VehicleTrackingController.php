@@ -819,7 +819,7 @@ class VehicleTrackingController extends Controller
     private function findSupplierByNopol(string $noPol): ?array
     {
         try {
-            $cleanNoPol = strtoupper(str_replace(' ', '', $noPol));
+            $cleanNoPol = preg_replace('/[^A-Z0-9]/', '', strtoupper($noPol));
             if (empty($cleanNoPol)) {
                 return null;
             }
@@ -836,13 +836,23 @@ class VehicleTrackingController extends Controller
             if ($response->successful()) {
                 $payload = $response->json();
                 if (isset($payload['data']) && is_array($payload['data'])) {
+                    $matches = [];
                     foreach ($payload['data'] as $item) {
                         if (isset($item['nopol'])) {
-                            $itemNopol = strtoupper(str_replace(' ', '', $item['nopol']));
+                            $itemNopol = preg_replace('/[^A-Z0-9]/', '', strtoupper((string) $item['nopol']));
                             if ($itemNopol === $cleanNoPol) {
-                                return $item;
+                                $matches[] = $item;
                             }
                         }
+                    }
+
+                    if (!empty($matches)) {
+                        usort($matches, function ($a, $b) {
+                            $tA = !empty($a['checkin_pos1']) ? strtotime((string) $a['checkin_pos1']) : 0;
+                            $tB = !empty($b['checkin_pos1']) ? strtotime((string) $b['checkin_pos1']) : 0;
+                            return $tB <=> $tA;
+                        });
+                        return $matches[0];
                     }
                 }
             }
@@ -878,21 +888,22 @@ class VehicleTrackingController extends Controller
         $checkinPos1 = $request->checkin_pos1;
         $trnvisitorid = $request->trnvisitorid;
         $vendor = $request->vendor;
+        $matchedSupplier = null;
 
-        // Cek API supplier jika nama driver atau no hp driver belum terisi
-        if (empty($namaDriver) || empty($noHpDriver)) {
+        // Selalu cek API MyBAS ketika trnvisitorid/checkin_pos1/driver belum lengkap agar data Pos 1 & driver akurat
+        if (empty($trnvisitorid) || empty($checkinPos1) || empty($namaDriver) || empty($noHpDriver)) {
             $matchedSupplier = $this->findSupplierByNopol($noPol);
             if ($matchedSupplier) {
-                if (empty($namaDriver) && !empty($matchedSupplier['nama_driver'])) {
+                if (!empty($matchedSupplier['nama_driver'])) {
                     $namaDriver = $matchedSupplier['nama_driver'];
                 }
-                if (empty($noHpDriver) && !empty($matchedSupplier['no_hp_driver'])) {
+                if (!empty($matchedSupplier['no_hp_driver'])) {
                     $noHpDriver = $matchedSupplier['no_hp_driver'];
                 }
-                if (empty($trnvisitorid) && !empty($matchedSupplier['trnvisitorid'])) {
+                if (!empty($matchedSupplier['trnvisitorid'])) {
                     $trnvisitorid = $matchedSupplier['trnvisitorid'];
                 }
-                if (empty($checkinPos1) && !empty($matchedSupplier['checkin_pos1'])) {
+                if (!empty($matchedSupplier['checkin_pos1'])) {
                     $checkinPos1 = $matchedSupplier['checkin_pos1'];
                 }
                 if (empty($vendor) && !empty($matchedSupplier['nama_perusahaan'])) {
@@ -904,23 +915,29 @@ class VehicleTrackingController extends Controller
                     }
                     $vendor = $cleanedVendor;
                 }
+
+                Log::info("Timbangan Check-In MyBAS auto-sync untuk {$noPol}", [
+                    'trnvisitorid' => $trnvisitorid,
+                    'checkin_pos1' => $checkinPos1,
+                    'nama_driver'  => $namaDriver,
+                ]);
             }
+        }
 
-            // Fallback: cek riwayat transaksi lokal jika masih kosong
-            if (empty($namaDriver) || empty($noHpDriver)) {
-                $lastTx = VehicleTransaction::whereHas('vehicle', function ($q) use ($noPol) {
-                    $q->where(DB::raw("REPLACE(UPPER(no_pol), ' ', '')"), $noPol);
-                })
-                    ->whereNotNull('nama_driver')
-                    ->where('nama_driver', '!=', '')
-                    ->latest('id')
-                    ->first();
+        // Fallback: cek riwayat transaksi lokal hanya jika tidak ditemukan di MyBAS dan masih ada field kosong
+        if (!$matchedSupplier && (empty($namaDriver) || empty($noHpDriver))) {
+            $lastTx = VehicleTransaction::whereHas('vehicle', function ($q) use ($noPol) {
+                $q->where(DB::raw("REPLACE(UPPER(no_pol), ' ', '')"), $noPol);
+            })
+                ->whereNotNull('nama_driver')
+                ->where('nama_driver', '!=', '')
+                ->latest('id')
+                ->first();
 
-                if ($lastTx) {
-                    if (empty($namaDriver)) $namaDriver = $lastTx->nama_driver;
-                    if (empty($noHpDriver)) $noHpDriver = $lastTx->no_hp_driver;
-                    if (empty($vendor)) $vendor = $lastTx->vendor;
-                }
+            if ($lastTx) {
+                if (empty($namaDriver)) $namaDriver = $lastTx->nama_driver;
+                if (empty($noHpDriver)) $noHpDriver = $lastTx->no_hp_driver;
+                if (empty($vendor)) $vendor = $lastTx->vendor;
             }
         }
 
@@ -1099,6 +1116,7 @@ class VehicleTrackingController extends Controller
             if ($request->ajax() || $request->wantsJson()) {
                 return response()->json([
                     'success' => true,
+                    'mybas_synced' => (bool) $matchedSupplier,
                     'message' => 'Truk berhasil Check-In dan diarahkan ke ' . $targetLoc->name,
                     'vendors' => VehicleVendor::orderBy('name')->get()
                 ]);
