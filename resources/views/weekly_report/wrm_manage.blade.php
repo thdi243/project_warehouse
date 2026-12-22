@@ -119,9 +119,9 @@
                                             data-bs-toggle="modal" data-bs-target="#modalAddCap">
                                             <i class="ri-add-line me-1"></i> Input Baris Manual
                                         </button>
-                                        <button type="button" class="btn btn-outline-success btn-sm fw-semibold"
-                                            id="btnSeedCapDefault">
-                                            <i class="ri-file-copy-2-line me-1"></i> Muat Template 16 Baris
+                                        <button type="button" class="btn btn-success btn-sm fw-semibold"
+                                            id="btnSyncCapSbd">
+                                            <i class="ri-refresh-line me-1"></i> Sync dari Stock By Date
                                         </button>
                                     </div>
                                     <div class="d-flex flex-wrap align-items-center gap-2">
@@ -969,15 +969,19 @@
                 loadCap();
             });
 
-            $('#btnSeedCapDefault').on('click', function() {
-                $.post("{{ route('weekly-report.wrm.capacity.seed') }}", {
+            $('#btnSyncCapSbd').on('click', function() {
+                const btn = $(this);
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Syncing...');
+                $.post("{{ route('weekly-report.wrm.capacity.sync') }}", {
                     _token: "{{ csrf_token() }}",
                     week_start: $('#filterCapWeek').val()
                 }).done(res => {
                     Swal.fire('Berhasil', res.message, 'success');
                     loadCap();
-                }).fail(xhr => Swal.fire('Info', xhr.responseJSON?.message || 'Gagal memuat template.',
-                    'warning'));
+                }).fail(xhr => Swal.fire('Info', xhr.responseJSON?.message || 'Gagal sync dari Stock By Date.', 'warning'))
+                .always(() => {
+                    btn.prop('disabled', false).html('<i class="ri-refresh-line me-1"></i> Sync dari Stock By Date');
+                });
             });
 
             $('#formAddCap').on('submit', function(e) {

@@ -343,6 +343,7 @@ Route::middleware('auth')->group(function () {
                 Route::get('/wrm/capacity/list', [WeeklyReportController::class, 'wrmCapacityList'])->name('weekly-report.wrm.capacity.list');
                 Route::post('/wrm/capacity/store', [WeeklyReportController::class, 'wrmCapacityStore'])->name('weekly-report.wrm.capacity.store');
                 Route::post('/wrm/capacity/seed-default', [WeeklyReportController::class, 'wrmCapacitySeedDefault'])->name('weekly-report.wrm.capacity.seed');
+                Route::post('/wrm/capacity/sync', [WeeklyReportController::class, 'wrmCapacitySyncStockByDate'])->name('weekly-report.wrm.capacity.sync');
                 Route::put('/wrm/capacity/update/{id}', [WeeklyReportController::class, 'wrmCapacityUpdate'])->name('weekly-report.wrm.capacity.update');
                 Route::delete('/wrm/capacity/delete/{id}', [WeeklyReportController::class, 'wrmCapacityDestroy'])->name('weekly-report.wrm.capacity.destroy');
 

@@ -3131,6 +3131,76 @@ class WeeklyReportController extends Controller
         ]);
     }
 
+    public function wrmCapacitySyncStockByDate(Request $request)
+    {
+        $v = $request->validate([
+            'week_start' => 'required|date',
+        ]);
+
+        $weekMonday = Carbon::parse($v['week_start'])->startOfWeek(Carbon::MONDAY);
+        $weekEnd    = $weekMonday->copy()->addDays(5);
+        $mondayStr  = $weekMonday->format('Y-m-d');
+
+        $synced = $this->fetchWrmCapacityItemsFromStockByDate($weekMonday, $weekEnd);
+        if (empty($synced['items'])) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Data Stock By Date belum tersedia untuk disinkronkan.',
+            ], 422);
+        }
+
+        DB::transaction(function () use ($synced, $mondayStr) {
+            foreach ($synced['items'] as $idx => $item) {
+                WrmCapacityWeekly::updateOrCreate(
+                    [
+                        'week_start'  => $mondayStr,
+                        'row_type'    => 'item',
+                        'description' => $item['description'],
+                    ],
+                    [
+                        'mid'        => $item['mid'],
+                        'wrm3'       => $item['wrm3'],
+                        'wrm5'       => $item['wrm5'],
+                        'wrm6'       => $item['wrm6'],
+                        'sort_order' => $idx + 1,
+                        'created_by' => Auth::id(),
+                    ]
+                );
+            }
+
+            $specialDefaults = [
+                ['row_type' => 'unusable', 'description' => 'KAPASITAS TIDAK DAPAT DIISI', 'sort_order' => 101],
+                ['row_type' => 'wpm',      'description' => 'PACKAGING MATERIAL (WPM)',    'sort_order' => 102],
+                ['row_type' => 'pas',      'description' => 'MSG (PAS)',                   'sort_order' => 103],
+                ['row_type' => 'unused',   'description' => 'UN USE LOCATION',             'sort_order' => 104],
+            ];
+            foreach ($specialDefaults as $sd) {
+                WrmCapacityWeekly::firstOrCreate(
+                    [
+                        'week_start'  => $mondayStr,
+                        'row_type'    => $sd['row_type'],
+                        'description' => $sd['description'],
+                    ],
+                    [
+                        'mid'        => null,
+                        'wrm3'       => 0,
+                        'wrm5'       => 0,
+                        'wrm6'       => 0,
+                        'sort_order' => $sd['sort_order'],
+                        'created_by' => Auth::id(),
+                    ]
+                );
+            }
+        });
+
+        $sbdLabel = $synced['sbd_date'] ? Carbon::parse($synced['sbd_date'])->format('d-m-Y') : '-';
+
+        return response()->json([
+            'status'  => true,
+            'message' => count($synced['items']) . " item berhasil di-sync dari Stock By Date (snapshot {$sbdLabel}) untuk week {$mondayStr}.",
+        ]);
+    }
+
     public function wrmCapacityStore(Request $request)
     {
         $v = $request->validate([
@@ -3422,8 +3492,7 @@ class WeeklyReportController extends Controller
         return response()->json(['status' => true, 'message' => 'Data History Gula Kelapa berhasil dihapus.']);
     }
 
-    // --- SLIDESHOW BUILDERS FOR SLIDES 10-13 (CONNECTED TO LIVE WRM INVENTORY + MANUAL SUPPLEMENT) ---
-    private function buildSlide10WrmCapacity(Carbon $weekMonday, ?Carbon $weekEnd = null): array
+    private function fetchWrmCapacityItemsFromStockByDate(Carbon $weekMonday, ?Carbon $weekEnd = null): array
     {
         $cutoffDate = ($weekEnd ?? $weekMonday->copy()->addDays(5))->format('Y-m-d');
         $sbdDate = DB::table('wrm_stock_by_date')
@@ -3446,6 +3515,10 @@ class WeeklyReportController extends Controller
                 ->get()
             : collect();
 
+        if ($sbdRows->isEmpty()) {
+            return ['sbd_date' => $sbdDate, 'items' => []];
+        }
+
         $liveSohGudang = DB::table('wrm_stock_on_hand as s')
             ->leftJoin('wrm_master_bin as bin', 's.loc_id', '=', 'bin.id')
             ->leftJoin('wrm_master_location as loc', 'bin.loc_id', '=', 'loc.id')
@@ -3466,6 +3539,82 @@ class WeeklyReportController extends Controller
             }
             $sohDist[$bid][strtolower($gNorm)] += (int) $g->pallet_cnt;
         }
+
+        $items = [];
+        foreach ($sbdRows as $r) {
+            $totalPallets = (int) ($r->qty_pallet ?? 0);
+            if ($totalPallets <= 0) {
+                $perPallet = (float) ($r->qty_kg ?? 0);
+                $qty       = (float) ($r->qty ?? 0);
+                $totalPallets = ($perPallet > 0 && $qty > 0) ? (int) round($qty / $perPallet) : 0;
+            }
+            if ($totalPallets <= 0) {
+                continue;
+            }
+
+            $bid     = (int) $r->barang_id;
+            $midKey  = trim((string) ($r->mid ?? ''));
+            $descKey = strtoupper(trim((string) $r->nama_barang));
+
+            $w3 = 0;
+            $w5 = 0;
+            $w6 = 0;
+
+            if (isset($sohDist[$bid])) {
+                $d = $sohDist[$bid];
+                $sohSum = $d['wrm3'] + $d['wrm5'] + $d['wrm6'];
+                if ($sohSum === $totalPallets) {
+                    $w3 = $d['wrm3'];
+                    $w5 = $d['wrm5'];
+                    $w6 = $d['wrm6'];
+                } elseif ($sohSum > 0) {
+                    $w3 = (int) floor($totalPallets * ($d['wrm3'] / $sohSum));
+                    $w5 = (int) floor($totalPallets * ($d['wrm5'] / $sohSum));
+                    $w6 = (int) floor($totalPallets * ($d['wrm6'] / $sohSum));
+                    $rem = $totalPallets - ($w3 + $w5 + $w6);
+                    if ($rem > 0) {
+                        if ($d['wrm3'] >= $d['wrm5'] && $d['wrm3'] >= $d['wrm6']) {
+                            $w3 += $rem;
+                        } elseif ($d['wrm5'] >= $d['wrm6']) {
+                            $w5 += $rem;
+                        } else {
+                            $w6 += $rem;
+                        }
+                    }
+                }
+            } else {
+                $histGudang = DB::table('wrm_stock_on_hand as s')
+                    ->join('wrm_master_bin as bin', 's.loc_id', '=', 'bin.id')
+                    ->join('wrm_master_location as loc', 'bin.loc_id', '=', 'loc.id')
+                    ->where('s.barang_id', $bid)
+                    ->orderByDesc('s.id')
+                    ->value('loc.gudang');
+                $gNorm = strtoupper(str_replace(' ', '', (string) ($histGudang ?? '')));
+                if ($gNorm === 'WRM3' || in_array($midKey, ['20001351', '20001400', '20001730', '20001731'], true)) {
+                    $w3 = $totalPallets;
+                } elseif ($gNorm === 'WRM5' || in_array($midKey, ['20000812', '20001270', '20000860'], true)) {
+                    $w5 = $totalPallets;
+                } else {
+                    $w6 = $totalPallets;
+                }
+            }
+
+            $items[] = [
+                'mid'         => $midKey,
+                'description' => $descKey,
+                'wrm3'        => $w3,
+                'wrm5'        => $w5,
+                'wrm6'        => $w6,
+            ];
+        }
+
+        return ['sbd_date' => $sbdDate, 'items' => $items];
+    }
+
+    // --- SLIDESHOW BUILDERS FOR SLIDES 10-13 (CONNECTED TO LIVE WRM INVENTORY + MANUAL SUPPLEMENT) ---
+    private function buildSlide10WrmCapacity(Carbon $weekMonday, ?Carbon $weekEnd = null): array
+    {
+        $synced = $this->fetchWrmCapacityItemsFromStockByDate($weekMonday, $weekEnd);
 
         $targetDate = WrmCapacityWeekly::whereDate('week_start', '<=', $weekMonday->format('Y-m-d'))->max('week_start');
         if (!$targetDate) {
@@ -3500,69 +3649,13 @@ class WeeklyReportController extends Controller
         $sumUnusedWrm3    = 0;
         $sumPpic          = 0;
 
-        $builtFromSbd = false;
-        if ($sbdRows->isNotEmpty()) {
-            foreach ($sbdRows as $r) {
-                $totalPallets = (int) ($r->qty_pallet ?? 0);
-                if ($totalPallets <= 0) {
-                    $perPallet = (float) ($r->qty_kg ?? 0);
-                    $qty       = (float) ($r->qty ?? 0);
-                    $totalPallets = ($perPallet > 0 && $qty > 0) ? (int) round($qty / $perPallet) : 0;
-                }
-                if ($totalPallets <= 0) {
-                    continue;
-                }
-
-                $builtFromSbd = true;
-                $bid     = (int) $r->barang_id;
-                $midKey  = trim((string) ($r->mid ?? ''));
-                $descKey = strtoupper(trim((string) $r->nama_barang));
-
-                $w3 = 0;
-                $w5 = 0;
-                $w6 = 0;
-
-                if (isset($sohDist[$bid])) {
-                    $d = $sohDist[$bid];
-                    $sohSum = $d['wrm3'] + $d['wrm5'] + $d['wrm6'];
-                    if ($sohSum === $totalPallets) {
-                        $w3 = $d['wrm3'];
-                        $w5 = $d['wrm5'];
-                        $w6 = $d['wrm6'];
-                    } elseif ($sohSum > 0) {
-                        $w3 = (int) floor($totalPallets * ($d['wrm3'] / $sohSum));
-                        $w5 = (int) floor($totalPallets * ($d['wrm5'] / $sohSum));
-                        $w6 = (int) floor($totalPallets * ($d['wrm6'] / $sohSum));
-                        $rem = $totalPallets - ($w3 + $w5 + $w6);
-                        if ($rem > 0) {
-                            if ($d['wrm3'] >= $d['wrm5'] && $d['wrm3'] >= $d['wrm6']) {
-                                $w3 += $rem;
-                            } elseif ($d['wrm5'] >= $d['wrm6']) {
-                                $w5 += $rem;
-                            } else {
-                                $w6 += $rem;
-                            }
-                        }
-                    }
-                } else {
-                    $histGudang = DB::table('wrm_stock_on_hand as s')
-                        ->join('wrm_master_bin as bin', 's.loc_id', '=', 'bin.id')
-                        ->join('wrm_master_location as loc', 'bin.loc_id', '=', 'loc.id')
-                        ->where('s.barang_id', $bid)
-                        ->orderByDesc('s.id')
-                        ->value('loc.gudang');
-                    $gNorm = strtoupper(str_replace(' ', '', (string) ($histGudang ?? '')));
-                    if ($gNorm === 'WRM3' || in_array($midKey, ['20001351', '20001400', '20001730', '20001731'], true)) {
-                        $w3 = $totalPallets;
-                    } elseif ($gNorm === 'WRM5' || in_array($midKey, ['20000812', '20001270', '20000860'], true)) {
-                        $w5 = $totalPallets;
-                    } else {
-                        $w6 = $totalPallets;
-                    }
-                }
-
+        if (!empty($synced['items'])) {
+            foreach ($synced['items'] as $item) {
+                $w3     = $item['wrm3'];
+                $w5     = $item['wrm5'];
+                $w6     = $item['wrm6'];
                 $aktWhu = $w3 + $w5 + $w6;
-                $ppic   = $manualPpicByMid[$midKey] ?? $manualPpicByDesc[$descKey] ?? null;
+                $ppic   = $manualPpicByMid[$item['mid']] ?? $manualPpicByDesc[$item['description']] ?? null;
 
                 $sumWrm3NoUnused += $w3;
                 $sumWrm5         += $w5;
@@ -3572,8 +3665,8 @@ class WeeklyReportController extends Controller
                 }
 
                 $formattedRows[] = [
-                    'mid'          => $midKey,
-                    'description'  => $descKey,
+                    'mid'          => $item['mid'],
+                    'description'  => $item['description'],
                     'row_type'     => 'item',
                     'wrm3'         => $w3,
                     'wrm5'         => $w5,
@@ -3582,9 +3675,7 @@ class WeeklyReportController extends Controller
                     'whu_max_ppic' => $ppic,
                 ];
             }
-        }
 
-        if ($builtFromSbd) {
             foreach ($manualSpecialRows as $r) {
                 $w3     = (int) $r->wrm3;
                 $w5     = (int) $r->wrm5;
