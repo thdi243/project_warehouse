@@ -159,16 +159,7 @@
 
                         <hr class="my-3">
 
-                        <div class="row g-3">
-                            <div class="col-md-3">
-                                <label class="form-label fw-semibold">No Dokumen</label>
-                                <input type="text" id="inputNoDok" class="form-control"
-                                    placeholder="Contoh: 003/WFG/X/2026">
-                            </div>
-                            <div class="col-md-1">
-                                <label class="form-label fw-semibold">Rev</label>
-                                <input type="text" id="inputRev" class="form-control" value="0">
-                            </div>
+                        <div class="row g-3 align-items-end">
                             <div class="col-md-2">
                                 <label class="form-label fw-semibold">Tanggal Dok <span class="text-danger">*</span></label>
                                 <input type="date" id="inputTanggalDok" class="form-control"
@@ -178,28 +169,21 @@
                                 <label class="form-label fw-semibold">Grup <span class="text-danger">*</span></label>
                                 <input type="text" id="inputGrup" class="form-control" value="Alvi Yana Jaya" required>
                             </div>
-                            <div class="col-md-3">
-                                <label class="form-label fw-semibold">Label Periode (Cetak PDF)</label>
-                                <input type="text" id="inputPeriodeLabel" class="form-control"
-                                    placeholder="Contoh: 1-31 Oktober 2026">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label fw-semibold">Periode Mulai</label>
-                                <input type="date" id="inputPeriodeStart" class="form-control">
-                            </div>
-                            <div class="col-md-2">
-                                <label class="form-label fw-semibold">Periode Selesai</label>
-                                <input type="date" id="inputPeriodeEnd" class="form-control">
-                            </div>
-                            <div class="col-md-5">
+                            <div class="col-md-4">
                                 <label class="form-label fw-semibold">Catatan (Opsional)</label>
                                 <input type="text" id="inputCatatan" class="form-control"
                                     placeholder="Keterangan tambahan batch ini...">
                             </div>
-                            <div class="col-md-3 d-flex align-items-end">
+                            <div class="col-md-3">
                                 <button type="submit" id="btnCompare" class="btn btn-primary w-100 fw-semibold">
                                     <i class="ri-git-merge-line me-1"></i> Proses &amp; Compare Data
                                 </button>
+                            </div>
+                            <div class="col-12 mt-1">
+                                <small class="text-muted">
+                                    <i class="ri-information-line me-1"></i>
+                                    <strong>No Dokumen</strong> (<code>000/WFG/ROMAWI/TAHUN</code>), <strong>Rev</strong> (<code>0</code>), dan <strong>Periode</strong> di-generate otomatis oleh sistem berdasarkan tanggal data upload.
+                                </small>
                             </div>
                         </div>
                     </form>
@@ -701,12 +685,7 @@
                             'X-CSRF-TOKEN': "{{ csrf_token() }}"
                         },
                         data: JSON.stringify({
-                            no_dok: $('#inputNoDok').val().trim(),
-                            rev: $('#inputRev').val().trim() || '0',
                             tanggal_dokumen: tanggalDok,
-                            periode_start: $('#inputPeriodeStart').val() || null,
-                            periode_end: $('#inputPeriodeEnd').val() || null,
-                            periode_label: $('#inputPeriodeLabel').val().trim(),
                             grup: grup,
                             ecp_filename: lastEcpFilename,
                             sap_filename: lastSapFilename,

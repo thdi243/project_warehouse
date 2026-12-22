@@ -288,12 +288,7 @@ class UpahSmuController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'no_dok'          => 'nullable|string|max:100',
-            'rev'             => 'nullable|string|max:20',
             'tanggal_dokumen' => 'required|date',
-            'periode_start'   => 'nullable|date',
-            'periode_end'     => 'nullable|date',
-            'periode_label'   => 'nullable|string|max:150',
             'grup'            => 'required|string|max:150',
             'ecp_filename'    => 'nullable|string|max:255',
             'sap_filename'    => 'nullable|string|max:255',
@@ -360,19 +355,20 @@ class UpahSmuController extends Controller
             $pphAmount  = $totalFee * -($pphPercent / 100);
             $grandTotal = $totalUpah + $totalFee + $ppnAmount + $pphAmount;
 
-            $periodeLabel = trim((string) ($validated['periode_label'] ?? ''));
-            if ($periodeLabel === '' && !empty($validated['periode_start']) && !empty($validated['periode_end'])) {
-                $start = Carbon::parse($validated['periode_start']);
-                $end   = Carbon::parse($validated['periode_end']);
-                $periodeLabel = $start->translatedFormat('j') . '-' . $end->translatedFormat('j F Y');
-            }
+            $itemDates = array_values(array_filter(array_column($preparedItems, 'tanggal')));
+            $minItemDate = !empty($itemDates) ? Carbon::parse(min($itemDates)) : null;
+            $maxItemDate = !empty($itemDates) ? Carbon::parse(max($itemDates)) : null;
+
+            $refDate      = $minItemDate ?? Carbon::parse($validated['tanggal_dokumen']);
+            $autoNoDok    = $this->generateNoDok($refDate);
+            $periodeLabel = $this->formatPeriodeLabel($minItemDate, $maxItemDate);
 
             $batch = TkbmUpahSmuBatch::create([
-                'no_dok'           => $validated['no_dok'] ?? null,
-                'rev'              => $validated['rev'] ?? '0',
+                'no_dok'           => $autoNoDok,
+                'rev'              => '0',
                 'tanggal_dokumen'  => $validated['tanggal_dokumen'],
-                'periode_start'    => $validated['periode_start'] ?? null,
-                'periode_end'      => $validated['periode_end'] ?? null,
+                'periode_start'    => $minItemDate ? $minItemDate->format('Y-m-d') : null,
+                'periode_end'      => $maxItemDate ? $maxItemDate->format('Y-m-d') : null,
                 'periode_label'    => $periodeLabel ?: null,
                 'grup'             => $validated['grup'],
                 'master_id'        => $activeMaster->id,
@@ -444,11 +440,27 @@ class UpahSmuController extends Controller
             });
         }
 
-        if ($request->filled('start_date')) {
-            $query->whereDate('tanggal_dokumen', '>=', $request->start_date);
-        }
-        if ($request->filled('end_date')) {
-            $query->whereDate('tanggal_dokumen', '<=', $request->end_date);
+        if ($request->filled('start_date') || $request->filled('end_date')) {
+            $startD = $request->input('start_date');
+            $endD   = $request->input('end_date');
+            $query->where(function ($q) use ($startD, $endD) {
+                $q->whereHas('items', function ($iq) use ($startD, $endD) {
+                    if ($startD) {
+                        $iq->whereDate('tanggal', '>=', $startD);
+                    }
+                    if ($endD) {
+                        $iq->whereDate('tanggal', '<=', $endD);
+                    }
+                })->orWhere(function ($bq) use ($startD, $endD) {
+                    $bq->whereDoesntHave('items', fn ($iq) => $iq->whereNotNull('tanggal'));
+                    if ($startD) {
+                        $bq->whereDate('tanggal_dokumen', '>=', $startD);
+                    }
+                    if ($endD) {
+                        $bq->whereDate('tanggal_dokumen', '<=', $endD);
+                    }
+                });
+            });
         }
 
         $perPage = (int) $request->input('per_page', 15);
@@ -510,12 +522,177 @@ class UpahSmuController extends Controller
     {
         $batch = TkbmUpahSmuBatch::with(['items', 'creator:id,nama_lengkap,username'])->findOrFail($id);
 
+        if (empty($batch->no_dok)) {
+            $ref = $batch->tanggal_dokumen ? Carbon::parse($batch->tanggal_dokumen) : now();
+            $batch->no_dok = $this->generateNoDok($ref);
+        }
+        if (empty($batch->periode_label) && $batch->items->isNotEmpty()) {
+            $dates = $batch->items->pluck('tanggal')->filter()->map(fn ($d) => Carbon::parse($d)->format('Y-m-d'))->all();
+            if (!empty($dates)) {
+                $batch->periode_label = $this->formatPeriodeLabel(Carbon::parse(min($dates)), Carbon::parse(max($dates)));
+            }
+        }
+
         $pdf = Pdf::loadView('pdf.tkbm_upah_smu', compact('batch'))
             ->setPaper('a4', 'landscape');
 
         $safeNoDok = preg_replace('/[^A-Za-z0-9_\-]/', '_', $batch->no_dok ?: 'Upah_SMU_' . $batch->id);
 
         return $pdf->stream("Upah_Bongkar_SMU_{$safeNoDok}.pdf");
+    }
+
+    /**
+     * Export PDF Report Summary Upah Bongkar SMU berdasarkan filter rentang tanggal item harian
+     */
+    public function exportPdfByRange(Request $request)
+    {
+        $query = TkbmUpahSmuItem::with('batch')->whereNotNull('tanggal');
+
+        if ($request->filled('start_date')) {
+            $query->whereDate('tanggal', '>=', $request->start_date);
+        }
+        if ($request->filled('end_date')) {
+            $query->whereDate('tanggal', '<=', $request->end_date);
+        }
+        if ($request->filled('search')) {
+            $s = trim($request->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('no_truk', 'like', "%{$s}%")
+                    ->orWhere('no_po', 'like', "%{$s}%")
+                    ->orWhere('no_ref', 'like', "%{$s}%")
+                    ->orWhere('no_matdoc', 'like', "%{$s}%")
+                    ->orWhereHas('batch', function ($bq) use ($s) {
+                        $bq->where('grup', 'like', "%{$s}%")
+                            ->orWhere('no_dok', 'like', "%{$s}%");
+                    });
+            });
+        }
+
+        $items = $query->orderBy('tanggal', 'asc')->orderBy('id', 'asc')->get();
+
+        if ($items->isEmpty()) {
+            return response('Tidak ada data Upah Bongkar SMU pada rentang tanggal yang dipilih.', 404);
+        }
+
+        $firstBatch   = $items->first()->batch;
+        $activeMaster = TkbmUpahSmuMaster::getActive();
+
+        $feePercent = (float) ($firstBatch->fee_percent ?? $activeMaster->fee_percent ?? 6.5);
+        $ppnPercent = (float) ($firstBatch->ppn_percent ?? $activeMaster->ppn_percent ?? 11);
+        $pphPercent = (float) ($firstBatch->pph_percent ?? $activeMaster->pph_percent ?? 2);
+
+        $totalNetWeight = (float) $items->sum('net_weight');
+        $totalUpah      = (float) $items->sum('total');
+        $totalFee       = (float) $items->sum('fee');
+        $ppnAmount      = $totalFee * ($ppnPercent / 100);
+        $pphAmount      = $totalFee * -($pphPercent / 100);
+        $grandTotal     = $totalUpah + $totalFee + $ppnAmount + $pphAmount;
+
+        $startDate = $request->filled('start_date')
+            ? Carbon::parse($request->start_date)
+            : Carbon::parse($items->min('tanggal'));
+        $endDate = $request->filled('end_date')
+            ? Carbon::parse($request->end_date)
+            : Carbon::parse($items->max('tanggal'));
+
+        $uniqueBatches = $items->pluck('batch')->filter()->unique('id');
+        if ($uniqueBatches->count() === 1 && !empty($uniqueBatches->first()->no_dok)) {
+            $noDok = $uniqueBatches->first()->no_dok;
+        } else {
+            $seq   = $startDate->day <= 15 ? '001' : '002';
+            $noDok = sprintf('%s/WFG/%s/%s', $seq, $this->monthToRoman((int) $startDate->month), $startDate->year);
+        }
+
+        $grups = $uniqueBatches->pluck('grup')->filter()->unique()->values()->all();
+
+        $batch = (object) [
+            'id'               => 0,
+            'no_dok'           => $noDok,
+            'rev'              => '0',
+            'tanggal_dokumen'  => now()->format('Y-m-d'),
+            'periode_label'    => $this->formatPeriodeLabel($startDate, $endDate),
+            'grup'             => !empty($grups) ? implode(', ', $grups) : 'Alvi Yana Jaya',
+            'fee_percent'      => $feePercent,
+            'ppn_percent'      => $ppnPercent,
+            'pph_percent'      => $pphPercent,
+            'total_net_weight' => round($totalNetWeight, 2),
+            'total_upah'       => round($totalUpah, 2),
+            'total_fee'        => round($totalFee, 2),
+            'ppn_amount'       => round($ppnAmount, 2),
+            'pph_amount'       => round($pphAmount, 2),
+            'grand_total'      => round($grandTotal, 2),
+            'items'            => $items,
+        ];
+
+        $pdf = Pdf::loadView('pdf.tkbm_upah_smu', compact('batch'))
+            ->setPaper('a4', 'landscape');
+
+        $safeNoDok = preg_replace('/[^A-Za-z0-9_\-]/', '_', $noDok);
+
+        return $pdf->stream("Upah_Bongkar_SMU_{$safeNoDok}.pdf");
+    }
+
+    private function monthToRoman(int $month): string
+    {
+        $map = [
+            1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV',
+            5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII',
+            9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII',
+        ];
+        return $map[$month] ?? 'I';
+    }
+
+    private function generateNoDok(Carbon $refDate): string
+    {
+        $roman  = $this->monthToRoman((int) $refDate->month);
+        $suffix = "/WFG/{$roman}/{$refDate->year}";
+
+        $existing = TkbmUpahSmuBatch::where('no_dok', 'like', "%{$suffix}")
+            ->pluck('no_dok');
+
+        $maxSeq = 0;
+        foreach ($existing as $nd) {
+            if (preg_match('/^(\d+)\/WFG\//', (string) $nd, $m)) {
+                $num = (int) $m[1];
+                if ($num > $maxSeq) {
+                    $maxSeq = $num;
+                }
+            }
+        }
+
+        return sprintf('%03d%s', $maxSeq + 1, $suffix);
+    }
+
+    private function formatPeriodeLabel(?Carbon $start, ?Carbon $end): string
+    {
+        if (!$start && !$end) {
+            return '';
+        }
+        $s = $start ?? $end;
+        $e = $end ?? $start;
+        if ($s->gt($e)) {
+            [$s, $e] = [$e, $s];
+        }
+
+        $monthsId = [
+            1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April',
+            5 => 'Mei', 6 => 'Juni', 7 => 'Juli', 8 => 'Agustus',
+            9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember',
+        ];
+
+        $mS = $monthsId[(int) $s->month] ?? $s->format('F');
+        $mE = $monthsId[(int) $e->month] ?? $e->format('F');
+
+        if ($s->format('Y-m-d') === $e->format('Y-m-d')) {
+            return $s->day . ' ' . $mS . ' ' . $s->year;
+        }
+        if ($s->year === $e->year && $s->month === $e->month) {
+            return $s->day . '-' . $e->day . ' ' . $mE . ' ' . $e->year;
+        }
+        if ($s->year === $e->year) {
+            return $s->day . ' ' . $mS . ' - ' . $e->day . ' ' . $mE . ' ' . $e->year;
+        }
+        return $s->day . ' ' . $mS . ' ' . $s->year . ' - ' . $e->day . ' ' . $mE . ' ' . $e->year;
     }
 
     /* =========================================================================

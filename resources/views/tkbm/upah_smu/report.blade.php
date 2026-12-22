@@ -60,7 +60,7 @@
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
                     <div class="row g-2 mb-3 align-items-end">
-                        <div class="col-md-4">
+                        <div class="col-md-3">
                             <label class="form-label fs-12 fw-semibold">Pencarian (No Dok / Grup / Periode)</label>
                             <input type="text" id="filterSearch" class="form-control form-control-sm"
                                 placeholder="Cari No Dok, Grup, Periode...">
@@ -82,8 +82,11 @@
                                 <option value="50">50 / hal</option>
                             </select>
                         </div>
-                        <div class="col-md-2">
-                            <button type="button" id="btnReset" class="btn btn-sm btn-light border w-100">
+                        <div class="col-md-3 d-flex gap-2">
+                            <button type="button" id="btnExportPdfFilter" class="btn btn-sm btn-danger fw-semibold flex-fill">
+                                <i class="ri-file-pdf-line me-1"></i> Export PDF (Filter)
+                            </button>
+                            <button type="button" id="btnReset" class="btn btn-sm btn-light border">
                                 <i class="ri-refresh-line me-1"></i> Reset
                             </button>
                         </div>
@@ -298,7 +301,19 @@
             });
 
             $('#filterStartDate, #filterEndDate, #filterPerPage').on('change', function() {
-                loadReport(1);
+                $('#btnExportPdfFilter').on('click', function() {
+                const params = new URLSearchParams();
+                const start = $('#filterStartDate').val();
+                const end = $('#filterEndDate').val();
+                const search = $('#filterSearch').val().trim();
+                if (start) params.set('start_date', start);
+                if (end) params.set('end_date', end);
+                if (search) params.set('search', search);
+                const url = "{{ route('tkbm.upah-smu.export-pdf-range') }}" + (params.toString() ? '?' + params.toString() : '');
+                window.open(url, '_blank');
+            });
+
+            loadReport(1);
             });
 
             $('#btnReset').on('click', function() {
@@ -306,7 +321,19 @@
                 $('#filterStartDate').val('');
                 $('#filterEndDate').val('');
                 $('#filterPerPage').val('15');
-                loadReport(1);
+                $('#btnExportPdfFilter').on('click', function() {
+                const params = new URLSearchParams();
+                const start = $('#filterStartDate').val();
+                const end = $('#filterEndDate').val();
+                const search = $('#filterSearch').val().trim();
+                if (start) params.set('start_date', start);
+                if (end) params.set('end_date', end);
+                if (search) params.set('search', search);
+                const url = "{{ route('tkbm.upah-smu.export-pdf-range') }}" + (params.toString() ? '?' + params.toString() : '');
+                window.open(url, '_blank');
+            });
+
+            loadReport(1);
             });
 
             // Detail Modal
@@ -399,6 +426,18 @@
                         }
                     });
                 });
+            });
+
+            $('#btnExportPdfFilter').on('click', function() {
+                const params = new URLSearchParams();
+                const start = $('#filterStartDate').val();
+                const end = $('#filterEndDate').val();
+                const search = $('#filterSearch').val().trim();
+                if (start) params.set('start_date', start);
+                if (end) params.set('end_date', end);
+                if (search) params.set('search', search);
+                const url = "{{ route('tkbm.upah-smu.export-pdf-range') }}" + (params.toString() ? '?' + params.toString() : '');
+                window.open(url, '_blank');
             });
 
             loadReport(1);
