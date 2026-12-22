@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Kelola WRM Report (Slide 10–13) - Weekly Report')
+@section('title', 'Kelola WRM Report (Slide 10–14) - Weekly Report')
 
 @section('styles')
     <style>
@@ -47,12 +47,12 @@
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div>
                     <h4 class="fw-bold mb-1">
-                        <i class="ri-database-2-line text-danger me-1"></i> Kelola WRM Report (Slides 10–13)
+                        <i class="ri-database-2-line text-danger me-1"></i> Kelola WRM Report (Slides 10–14)
                         <span class="badge bg-danger-subtle text-danger fs-11 align-middle ms-1">Weekly Report</span>
                     </h4>
                     <p class="text-muted mb-0 fs-13">
-                        Data <strong>Slides 10–13</strong> otomatis terhubung ke <strong>Inventory WRM</strong> (Stock On
-                        Hand, Inbound, &amp; Transfer Produksi).
+                        Data <strong>Slides 10–14</strong> otomatis terhubung ke <strong>Inventory WRM</strong> (Stock On
+                        Hand, Inbound, Transfer Produksi, &amp; Susut).
                     </p>
                 </div>
                 <div class="d-flex gap-2">
@@ -66,13 +66,14 @@
                 <i class="ri-links-line fs-16"></i>
                 <div>
                     <strong>Auto-Sync Inventory WRM Aktif:</strong>
-                    Slide 10 mengambil SOH aktif per gudang (<code>WRM 3</code>/<code>5</code>/<code>6</code>),
+                    Slide 10 mengambil data dari <code>wrm_stock_by_date</code> (<code>qty_pallet</code>, atau hitung otomatis <code>qty ÷ master qty_kg</code> jika <code>qty_pallet</code> kosong) yang didistribusikan ke gudang <code>WRM 3</code>/<code>5</code>/<code>6</code>,
                     Slide 11 mengambil Incoming (<code>Kg</code>), Slide 12 mengambil Transfer Produksi
                     (<code>Pallet</code>),
-                    dan Slide 13 mengambil Transfer Gula Kelapa 26 minggu terakhir.
+                    Slide 13 mengambil Transfer Gula Kelapa 26 minggu terakhir, dan Slide 14 mengambil Data Susut Gula
+                    dari <code>qty_susut_simpan</code> Transfer WRM.
                     Gunakan form di bawah untuk melengkapi <code>WHU MAX PPIC</code>, baris non-SOH (<em>Kapasitas Tidak
-                        Dapat Diisi</em>, <em>WPM</em>, <em>MSG PAS</em>, <em>Un Use Location</em>), atau data historis yang
-                    belum ada di sistem.
+                        Dapat Diisi</em>, <em>WPM</em>, <em>MSG PAS</em>, <em>Un Use Location</em>), <code>SUSUT WCP</code>,
+                    atau data historis/override.
                 </div>
             </div>
 
@@ -97,6 +98,11 @@
                         <li class="nav-item">
                             <a class="nav-link fw-semibold" data-bs-toggle="tab" href="#tabWrmGk" role="tab">
                                 <i class="ri-line-chart-line me-1"></i> 4. History Gula Kelapa (Slide 13)
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold" data-bs-toggle="tab" href="#tabWrmSusut" role="tab">
+                                <i class="ri-percent-line me-1"></i> 5. Data Susut Gula (Slide 14)
                             </a>
                         </li>
                     </ul>
@@ -258,6 +264,45 @@
                                         </tr>
                                     </thead>
                                     <tbody id="tbodyGk"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- TAB 5: WRM DATA SUSUT GULA (SLIDE 14) -->
+                        <div class="tab-pane fade" id="tabWrmSusut" role="tabpanel">
+                            <div class="wr-panel mb-3">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <button type="button" class="btn btn-primary btn-sm fw-semibold"
+                                        data-bs-toggle="modal" data-bs-target="#modalAddSusut">
+                                        <i class="ri-add-line me-1"></i> Input / Override Susut
+                                    </button>
+                                    <div class="d-flex align-items-center gap-2">
+                                        <label class="form-label mb-0 fs-12 fw-semibold">Tahun:</label>
+                                        <select id="filterSusutYear" class="form-select form-select-sm"
+                                            style="width: 110px;">
+                                            <option value="0">Semua</option>
+                                            @for ($y = $defaultYear + 1; $y >= 2023; $y--)
+                                                <option value="{{ $y }}" @selected($y === $defaultYear)>
+                                                    {{ $y }}</option>
+                                            @endfor
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover table-bordered align-middle wr-table">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="text-center" style="width:45px">No</th>
+                                            <th>Periode</th>
+                                            <th>Material</th>
+                                            <th class="text-end">Qty Susut (Kg)</th>
+                                            <th class="text-end">Qty Transfer (Kg)</th>
+                                            <th class="text-end">% Susut</th>
+                                            <th class="text-center" style="width:95px">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodySusut"></tbody>
                                 </table>
                             </div>
                         </div>
@@ -697,6 +742,137 @@
             </div>
         </div>
     </div>
+
+    <!-- Modal Add/Edit Susut -->
+    <div class="modal fade" id="modalAddSusut" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Input / Override Data Susut Gula</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="formAddSusut">
+                    @csrf
+                    <div class="modal-body">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Tahun <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" name="year" class="form-control form-control-sm"
+                                    value="{{ $defaultYear }}" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Bulan <span
+                                        class="text-danger">*</span></label>
+                                <select name="month" class="form-select form-select-sm" required>
+                                    @for ($m = 1; $m <= 12; $m++)
+                                        <option value="{{ $m }}" @selected($m === (int) date('n'))>
+                                            {{ str_pad($m, 2, '0', STR_PAD_LEFT) }}</option>
+                                    @endfor
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fs-12 fw-semibold">Material <span
+                                        class="text-danger">*</span></label>
+                                <select name="material_name" class="form-select form-select-sm" required>
+                                    <option value="GULA KELAPA">GULA KELAPA</option>
+                                    <option value="GULA KELAPA GRADE B">GULA KELAPA GRADE B</option>
+                                    <option value="GULA TEBU">GULA TEBU</option>
+                                    <option value="GULA TEBU MALANG">GULA TEBU MALANG</option>
+                                    <option value="GLUKOSA">GLUKOSA</option>
+                                    <option value="FRUKTOSA">FRUKTOSA</option>
+                                    <option value="SUSUT WCP">SUSUT WCP</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Qty Susut (Kg) <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" name="qty_susut"
+                                    class="form-control form-control-sm" value="0" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Qty Transfer (Kg) <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" name="qty_transfer"
+                                    class="form-control form-control-sm" value="0" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-primary btn-sm fw-semibold">Simpan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal fade" id="modalEditSusut" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title fw-bold">Edit Data Susut Gula</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <form id="formEditSusut">
+                    @csrf
+                    <input type="hidden" id="editSusutId">
+                    <div class="modal-body">
+                        <div class="row g-2">
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Tahun <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" name="year" id="editSusutYear"
+                                    class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Bulan <span
+                                        class="text-danger">*</span></label>
+                                <select name="month" id="editSusutMonth" class="form-select form-select-sm"
+                                    required>
+                                    @for ($m = 1; $m <= 12; $m++)
+                                        <option value="{{ $m }}">{{ str_pad($m, 2, '0', STR_PAD_LEFT) }}
+                                        </option>
+                                    @endfor
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fs-12 fw-semibold">Material <span
+                                        class="text-danger">*</span></label>
+                                <select name="material_name" id="editSusutMat" class="form-select form-select-sm"
+                                    required>
+                                    <option value="GULA KELAPA">GULA KELAPA</option>
+                                    <option value="GULA KELAPA GRADE B">GULA KELAPA GRADE B</option>
+                                    <option value="GULA TEBU">GULA TEBU</option>
+                                    <option value="GULA TEBU MALANG">GULA TEBU MALANG</option>
+                                    <option value="GLUKOSA">GLUKOSA</option>
+                                    <option value="FRUKTOSA">FRUKTOSA</option>
+                                    <option value="SUSUT WCP">SUSUT WCP</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Qty Susut (Kg) <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" name="qty_susut"
+                                    id="editSusutQty" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label fs-12 fw-semibold">Qty Transfer (Kg) <span
+                                        class="text-danger">*</span></label>
+                                <input type="number" step="0.01" min="0" name="qty_transfer"
+                                    id="editSusutTrf" class="form-control form-control-sm" required>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Batal</button>
+                        <button type="submit" class="btn btn-warning btn-sm fw-semibold text-dark">Simpan
+                            Perubahan</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
 @endsection
 
 @section('scripts')
@@ -708,7 +884,8 @@
             let capMap = {},
                 incMap = {},
                 trfMap = {},
-                gkMap = {};
+                gkMap = {},
+                susutMap = {};
             let incPage = 1,
                 trfPage = 1;
 
@@ -1164,11 +1341,104 @@
                     });
             });
 
+            function loadSusut() {
+                $.get("{{ route('weekly-report.wrm.susut.list') }}", {
+                    year: $('#filterSusutYear').val()
+                }, res => {
+                    const tbody = $('#tbodySusut');
+                    if (!res.data || !res.data.length) {
+                        tbody.html(
+                            '<tr><td colspan="7" class="text-center text-muted py-4">Belum ada override manual Susut Gula (data otomatis ditarik dari Transfer WRM).</td></tr>'
+                        );
+                        return;
+                    }
+                    susutMap = {};
+                    let h = '';
+                    res.data.forEach((r, i) => {
+                        susutMap[r.id] = r;
+                        const pct = Number(r.qty_transfer) > 0 ?
+                            ((Number(r.qty_susut) / Number(r.qty_transfer)) * 100).toFixed(3).replace('.', ',') + '%' :
+                            '0,000%';
+                        h += `<tr>
+                            <td class="text-center text-muted">${i+1}</td>
+                            <td class="fw-semibold">${monthNames[r.month] || r.month} ${r.year}</td>
+                            <td class="fw-semibold">${esc(r.material_name)}</td>
+                            <td class="text-end">${fmt(r.qty_susut)}</td>
+                            <td class="text-end">${fmt(r.qty_transfer)}</td>
+                            <td class="text-end fw-semibold">${pct}</td>
+                            <td class="text-center">
+                                <button type="button" class="btn btn-sm btn-outline-warning btn-edit-susut" data-id="${r.id}"><i class="ri-pencil-line"></i></button>
+                                <button type="button" class="btn btn-sm btn-outline-danger btn-del-susut" data-id="${r.id}"><i class="ri-delete-bin-line"></i></button>
+                            </td>
+                        </tr>`;
+                    });
+                    tbody.html(h);
+                });
+            }
+
+            $('#filterSusutYear').on('change', loadSusut);
+            $('#formAddSusut').on('submit', function(e) {
+                e.preventDefault();
+                $.post("{{ route('weekly-report.wrm.susut.store') }}", $(this).serialize())
+                    .done(() => {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalAddSusut'))
+                            .hide();
+                        loadSusut();
+                    });
+            });
+            $(document).on('click', '.btn-edit-susut', function() {
+                const r = susutMap[$(this).data('id')];
+                if (!r) return;
+                $('#editSusutId').val(r.id);
+                $('#editSusutYear').val(r.year);
+                $('#editSusutMonth').val(r.month);
+                $('#editSusutMat').val(r.material_name);
+                $('#editSusutQty').val(r.qty_susut);
+                $('#editSusutTrf').val(r.qty_transfer);
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditSusut')).show();
+            });
+            $('#formEditSusut').on('submit', function(e) {
+                e.preventDefault();
+                $.ajax({
+                    url: "{{ url('weekly-report/wrm/susut') }}/" + $('#editSusutId').val(),
+                    method: 'PUT',
+                    headers: {
+                        'X-CSRF-TOKEN': "{{ csrf_token() }}"
+                    },
+                    data: $(this).serialize(),
+                    success: () => {
+                        bootstrap.Modal.getOrCreateInstance(document.getElementById(
+                            'modalEditSusut')).hide();
+                        loadSusut();
+                    }
+                });
+            });
+            $(document).on('click', '.btn-del-susut', function() {
+                const id = $(this).data('id');
+                Swal.fire({
+                        title: 'Hapus data susut ini?',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#d33'
+                    })
+                    .then(r => {
+                        if (r.isConfirmed) $.ajax({
+                            url: "{{ url('weekly-report/wrm/susut') }}/" + id,
+                            method: 'DELETE',
+                            headers: {
+                                'X-CSRF-TOKEN': "{{ csrf_token() }}"
+                            },
+                            success: () => loadSusut()
+                        });
+                    });
+            });
+
             populateCapWeeks($('#filterCapYear').val());
             loadCap();
             loadInc(1);
             loadTrf(1);
             loadGk();
+            loadSusut();
         });
     </script>
 @endsection

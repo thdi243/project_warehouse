@@ -46,6 +46,13 @@
                             <i class="bx bx-git-commit fs-12"></i> WRM Report
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="{{ route('weekly-report.wlq.manage') }}"
+                            class="nav-link menu-link {{ request()->routeIs('weekly-report.wlq.manage') ? 'active' : '' }}"
+                            data-key="t-weekly-wlq-manage">
+                            <i class="bx bx-git-commit fs-12"></i> WLQ Report
+                        </a>
+                    </li>
                 @endcan
             </ul>
         </div>

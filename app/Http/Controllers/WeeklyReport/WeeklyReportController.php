@@ -15,7 +15,10 @@ use App\Models\WeeklyReport\WpmInventoryWeekly;
 use App\Models\WeeklyReport\WrmCapacityWeekly;
 use App\Models\WeeklyReport\WrmGulaKelapaWeekly;
 use App\Models\WeeklyReport\WrmIncomingDaily;
+use App\Models\WeeklyReport\WrmSusutMonthly;
 use App\Models\WeeklyReport\WrmTransferDaily;
+use App\Models\WeeklyReport\WlqDaily;
+use App\Models\WeeklyReport\WlqStockWeekly;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -558,10 +561,12 @@ class WeeklyReportController extends Controller
             ],
             'slide8' => $this->buildSlide8VehicleAnalytics($monthStart, $monthEnd),
             'slide9' => $this->buildSlide9WpmCapacity($weekMonday),
-            'slide10' => $this->buildSlide10WrmCapacity($weekMonday),
+            'slide10' => $this->buildSlide10WrmCapacity($weekMonday, $effectiveEnd),
             'slide11' => $this->buildSlide11WrmIncoming($effectiveStart, $effectiveEnd),
             'slide12' => $this->buildSlide12WrmTransfer($effectiveStart, $effectiveEnd),
             'slide13' => $this->buildSlide13WrmGulaKelapa($year),
+            'slide14' => $this->buildSlide14WrmSusut($year),
+            'slide15' => $this->buildSlide15Wlq($weekMonday, $effectiveStart, $effectiveEnd),
         ]);
     }
 
@@ -3418,16 +3423,49 @@ class WeeklyReportController extends Controller
     }
 
     // --- SLIDESHOW BUILDERS FOR SLIDES 10-13 (CONNECTED TO LIVE WRM INVENTORY + MANUAL SUPPLEMENT) ---
-    private function buildSlide10WrmCapacity(Carbon $weekMonday): array
+    private function buildSlide10WrmCapacity(Carbon $weekMonday, ?Carbon $weekEnd = null): array
     {
-        $liveSohRows = DB::table('wrm_stock_on_hand as s')
-            ->join('wrm_master_barang as br', 's.barang_id', '=', 'br.id')
+        $cutoffDate = ($weekEnd ?? $weekMonday->copy()->addDays(5))->format('Y-m-d');
+        $sbdDate = DB::table('wrm_stock_by_date')
+            ->whereDate('tanggal', '<=', $cutoffDate)
+            ->max('tanggal');
+        if (!$sbdDate) {
+            $sbdDate = DB::table('wrm_stock_by_date')->max('tanggal');
+        }
+
+        $sbdRows = $sbdDate
+            ? DB::table('wrm_stock_by_date as sbd')
+                ->join('wrm_master_barang as br', 'sbd.barang_id', '=', 'br.id')
+                ->whereDate('sbd.tanggal', $sbdDate)
+                ->where(function ($q) {
+                    $q->where('sbd.qty', '>', 0)->orWhere('sbd.qty_pallet', '>', 0);
+                })
+                ->select('br.id as barang_id', 'br.mid', 'br.nama_barang', 'br.qty_kg', 'sbd.qty', 'sbd.qty_pallet')
+                ->orderBy('br.mid')
+                ->orderBy('br.nama_barang')
+                ->get()
+            : collect();
+
+        $liveSohGudang = DB::table('wrm_stock_on_hand as s')
             ->leftJoin('wrm_master_bin as bin', 's.loc_id', '=', 'bin.id')
             ->leftJoin('wrm_master_location as loc', 'bin.loc_id', '=', 'loc.id')
             ->whereNotIn('s.status', ['ISSUED', 'RESERVED', 'BA WAITING'])
-            ->select('br.mid', 'br.nama_barang', 'loc.gudang', DB::raw('COUNT(*) as pallet_cnt'))
-            ->groupBy('br.mid', 'br.nama_barang', 'loc.gudang')
+            ->select('s.barang_id', 'loc.gudang', DB::raw('COUNT(*) as pallet_cnt'))
+            ->groupBy('s.barang_id', 'loc.gudang')
             ->get();
+
+        $sohDist = [];
+        foreach ($liveSohGudang as $g) {
+            $gNorm = strtoupper(str_replace(' ', '', (string) ($g->gudang ?? '')));
+            if (!in_array($gNorm, ['WRM3', 'WRM5', 'WRM6'], true)) {
+                continue;
+            }
+            $bid = (int) $g->barang_id;
+            if (!isset($sohDist[$bid])) {
+                $sohDist[$bid] = ['wrm3' => 0, 'wrm5' => 0, 'wrm6' => 0];
+            }
+            $sohDist[$bid][strtolower($gNorm)] += (int) $g->pallet_cnt;
+        }
 
         $targetDate = WrmCapacityWeekly::whereDate('week_start', '<=', $weekMonday->format('Y-m-d'))->max('week_start');
         if (!$targetDate) {
@@ -3438,8 +3476,8 @@ class WeeklyReportController extends Controller
             ? WrmCapacityWeekly::whereDate('week_start', $targetDate)->orderBy('sort_order')->orderBy('id')->get()
             : collect();
 
-        $manualPpicByMid  = [];
-        $manualPpicByDesc = [];
+        $manualPpicByMid   = [];
+        $manualPpicByDesc  = [];
         $manualSpecialRows = [];
 
         foreach ($manualRows as $mr) {
@@ -3462,46 +3500,69 @@ class WeeklyReportController extends Controller
         $sumUnusedWrm3    = 0;
         $sumPpic          = 0;
 
-        if ($liveSohRows->isNotEmpty()) {
-            $groupedItems = [];
-            foreach ($liveSohRows as $r) {
+        $builtFromSbd = false;
+        if ($sbdRows->isNotEmpty()) {
+            foreach ($sbdRows as $r) {
+                $totalPallets = (int) ($r->qty_pallet ?? 0);
+                if ($totalPallets <= 0) {
+                    $perPallet = (float) ($r->qty_kg ?? 0);
+                    $qty       = (float) ($r->qty ?? 0);
+                    $totalPallets = ($perPallet > 0 && $qty > 0) ? (int) round($qty / $perPallet) : 0;
+                }
+                if ($totalPallets <= 0) {
+                    continue;
+                }
+
+                $builtFromSbd = true;
+                $bid     = (int) $r->barang_id;
                 $midKey  = trim((string) ($r->mid ?? ''));
                 $descKey = strtoupper(trim((string) $r->nama_barang));
-                $mapKey  = $midKey . '|' . $descKey;
 
-                if (!isset($groupedItems[$mapKey])) {
-                    $groupedItems[$mapKey] = [
-                        'mid'         => $midKey,
-                        'description' => $descKey,
-                        'wrm3'        => 0,
-                        'wrm5'        => 0,
-                        'wrm6'        => 0,
-                    ];
+                $w3 = 0;
+                $w5 = 0;
+                $w6 = 0;
+
+                if (isset($sohDist[$bid])) {
+                    $d = $sohDist[$bid];
+                    $sohSum = $d['wrm3'] + $d['wrm5'] + $d['wrm6'];
+                    if ($sohSum === $totalPallets) {
+                        $w3 = $d['wrm3'];
+                        $w5 = $d['wrm5'];
+                        $w6 = $d['wrm6'];
+                    } elseif ($sohSum > 0) {
+                        $w3 = (int) floor($totalPallets * ($d['wrm3'] / $sohSum));
+                        $w5 = (int) floor($totalPallets * ($d['wrm5'] / $sohSum));
+                        $w6 = (int) floor($totalPallets * ($d['wrm6'] / $sohSum));
+                        $rem = $totalPallets - ($w3 + $w5 + $w6);
+                        if ($rem > 0) {
+                            if ($d['wrm3'] >= $d['wrm5'] && $d['wrm3'] >= $d['wrm6']) {
+                                $w3 += $rem;
+                            } elseif ($d['wrm5'] >= $d['wrm6']) {
+                                $w5 += $rem;
+                            } else {
+                                $w6 += $rem;
+                            }
+                        }
+                    }
+                } else {
+                    $histGudang = DB::table('wrm_stock_on_hand as s')
+                        ->join('wrm_master_bin as bin', 's.loc_id', '=', 'bin.id')
+                        ->join('wrm_master_location as loc', 'bin.loc_id', '=', 'loc.id')
+                        ->where('s.barang_id', $bid)
+                        ->orderByDesc('s.id')
+                        ->value('loc.gudang');
+                    $gNorm = strtoupper(str_replace(' ', '', (string) ($histGudang ?? '')));
+                    if ($gNorm === 'WRM3' || in_array($midKey, ['20001351', '20001400', '20001730', '20001731'], true)) {
+                        $w3 = $totalPallets;
+                    } elseif ($gNorm === 'WRM5' || in_array($midKey, ['20000812', '20001270', '20000860'], true)) {
+                        $w5 = $totalPallets;
+                    } else {
+                        $w6 = $totalPallets;
+                    }
                 }
 
-                $gudangNorm = strtoupper(str_replace(' ', '', (string) ($r->gudang ?? '')));
-                $cnt = (int) $r->pallet_cnt;
-                if ($gudangNorm === 'WRM3') {
-                    $groupedItems[$mapKey]['wrm3'] += $cnt;
-                } elseif ($gudangNorm === 'WRM5') {
-                    $groupedItems[$mapKey]['wrm5'] += $cnt;
-                } elseif ($gudangNorm === 'WRM6') {
-                    $groupedItems[$mapKey]['wrm6'] += $cnt;
-                }
-            }
-
-            usort($groupedItems, function ($a, $b) {
-                $cmp = strcmp((string) $a['mid'], (string) $b['mid']);
-                return $cmp !== 0 ? $cmp : strcmp((string) $a['description'], (string) $b['description']);
-            });
-
-            foreach ($groupedItems as $item) {
-                $w3     = $item['wrm3'];
-                $w5     = $item['wrm5'];
-                $w6     = $item['wrm6'];
                 $aktWhu = $w3 + $w5 + $w6;
-
-                $ppic = $manualPpicByMid[$item['mid']] ?? $manualPpicByDesc[$item['description']] ?? null;
+                $ppic   = $manualPpicByMid[$midKey] ?? $manualPpicByDesc[$descKey] ?? null;
 
                 $sumWrm3NoUnused += $w3;
                 $sumWrm5         += $w5;
@@ -3511,8 +3572,8 @@ class WeeklyReportController extends Controller
                 }
 
                 $formattedRows[] = [
-                    'mid'          => $item['mid'],
-                    'description'  => $item['description'],
+                    'mid'          => $midKey,
+                    'description'  => $descKey,
                     'row_type'     => 'item',
                     'wrm3'         => $w3,
                     'wrm5'         => $w5,
@@ -3521,7 +3582,9 @@ class WeeklyReportController extends Controller
                     'whu_max_ppic' => $ppic,
                 ];
             }
+        }
 
+        if ($builtFromSbd) {
             foreach ($manualSpecialRows as $r) {
                 $w3     = (int) $r->wrm3;
                 $w5     = (int) $r->wrm5;
@@ -3952,6 +4015,482 @@ class WeeklyReportController extends Controller
             'total_transfer'    => $total,
             'avg_per_day'       => $avgDaily,
             'avg_last_26_weeks' => $overallAvg,
+        ];
+    }
+
+    // --- TAB 5: WRM DATA SUSUT GULA (SLIDE 14) ---
+    public function wrmSusutList(Request $request)
+    {
+        $query = WrmSusutMonthly::query();
+        if ($request->filled('year') && (int) $request->year > 0) {
+            $query->where('year', (int) $request->year);
+        }
+
+        $rows = $query->orderByDesc('year')->orderByDesc('month')->orderBy('material_name')->get();
+
+        return response()->json(['status' => true, 'data' => $rows]);
+    }
+
+    public function wrmSusutStore(Request $request)
+    {
+        $v = $request->validate([
+            'year'          => 'required|integer|min:2020|max:2100',
+            'month'         => 'required|integer|min:1|max:12',
+            'material_name' => 'required|string|max:80',
+            'qty_susut'     => 'required|numeric|min:0',
+            'qty_transfer'  => 'required|numeric|min:0',
+        ]);
+
+        $mat = strtoupper(trim($v['material_name']));
+        WrmSusutMonthly::updateOrCreate(
+            ['year' => (int) $v['year'], 'month' => (int) $v['month'], 'material_name' => $mat],
+            [
+                'qty_susut'    => (float) $v['qty_susut'],
+                'qty_transfer' => (float) $v['qty_transfer'],
+                'created_by'   => Auth::id(),
+            ]
+        );
+
+        return response()->json(['status' => true, 'message' => "Data Susut {$mat} berhasil disimpan."]);
+    }
+
+    public function wrmSusutUpdate(Request $request, $id)
+    {
+        $row = WrmSusutMonthly::findOrFail($id);
+        $v = $request->validate([
+            'year'          => 'required|integer|min:2020|max:2100',
+            'month'         => 'required|integer|min:1|max:12',
+            'material_name' => 'required|string|max:80',
+            'qty_susut'     => 'required|numeric|min:0',
+            'qty_transfer'  => 'required|numeric|min:0',
+        ]);
+
+        $row->update([
+            'year'          => (int) $v['year'],
+            'month'         => (int) $v['month'],
+            'material_name' => strtoupper(trim($v['material_name'])),
+            'qty_susut'     => (float) $v['qty_susut'],
+            'qty_transfer'  => (float) $v['qty_transfer'],
+            'created_by'    => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data Susut berhasil diperbarui.']);
+    }
+
+    public function wrmSusutDestroy($id)
+    {
+        WrmSusutMonthly::findOrFail($id)->delete();
+
+        return response()->json(['status' => true, 'message' => 'Data Susut berhasil dihapus.']);
+    }
+
+    private function buildSlide14WrmSusut(int $year): array
+    {
+        $materials = [
+            'GULA KELAPA',
+            'GULA KELAPA GRADE B',
+            'GULA TEBU',
+            'GULA TEBU MALANG',
+            'GLUKOSA',
+            'FRUKTOSA',
+        ];
+
+        $liveRows = DB::table('wrm_stock_transfers as t')
+            ->join('wrm_stock_transfer_details as d', 'd.transfer_id', '=', 't.id')
+            ->join('wrm_master_barang as br', 'd.barang_id', '=', 'br.id')
+            ->whereRaw('YEAR(COALESCE(t.tgl_gi, t.tgl_reservasi)) = ?', [$year])
+            ->where(function ($q) use ($materials) {
+                $q->whereIn(DB::raw('UPPER(br.nama_barang)'), $materials)
+                  ->orWhereIn('br.mid', ['20000812', '20001270', '20000860']);
+            })
+            ->selectRaw('MONTH(COALESCE(t.tgl_gi, t.tgl_reservasi)) as mo, UPPER(br.nama_barang) as mat, SUM(COALESCE(d.qty_susut_simpan, 0)) as qty_susut, SUM(COALESCE(d.qty_actual, d.qty_barcode, 0)) as qty_transfer')
+            ->groupByRaw('mo, mat')
+            ->get();
+
+        $liveMap = [];
+        foreach ($liveRows as $lr) {
+            $mo  = (int) $lr->mo;
+            $mat = strtoupper(trim((string) $lr->mat));
+            if ($mo >= 1 && $mo <= 12) {
+                $liveMap[$mo][$mat] = [
+                    'susut'    => (float) $lr->qty_susut,
+                    'transfer' => (float) $lr->qty_transfer,
+                ];
+            }
+        }
+
+        // Default Glukosa & Fruktosa transfer from wlq_dailies if not manually overridden
+        $wlqMonthly = WlqDaily::whereYear('tanggal', $year)
+            ->selectRaw('MONTH(tanggal) as mo, SUM(transfer_glukosa_kg) as tr_gluk, SUM(transfer_hfcs_kg) as tr_fruk')
+            ->groupByRaw('mo')
+            ->get();
+
+        foreach ($wlqMonthly as $wm) {
+            $mo = (int) $wm->mo;
+            if ($mo >= 1 && $mo <= 12) {
+                if (!isset($liveMap[$mo]['GLUKOSA']) && (float) $wm->tr_gluk > 0) {
+                    $liveMap[$mo]['GLUKOSA'] = ['susut' => 0.0, 'transfer' => (float) $wm->tr_gluk];
+                }
+                if (!isset($liveMap[$mo]['FRUKTOSA']) && (float) $wm->tr_fruk > 0) {
+                    $liveMap[$mo]['FRUKTOSA'] = ['susut' => 0.0, 'transfer' => (float) $wm->tr_fruk];
+                }
+            }
+        }
+
+        $manualRows = WrmSusutMonthly::where('year', $year)->get();
+        $manualMap  = [];
+        $susutWcp   = 0.0;
+
+        foreach ($manualRows as $mr) {
+            $mat = strtoupper(trim((string) $mr->material_name));
+            if ($mat === 'SUSUT WCP') {
+                $susutWcp += (float) $mr->qty_susut;
+                continue;
+            }
+            $manualMap[(int) $mr->month][$mat] = [
+                'susut'    => (float) $mr->qty_susut,
+                'transfer' => (float) $mr->qty_transfer,
+            ];
+        }
+
+        $matTotals     = [];
+        foreach ($materials as $m) {
+            $matTotals[$m] = ['susut' => 0.0, 'transfer' => 0.0];
+        }
+        $monthTotals   = [];
+        for ($mo = 1; $mo <= 12; $mo++) {
+            $monthTotals[$mo] = ['susut' => 0.0, 'transfer' => 0.0];
+            foreach ($materials as $m) {
+                $entry = $manualMap[$mo][$m] ?? $liveMap[$mo][$m] ?? ['susut' => 0.0, 'transfer' => 0.0];
+                $matTotals[$m]['susut']       += $entry['susut'];
+                $matTotals[$m]['transfer']    += $entry['transfer'];
+                $monthTotals[$mo]['susut']    += $entry['susut'];
+                $monthTotals[$mo]['transfer'] += $entry['transfer'];
+            }
+        }
+
+        $tableRows = [];
+        $ytdSusut  = 0.0;
+        $ytdTrf    = 0.0;
+        foreach ($materials as $m) {
+            $s   = round($matTotals[$m]['susut']);
+            $t   = round($matTotals[$m]['transfer']);
+            $pct = $t > 0 ? round(($s / $t) * 100, 3) : 0.0;
+            $tableRows[] = [
+                'material'     => $m,
+                'qty_susut'    => $s,
+                'qty_transfer' => $t,
+                'pct_susut'    => $pct,
+            ];
+            $ytdSusut += $s;
+            $ytdTrf   += $t;
+        }
+
+        $ytdPct       = $ytdTrf > 0 ? round(($ytdSusut / $ytdTrf) * 100, 3) : 0.0;
+        $wcpRounded   = round($susutWcp);
+        $incWasteS    = $ytdSusut + $wcpRounded;
+        $incWastePct  = $ytdTrf > 0 ? round(($incWasteS / $ytdTrf) * 100, 3) : 0.0;
+        $selisihPct   = round($incWastePct - $ytdPct, 3);
+
+        $monthlyLabels = [];
+        $monthlySusut  = [];
+        $monthlyPct    = [];
+        for ($mo = 1; $mo <= 12; $mo++) {
+            $monthlyLabels[] = str_pad((string) $mo, 2, '0', STR_PAD_LEFT);
+            $ms = round($monthTotals[$mo]['susut']);
+            $mt = round($monthTotals[$mo]['transfer']);
+            $monthlySusut[] = $mt > 0 || $ms > 0 ? $ms : 0;
+            $monthlyPct[]   = $mt > 0 ? round(($ms / $mt) * 100, 3) : null;
+        }
+        $monthlyLabels[] = 'YTD';
+        $monthlySusut[]  = $ytdSusut;
+        $monthlyPct[]    = $ytdPct;
+
+        $detailLabels = array_merge($materials, ["YTD {$year}"]);
+        $detailSusut  = array_merge(array_column($tableRows, 'qty_susut'), [$ytdSusut]);
+        $detailPct    = array_merge(array_column($tableRows, 'pct_susut'), [$ytdPct]);
+
+        return [
+            'year'       => $year,
+            'table_rows' => $tableRows,
+            'ytd'        => ['qty_susut' => $ytdSusut, 'qty_transfer' => $ytdTrf, 'pct_susut' => $ytdPct],
+            'susut_wcp'  => $wcpRounded,
+            'inc_waste'  => ['qty_susut' => $incWasteS, 'qty_transfer' => $ytdTrf, 'pct_susut' => $incWastePct],
+            'selisih_pct' => $selisihPct,
+            'monthly_chart' => [
+                'labels'    => $monthlyLabels,
+                'qty_susut' => $monthlySusut,
+                'pct_susut' => $monthlyPct,
+            ],
+            'detail_chart' => [
+                'labels'    => $detailLabels,
+                'qty_susut' => $detailSusut,
+                'pct_susut' => $detailPct,
+            ],
+        ];
+    }
+
+    /* =========================================================================
+     * WLQ REPORT MANAGEMENT (SLIDE 15: GLUKOSA & FRUKTOSA)
+     * ========================================================================= */
+    public function wlqManage()
+    {
+        $defaultYear = (int) date('Y');
+        $defaultWeek = Carbon::now()->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+
+        return view('weekly_report.wlq_manage', compact('defaultYear', 'defaultWeek'));
+    }
+
+    public function wlqStockList()
+    {
+        $rows = WlqStockWeekly::orderByDesc('week_start')->get();
+
+        return response()->json(['status' => true, 'data' => $rows]);
+    }
+
+    public function wlqStockStore(Request $request)
+    {
+        $v = $request->validate([
+            'week_start'         => 'required|date',
+            'glukosa_max_ton'    => 'required|numeric|min:1',
+            'glukosa_aktual_kg'  => 'required|numeric|min:0',
+            'glukosa_sap_kg'     => 'required|numeric|min:0',
+            'glukosa_hmi_kg'     => 'required|numeric|min:0',
+            'fruktosa_max_ton'   => 'required|numeric|min:1',
+            'fruktosa_aktual_kg' => 'required|numeric|min:0',
+            'fruktosa_sap_kg'    => 'required|numeric|min:0',
+            'fruktosa_hmi_kg'    => 'required|numeric|min:0',
+            'note'               => 'nullable|string',
+        ]);
+
+        $monday = Carbon::parse($v['week_start'])->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+
+        WlqStockWeekly::updateOrCreate(
+            ['week_start' => $monday],
+            [
+                'glukosa_max_ton'    => (float) $v['glukosa_max_ton'],
+                'glukosa_aktual_kg'  => (float) $v['glukosa_aktual_kg'],
+                'glukosa_sap_kg'     => (float) $v['glukosa_sap_kg'],
+                'glukosa_hmi_kg'     => (float) $v['glukosa_hmi_kg'],
+                'fruktosa_max_ton'   => (float) $v['fruktosa_max_ton'],
+                'fruktosa_aktual_kg' => (float) $v['fruktosa_aktual_kg'],
+                'fruktosa_sap_kg'    => (float) $v['fruktosa_sap_kg'],
+                'fruktosa_hmi_kg'    => (float) $v['fruktosa_hmi_kg'],
+                'note'               => $v['note'] ?? null,
+                'created_by'         => Auth::id(),
+            ]
+        );
+
+        return response()->json(['status' => true, 'message' => "Stock Tanki WLQ week {$monday} berhasil disimpan."]);
+    }
+
+    public function wlqStockUpdate(Request $request, $id)
+    {
+        $row = WlqStockWeekly::findOrFail($id);
+        $v = $request->validate([
+            'week_start'         => 'required|date',
+            'glukosa_max_ton'    => 'required|numeric|min:1',
+            'glukosa_aktual_kg'  => 'required|numeric|min:0',
+            'glukosa_sap_kg'     => 'required|numeric|min:0',
+            'glukosa_hmi_kg'     => 'required|numeric|min:0',
+            'fruktosa_max_ton'   => 'required|numeric|min:1',
+            'fruktosa_aktual_kg' => 'required|numeric|min:0',
+            'fruktosa_sap_kg'    => 'required|numeric|min:0',
+            'fruktosa_hmi_kg'    => 'required|numeric|min:0',
+            'note'               => 'nullable|string',
+        ]);
+
+        $monday = Carbon::parse($v['week_start'])->startOfWeek(Carbon::MONDAY)->format('Y-m-d');
+        $row->update([
+            'week_start'         => $monday,
+            'glukosa_max_ton'    => (float) $v['glukosa_max_ton'],
+            'glukosa_aktual_kg'  => (float) $v['glukosa_aktual_kg'],
+            'glukosa_sap_kg'     => (float) $v['glukosa_sap_kg'],
+            'glukosa_hmi_kg'     => (float) $v['glukosa_hmi_kg'],
+            'fruktosa_max_ton'   => (float) $v['fruktosa_max_ton'],
+            'fruktosa_aktual_kg' => (float) $v['fruktosa_aktual_kg'],
+            'fruktosa_sap_kg'    => (float) $v['fruktosa_sap_kg'],
+            'fruktosa_hmi_kg'    => (float) $v['fruktosa_hmi_kg'],
+            'note'               => $v['note'] ?? null,
+            'created_by'         => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Stock Tanki WLQ berhasil diperbarui.']);
+    }
+
+    public function wlqStockDestroy($id)
+    {
+        WlqStockWeekly::findOrFail($id)->delete();
+
+        return response()->json(['status' => true, 'message' => 'Stock Tanki WLQ berhasil dihapus.']);
+    }
+
+    public function wlqDailyList(Request $request)
+    {
+        $query = WlqDaily::query();
+        $this->applyDailyDateFilters($query, $request);
+        $paginator = $query->orderByDesc('tanggal')->paginate(30);
+
+        return response()->json([
+            'status' => true,
+            'data'   => $paginator->items(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'from'         => $paginator->firstItem(),
+                'to'           => $paginator->lastItem(),
+            ],
+        ]);
+    }
+
+    public function wlqDailyStore(Request $request)
+    {
+        $v = $request->validate([
+            'tanggal'             => 'required|date',
+            'transfer_glukosa_kg' => 'required|numeric|min:0',
+            'transfer_hfcs_kg'    => 'required|numeric|min:0',
+            'incoming_glukosa_kg' => 'required|numeric|min:0',
+            'incoming_hfcs_kg'    => 'required|numeric|min:0',
+        ]);
+
+        $dt = Carbon::parse($v['tanggal'])->format('Y-m-d');
+        WlqDaily::updateOrCreate(
+            ['tanggal' => $dt],
+            [
+                'transfer_glukosa_kg' => (float) $v['transfer_glukosa_kg'],
+                'transfer_hfcs_kg'    => (float) $v['transfer_hfcs_kg'],
+                'incoming_glukosa_kg' => (float) $v['incoming_glukosa_kg'],
+                'incoming_hfcs_kg'    => (float) $v['incoming_hfcs_kg'],
+                'created_by'          => Auth::id(),
+            ]
+        );
+
+        return response()->json(['status' => true, 'message' => "Data Harian WLQ ({$dt}) berhasil disimpan."]);
+    }
+
+    public function wlqDailyUpdate(Request $request, $id)
+    {
+        $row = WlqDaily::findOrFail($id);
+        $v = $request->validate([
+            'tanggal'             => 'required|date',
+            'transfer_glukosa_kg' => 'required|numeric|min:0',
+            'transfer_hfcs_kg'    => 'required|numeric|min:0',
+            'incoming_glukosa_kg' => 'required|numeric|min:0',
+            'incoming_hfcs_kg'    => 'required|numeric|min:0',
+        ]);
+
+        $row->update([
+            'tanggal'             => Carbon::parse($v['tanggal'])->format('Y-m-d'),
+            'transfer_glukosa_kg' => (float) $v['transfer_glukosa_kg'],
+            'transfer_hfcs_kg'    => (float) $v['transfer_hfcs_kg'],
+            'incoming_glukosa_kg' => (float) $v['incoming_glukosa_kg'],
+            'incoming_hfcs_kg'    => (float) $v['incoming_hfcs_kg'],
+            'created_by'          => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data Harian WLQ berhasil diperbarui.']);
+    }
+
+    public function wlqDailyDestroy($id)
+    {
+        WlqDaily::findOrFail($id)->delete();
+
+        return response()->json(['status' => true, 'message' => 'Data Harian WLQ berhasil dihapus.']);
+    }
+
+    private function buildSlide15Wlq(Carbon $weekMonday, Carbon $start, Carbon $end): array
+    {
+        $stock = WlqStockWeekly::whereDate('week_start', '<=', $weekMonday->format('Y-m-d'))
+            ->orderByDesc('week_start')
+            ->first();
+        if (!$stock) {
+            $stock = WlqStockWeekly::orderByDesc('week_start')->first();
+        }
+
+        $calcTank = function (float $maxTon, float $aktualKg, float $sapKg, float $hmiKg): array {
+            $isiTon   = round($aktualKg / 1000, 1);
+            $spaceTon = max(0, round($maxTon - $isiTon, 1));
+            $isiPct   = $maxTon > 0 ? round(($isiTon / $maxTon) * 100, 1) : 0.0;
+            $spacePct = $maxTon > 0 ? round(max(0, 100 - $isiPct), 1) : 0.0;
+            $diffSap  = round($aktualKg - $sapKg);
+            $pctDiff  = $sapKg > 0 ? round((($aktualKg - $sapKg) / $sapKg) * 100, 2) : 0.0;
+
+            return [
+                'max_ton'      => $maxTon,
+                'aktual_kg'    => round($aktualKg),
+                'sap_kg'       => round($sapKg),
+                'hmi_kg'       => round($hmiKg),
+                'isi_ton'      => $isiTon,
+                'space_ton'    => $spaceTon,
+                'isi_pct'      => $isiPct,
+                'space_pct'    => $spacePct,
+                'diff_sap'     => $diffSap,
+                'pct_diff_sap' => $pctDiff,
+            ];
+        };
+
+        $glukosa = $calcTank(
+            (float) ($stock->glukosa_max_ton ?? 540),
+            (float) ($stock->glukosa_aktual_kg ?? 0),
+            (float) ($stock->glukosa_sap_kg ?? 0),
+            (float) ($stock->glukosa_hmi_kg ?? 0)
+        );
+        $fruktosa = $calcTank(
+            (float) ($stock->fruktosa_max_ton ?? 1200),
+            (float) ($stock->fruktosa_aktual_kg ?? 0),
+            (float) ($stock->fruktosa_sap_kg ?? 0),
+            (float) ($stock->fruktosa_hmi_kg ?? 0)
+        );
+
+        $dailyRows = WlqDaily::whereBetween('tanggal', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+            ->orderBy('tanggal')
+            ->get();
+
+        if ($dailyRows->isEmpty()) {
+            $latestDaily = WlqDaily::max('tanggal');
+            if ($latestDaily) {
+                $lMon = Carbon::parse($latestDaily)->startOfWeek(Carbon::MONDAY);
+                $lSat = $lMon->copy()->addDays(5);
+                $dailyRows = WlqDaily::whereBetween('tanggal', [$lMon->format('Y-m-d'), $lSat->format('Y-m-d')])
+                    ->orderBy('tanggal')
+                    ->get();
+            }
+        }
+
+        $dateLabels = [];
+        $trGluk     = [];
+        $trHfcs     = [];
+        $inGluk     = [];
+        $inHfcs     = [];
+        foreach ($dailyRows as $dr) {
+            $dateLabels[] = $dr->tanggal->format('j-M-Y');
+            $trGluk[]     = round((float) $dr->transfer_glukosa_kg);
+            $trHfcs[]     = round((float) $dr->transfer_hfcs_kg);
+            $inGluk[]     = round((float) $dr->incoming_glukosa_kg);
+            $inHfcs[]     = round((float) $dr->incoming_hfcs_kg);
+        }
+
+        $notes = [];
+        if ($stock && !empty($stock->note)) {
+            foreach (preg_split('/\r\n|\r|\n/', trim((string) $stock->note)) as $line) {
+                $clean = ltrim(trim($line), "-•* \t");
+                if ($clean !== '') {
+                    $notes[] = $clean;
+                }
+            }
+        }
+
+        return [
+            'glukosa'          => $glukosa,
+            'fruktosa'         => $fruktosa,
+            'date_labels'      => $dateLabels,
+            'transfer_glukosa' => $trGluk,
+            'transfer_hfcs'    => $trHfcs,
+            'incoming_glukosa' => $inGluk,
+            'incoming_hfcs'    => $inHfcs,
+            'notes'            => $notes,
         ];
     }
 }

@@ -1024,6 +1024,143 @@
                 flex: 1;
                 min-height: 0;
             }
+
+            /* Slide 14: WRM Data Susut Gula */
+            .s14-grid {
+                display: grid;
+                grid-template-columns: 1.05fr 1.25fr;
+                gap: 14px;
+                flex: 1;
+                height: 100%;
+                min-height: 0;
+            }
+
+            .s14-grid > .s11-col {
+                min-height: 0;
+            }
+
+            .s14-grid > .s11-col > .s5-chart-card {
+                min-height: 0;
+                padding-bottom: 14px;
+            }
+
+            .s14-table-wrap {
+                background: #ffffff;
+                border: 1px solid #9ca3af;
+                padding: 0;
+                overflow: auto;
+            }
+
+            .s14-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12.5px;
+                color: #111827;
+            }
+
+            .s14-table th,
+            .s14-table td {
+                border: 1px solid #9ca3af;
+                padding: 5px 8px;
+                line-height: 1.25;
+            }
+
+            .s14-table thead th {
+                background: #e5e7eb;
+                font-weight: 700;
+            }
+
+            .s14-row-spacer td {
+                background: #d1d5db;
+                height: 22px;
+            }
+
+            .s14-cell-yellow {
+                background: #ffff00;
+                font-weight: 700;
+            }
+
+            /* Slide 15: WLQ Glukosa & Fruktosa */
+            .s15-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr 0.85fr;
+                grid-template-rows: 1fr 1fr;
+                gap: 12px;
+                flex: 1;
+                height: 100%;
+                min-height: 0;
+            }
+
+            .s15-grid > .s5-chart-card {
+                min-height: 0;
+                padding-bottom: 14px;
+            }
+
+            .s15-right-col {
+                grid-row: 1 / span 2;
+                grid-column: 3;
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                min-height: 0;
+            }
+
+            .s15-tank-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 11.5px;
+                background: #ffffff;
+                color: #111827;
+                border: 1px solid #d1d5db;
+            }
+
+            .s15-tank-table th,
+            .s15-tank-table td {
+                padding: 5px 7px;
+                border: 1px solid #e5e7eb;
+                line-height: 1.2;
+            }
+
+            .s15-hdr-gluk {
+                background: #1d70b8;
+                color: #ffffff;
+                text-align: center;
+                font-weight: 700;
+            }
+
+            .s15-hdr-fruk {
+                background: #ffff00;
+                color: #111827;
+                text-align: center;
+                font-weight: 700;
+            }
+
+            .s15-row-diff td:not(:first-child) {
+                background: #70ad47;
+                color: #111827;
+                font-weight: 700;
+            }
+
+            .s15-selisih-box {
+                background: #f59e0b;
+                color: #111827;
+                font-weight: 700;
+                font-size: 12px;
+                padding: 7px 10px;
+                display: grid;
+                grid-template-columns: 1.2fr 1fr 1fr;
+                align-items: center;
+                gap: 4px;
+            }
+
+            .s15-note-box {
+                background: #c6e0b4;
+                border: 1.5px solid #1e3a8a;
+                padding: 12px 14px;
+                color: #111827;
+                flex: 1;
+                font-size: 13px;
+            }
         </style>
     </head>
 
@@ -1057,7 +1194,7 @@
                 <button type="button" id="btnPrev" class="btn btn-sm btn-secondary">
                     <i class="ri-arrow-left-s-line"></i> Prev
                 </button>
-                <span class="badge bg-danger px-3 py-2 fs-12" id="slideIndicator">Slide 1 / 13</span>
+                <span class="badge bg-danger px-3 py-2 fs-12" id="slideIndicator">Slide 1 / 15</span>
                 <button type="button" id="btnNext" class="btn btn-sm btn-secondary">
                     Next <i class="ri-arrow-right-s-line"></i>
                 </button>
@@ -1815,13 +1952,110 @@
                     <div class="bar-grey"></div>
                 </div>
             </section>
+
+            <!-- SLIDE 14: (WRM) - Data Susut Gula -->
+            <section class="slide-frame" id="slide14">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WRM) - Data Susut Gula</h2>
+                        <div class="update-text">Update : <span id="s14UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s14-grid">
+                        <div class="s14-table-wrap">
+                            <table class="s14-table">
+                                <thead>
+                                    <tr>
+                                        <th>Mat Desc</th>
+                                        <th class="text-end">Qty Susut</th>
+                                        <th class="text-end">Qty Transfer</th>
+                                        <th class="text-end">% Susut</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="s14TableTbody"></tbody>
+                            </table>
+                        </div>
+                        <div class="s11-col">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title" id="s14MonthlyTitle">% Susut 2026</div>
+                                <div class="chart-canvas-box" id="chartSlide14Monthly"></div>
+                            </div>
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title" id="s14DetailTitle">Detail Susut 2026</div>
+                                <div class="chart-canvas-box" id="chartSlide14Detail"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- SLIDE 15: (WLQ) - Glukosa & Fruktosa -->
+            <section class="slide-frame" id="slide15">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WLQ) - Glukosa &amp; Fruktosa</h2>
+                        <div class="update-text">Update : <span id="s15UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s15-grid">
+                        <div class="s5-chart-card">
+                            <div class="s5-chart-title text-center" id="s15GlukTitle">SPACE TANKI GLUKOSA (B008) / MAX 540 TON</div>
+                            <div class="chart-canvas-box" id="chartSlide15Glukosa"></div>
+                        </div>
+                        <div class="s5-chart-card">
+                            <div class="s5-chart-title text-center" id="s15FrukTitle">SPACE TANKI FRUKTOSA (B009) / MAX 1200 TON</div>
+                            <div class="chart-canvas-box" id="chartSlide15Fruktosa"></div>
+                        </div>
+                        <div class="s5-chart-card">
+                            <div class="s5-chart-title text-center">TRANSFER KE PRODUKSI (KG)</div>
+                            <div class="chart-canvas-box" id="chartSlide15Transfer"></div>
+                        </div>
+                        <div class="s5-chart-card">
+                            <div class="s5-chart-title text-center">DATA INCOMING WLQ (KG)</div>
+                            <div class="chart-canvas-box" id="chartSlide15Incoming"></div>
+                        </div>
+                        <div class="s15-right-col">
+                            <table class="s15-tank-table" id="s15TankTable"></table>
+                            <div class="s15-selisih-box">
+                                <div>Selisih fisik vs SAP</div>
+                                <div class="text-end" id="s15SelisihGlukosa">0,00%</div>
+                                <div class="text-end" id="s15SelisihFruktosa">0,00%</div>
+                            </div>
+                            <div class="s15-note-box">
+                                <div class="fw-bold fs-15 mb-2">Note :</div>
+                                <ul id="s15NoteList" class="mb-0 ps-3"></ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
         </div>
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="{{ asset('material/assets/libs/apexcharts/apexcharts.min.js') }}"></script>
         <script>
             $(document).ready(function() {
-                const totalSlides = 13;
+                const totalSlides = 15;
                 let currentSlide = 1;
                 let chartDonut = null;
                 let chartDaily = null;
@@ -1839,6 +2073,8 @@
                 let chartSlide11Daily = null, chartSlide11Stacked = null, chartSlide11ByItem = null;
                 let chartSlide12Stacked = null, chartSlide12Daily = null, chartSlide12Detail = null;
                 let chartSlide13Weekly = null, chartSlide13Avg = null;
+                let chartSlide14Monthly = null, chartSlide14Detail = null;
+                let chartSlide15Glukosa = null, chartSlide15Fruktosa = null, chartSlide15Transfer = null, chartSlide15Incoming = null;
                 let lastPayload = null;
 
                 function fmtId(val) {
@@ -1877,6 +2113,8 @@
                         if (currentSlide === 11) renderSlide11Charts(lastPayload);
                         if (currentSlide === 12) renderSlide12Charts(lastPayload);
                         if (currentSlide === 13) renderSlide13Charts(lastPayload);
+                        if (currentSlide === 14) renderSlide14Charts(lastPayload);
+                        if (currentSlide === 15) renderSlide15Charts(lastPayload);
                     }
                 }
 
@@ -2281,6 +2519,76 @@
                         $('#s13UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
                         $('#s13AvgNote').text(`*Average last 26 weeks = ${Number(s13.avg_last_26_weeks || 0).toLocaleString('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Kg /Day`);
 
+                        // Slide 14
+                        const s14 = res.slide14 || {};
+                        $('#s14UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        $('#s14MonthlyTitle').text(`% Susut ${s14.year || res.year}`);
+                        $('#s14DetailTitle').text(`Detail Susut ${s14.year || res.year}`);
+                        let s14Body = '';
+                        (s14.table_rows || []).forEach(r => {
+                            s14Body += `<tr>
+                                <td>${r.material}</td>
+                                <td class="text-end">${fmtId(r.qty_susut)}</td>
+                                <td class="text-end">${fmtId(r.qty_transfer)}</td>
+                                <td class="text-end">${fmtPctId(r.pct_susut, 3)}</td>
+                            </tr>`;
+                        });
+                        const s14Ytd = s14.ytd || {};
+                        const s14Inc = s14.inc_waste || {};
+                        s14Body += `
+                            <tr class="fw-bold">
+                                <td>YTD ${s14.year || res.year}</td>
+                                <td class="text-end">${fmtId(s14Ytd.qty_susut)}</td>
+                                <td class="text-end">${fmtId(s14Ytd.qty_transfer)}</td>
+                                <td class="text-end">${fmtPctId(s14Ytd.pct_susut, 3)}</td>
+                            </tr>
+                            <tr class="s14-row-spacer"><td colspan="4"></td></tr>
+                            <tr>
+                                <td>SUSUT WCP</td>
+                                <td class="text-end">${fmtId(s14.susut_wcp)}</td>
+                                <td class="s14-cell-yellow"></td>
+                                <td class="s14-cell-yellow"></td>
+                            </tr>
+                            <tr>
+                                <td>% SUSUT INC WASTE</td>
+                                <td class="text-end">${fmtId(s14Inc.qty_susut)}</td>
+                                <td class="text-end">${fmtId(s14Inc.qty_transfer)}</td>
+                                <td class="text-end">${fmtPctId(s14Inc.pct_susut, 3)}</td>
+                            </tr>
+                            <tr>
+                                <td>SELISIH</td>
+                                <td class="s14-cell-yellow"></td>
+                                <td class="s14-cell-yellow"></td>
+                                <td class="text-end">${fmtPctId(s14.selisih_pct, 3)}</td>
+                            </tr>`;
+                        $('#s14TableTbody').html(s14Body);
+
+                        // Slide 15
+                        const s15 = res.slide15 || {};
+                        const g15 = s15.glukosa || {};
+                        const f15 = s15.fruktosa || {};
+                        $('#s15UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        $('#s15GlukTitle').text(`SPACE TANKI GLUKOSA (B008) / MAX ${fmtId(g15.max_ton || 540)} TON`);
+                        $('#s15FrukTitle').text(`SPACE TANKI FRUKTOSA (B009) / MAX ${fmtId(f15.max_ton || 1200)} TON`);
+                        $('#s15TankTable').html(`
+                            <thead>
+                                <tr>
+                                    <th style="width:38%"></th>
+                                    <th class="s15-hdr-gluk">TANKI 400<br>B008<br>GLUKOSA</th>
+                                    <th class="s15-hdr-fruk">TANKI 960<br>B009<br>HFCS</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td>AKTUAL STOCK (KG)</td><td class="text-end">${fmtId(g15.aktual_kg)}</td><td class="text-end">${fmtId(f15.aktual_kg)}</td></tr>
+                                <tr><td>STOCK SAP (KG)</td><td class="text-end">${fmtId(g15.sap_kg)}</td><td class="text-end">${fmtId(f15.sap_kg)}</td></tr>
+                                <tr><td>STOCK HMI (KG)</td><td class="text-end">${fmtId(g15.hmi_kg)}</td><td class="text-end">${fmtId(f15.hmi_kg)}</td></tr>
+                                <tr class="s15-row-diff"><td>DIFF AKTUAL VS SAP</td><td class="text-end">${fmtId(g15.diff_sap)}</td><td class="text-end">${fmtId(f15.diff_sap)}</td></tr>
+                            </tbody>`);
+                        $('#s15SelisihGlukosa').text(`${Number(g15.pct_diff_sap || 0).toFixed(2)}%`);
+                        $('#s15SelisihFruktosa').text(`${Number(f15.pct_diff_sap || 0).toFixed(2)}%`);
+                        const s15Notes = s15.notes || [];
+                        $('#s15NoteList').html(s15Notes.length ? s15Notes.map(n => `<li>${n}</li>`).join('') : '<li class="text-muted">Belum ada catatan.</li>');
+
                         if (currentSlide === 2) renderSlide2Donut(res);
                         if (currentSlide === 3) renderSlide3Charts(res);
                         if (currentSlide === 4) renderSlide4Charts(res);
@@ -2292,6 +2600,8 @@
                         if (currentSlide === 11) renderSlide11Charts(res);
                         if (currentSlide === 12) renderSlide12Charts(res);
                         if (currentSlide === 13) renderSlide13Charts(res);
+                        if (currentSlide === 14) renderSlide14Charts(res);
+                        if (currentSlide === 15) renderSlide15Charts(res);
                     });
                 }
 
@@ -3620,6 +3930,147 @@
                             grid: { borderColor: '#e5e7eb', padding: { bottom: 8 } }
                         });
                         chartSlide13Avg.render();
+                    }
+                }
+
+                function renderSlide14Charts(res) {
+                    if (chartSlide14Monthly) { chartSlide14Monthly.destroy(); chartSlide14Monthly = null; }
+                    if (chartSlide14Detail) { chartSlide14Detail.destroy(); chartSlide14Detail = null; }
+                    const s14 = res.slide14 || {};
+                    const mc = s14.monthly_chart || {};
+                    const dc = s14.detail_chart || {};
+
+                    const elM = document.getElementById('chartSlide14Monthly');
+                    if (elM) {
+                        chartSlide14Monthly = new ApexCharts(elM, {
+                            chart: { type: 'line', height: '88%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [
+                                { name: 'Qty Susut', type: 'column', data: mc.qty_susut || [] },
+                                { name: '% Susut', type: 'line', data: mc.pct_susut || [] }
+                            ],
+                            colors: ['#dc2626', '#2563eb'],
+                            stroke: { width: [0, 2.5], curve: 'straight' },
+                            plotOptions: { bar: { columnWidth: '58%', borderRadius: 2 } },
+                            dataLabels: {
+                                enabled: true,
+                                formatter: (v, opts) => {
+                                    if (v === null || v === undefined) return '';
+                                    return opts.seriesIndex === 1 ? fmtPctId(v, 3) : (v > 0 ? fmtId(v) : '');
+                                },
+                                style: { fontSize: '9px', fontWeight: 700, colors: ['#ffffff', '#2563eb'] },
+                                background: { enabled: false }
+                            },
+                            xaxis: { categories: mc.labels || [], labels: { style: { fontSize: '10px', colors: '#111827' } } },
+                            yaxis: [
+                                { min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                                { opposite: true, min: 0, tickAmount: 4, labels: { formatter: v => fmtPctId(v, 3), style: { fontSize: '10px', colors: '#2563eb' } } }
+                            ],
+                            legend: { position: 'bottom', offsetY: -6, itemMargin: { vertical: 4 }, fontSize: '11px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 10 } }
+                        });
+                        chartSlide14Monthly.render();
+                    }
+
+                    const elD = document.getElementById('chartSlide14Detail');
+                    if (elD) {
+                        chartSlide14Detail = new ApexCharts(elD, {
+                            chart: { type: 'line', height: '88%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [
+                                { name: 'Qty Susut', type: 'column', data: dc.qty_susut || [] },
+                                { name: '% Susut', type: 'line', data: dc.pct_susut || [] }
+                            ],
+                            colors: ['#2563eb', '#dc2626'],
+                            stroke: { width: [0, 2.5], curve: 'straight' },
+                            plotOptions: { bar: { columnWidth: '52%', borderRadius: 2 } },
+                            dataLabels: {
+                                enabled: true,
+                                formatter: (v, opts) => opts.seriesIndex === 1 ? fmtPctId(v, 3) : fmtId(v),
+                                style: { fontSize: '9px', fontWeight: 700, colors: ['#ffffff', '#dc2626'] },
+                                background: { enabled: false }
+                            },
+                            xaxis: { categories: dc.labels || [], labels: { rotate: -20, rotateAlways: true, hideOverlappingLabels: false, trim: false, style: { fontSize: '9px', colors: '#111827' } } },
+                            yaxis: [
+                                { min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                                { opposite: true, min: 0, tickAmount: 4, labels: { formatter: v => fmtPctId(v, 3), style: { fontSize: '10px', colors: '#dc2626' } } }
+                            ],
+                            legend: { position: 'bottom', offsetY: -6, itemMargin: { vertical: 4 }, fontSize: '11px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 10 } }
+                        });
+                        chartSlide14Detail.render();
+                    }
+                }
+
+                function renderSlide15Charts(res) {
+                    if (chartSlide15Glukosa) { chartSlide15Glukosa.destroy(); chartSlide15Glukosa = null; }
+                    if (chartSlide15Fruktosa) { chartSlide15Fruktosa.destroy(); chartSlide15Fruktosa = null; }
+                    if (chartSlide15Transfer) { chartSlide15Transfer.destroy(); chartSlide15Transfer = null; }
+                    if (chartSlide15Incoming) { chartSlide15Incoming.destroy(); chartSlide15Incoming = null; }
+                    const s15 = res.slide15 || {};
+                    const g = s15.glukosa || {};
+                    const f = s15.fruktosa || {};
+
+                    const buildTankPie = (elId, tank) => {
+                        const el = document.getElementById(elId);
+                        if (!el) return null;
+                        const chart = new ApexCharts(el, {
+                            chart: { type: 'pie', height: '88%', parentHeightOffset: 0, toolbar: { show: false } },
+                            series: [Number(tank.isi_ton || 0), Number(tank.space_ton || 0)],
+                            labels: ['TANKI ISI', 'SPACE'],
+                            colors: ['#2563eb', '#dc2626'],
+                            dataLabels: {
+                                enabled: true,
+                                formatter: (pct, opts) => {
+                                    const val = opts.w.config.series[opts.seriesIndex] || 0;
+                                    return `${Number(val).toFixed(1)} T (${pct.toFixed(1)}%)`;
+                                },
+                                style: { fontSize: '11px', fontWeight: 700, colors: ['#ffffff'] }
+                            },
+                            legend: { position: 'bottom', offsetY: -6, itemMargin: { vertical: 4 }, fontSize: '11px', labels: { colors: '#111827' } }
+                        });
+                        chart.render();
+                        return chart;
+                    };
+
+                    chartSlide15Glukosa = buildTankPie('chartSlide15Glukosa', g);
+                    chartSlide15Fruktosa = buildTankPie('chartSlide15Fruktosa', f);
+
+                    const elT = document.getElementById('chartSlide15Transfer');
+                    if (elT) {
+                        chartSlide15Transfer = new ApexCharts(elT, {
+                            chart: { type: 'bar', height: '90%', parentHeightOffset: 0, toolbar: { show: false } },
+                            series: [
+                                { name: 'SUM of GLUKOSA', data: s15.transfer_glukosa || [] },
+                                { name: 'SUM of HFCS', data: s15.transfer_hfcs || [] }
+                            ],
+                            colors: ['#2563eb', '#dc2626'],
+                            plotOptions: { bar: { columnWidth: '58%', borderRadius: 2, dataLabels: { position: 'top' } } },
+                            dataLabels: { enabled: true, offsetY: -16, formatter: v => fmtId(v), style: { fontSize: '10px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s15.date_labels || [], labels: { style: { fontSize: '10px', colors: '#111827' } } },
+                            yaxis: { min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            legend: { position: 'top', offsetY: 0, fontSize: '11px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 12 } }
+                        });
+                        chartSlide15Transfer.render();
+                    }
+
+                    const elI = document.getElementById('chartSlide15Incoming');
+                    if (elI) {
+                        const inSeries = [{ name: 'HFCS', data: s15.incoming_hfcs || [] }];
+                        if ((s15.incoming_glukosa || []).some(v => v > 0)) {
+                            inSeries.push({ name: 'GLUKOSA', data: s15.incoming_glukosa || [] });
+                        }
+                        chartSlide15Incoming = new ApexCharts(elI, {
+                            chart: { type: 'bar', height: '90%', parentHeightOffset: 0, toolbar: { show: false } },
+                            series: inSeries,
+                            colors: ['#2563eb', '#16a34a'],
+                            plotOptions: { bar: { columnWidth: '52%', borderRadius: 2, dataLabels: { position: 'top' } } },
+                            dataLabels: { enabled: true, offsetY: -16, formatter: v => fmtId(v), style: { fontSize: '10px', fontWeight: 700, colors: ['#111827'] } },
+                            xaxis: { categories: s15.date_labels || [], labels: { style: { fontSize: '10px', colors: '#111827' } } },
+                            yaxis: { min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                            legend: { position: 'top', offsetY: 0, showForSingleSeries: true, fontSize: '11px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 12 } }
+                        });
+                        chartSlide15Incoming.render();
                     }
                 }
 
