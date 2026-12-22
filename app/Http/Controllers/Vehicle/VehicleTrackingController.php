@@ -664,6 +664,7 @@ class VehicleTrackingController extends Controller
                     'follow_up_timestamp' => $tx->follow_up_time ? $tx->follow_up_time->timestamp : null,
                     'follow_up_target' => $tx->follow_up_target,
                     'follow_up_notes' => $tx->follow_up_notes,
+                    'wa_driver_cooldown_until' => (($waCd = Cache::get("timbangan_wa_driver_cooldown_{$tx->id}")) && (int) $waCd > time()) ? (int) $waCd : null,
                 ];
             });
 
@@ -2905,6 +2906,23 @@ class VehicleTrackingController extends Controller
             ], 422);
         }
 
+        $cooldownKey = "timbangan_wa_driver_cooldown_{$transaction->id}";
+        $cooldownUntil = Cache::get($cooldownKey);
+        if ($cooldownUntil && (int) $cooldownUntil > time()) {
+            $remSec = (int) $cooldownUntil - time();
+            $remMin = (int) floor($remSec / 60);
+            $remS   = $remSec % 60;
+            $remText = $remMin > 0
+                ? ($remS > 0 ? "{$remMin} menit {$remS} detik" : "{$remMin} menit")
+                : "{$remS} detik";
+
+            return response()->json([
+                'success' => false,
+                'cooldown_until' => (int) $cooldownUntil,
+                'message' => "Truk {$noPol} baru saja dipanggil via WA. Tunggu {$remText} lagi untuk panggilan berikutnya.",
+            ], 429);
+        }
+
         $driver = $this->resolveDriverInfo($transaction->nama_driver, $transaction->no_hp_driver);
         $cleanPhone = preg_replace('/[^0-9]/', '', $driver['phone'] ?? '');
         if (empty($cleanPhone) || strlen($cleanPhone) < 8) {
@@ -2939,8 +2957,12 @@ class VehicleTrackingController extends Controller
             ], 500);
         }
 
+        $expiresAt = Carbon::now()->addMinutes(15)->timestamp;
+        Cache::put($cooldownKey, $expiresAt, now()->addMinutes(15));
+
         return response()->json([
             'success' => true,
+            'cooldown_until' => $expiresAt,
             'message' => "Pesan WhatsApp berhasil masuk antrian untuk {$driver['display']} (Truk {$noPol}).",
         ]);
     }

@@ -1271,15 +1271,23 @@
                             <i class="ri-logout-box-r-line me-1 align-middle"></i>Check-Out
                         </button>` : '';
 
+                    const nowSec = Math.floor(Date.now() / 1000);
+                    const waRemSec = tx.wa_driver_cooldown_until ? Math.max(0, Number(tx.wa_driver_cooldown_until) - nowSec) : 0;
+                    const waRemMin = Math.ceil(waRemSec / 60);
                     const waDriverButton = tx.status.toLowerCase() === 'timbangan_out' ?
-                        `<button type="button" class="btn btn-soft-success btn-sm btn-wa-driver-ajax"
-                            data-id="${tx.id}"
-                            data-nopol="${tx.no_pol}"
-                            data-driver="${tx.nama_driver || 'Supir'}"
-                            data-phone="${tx.no_hp_driver || ''}"
-                            title="Kirim WhatsApp ke Supir">
-                            <i class="ri-whatsapp-line me-1 align-middle"></i>WA Supir
-                        </button>` : '';
+                        (waRemSec > 0 ?
+                            `<button type="button" class="btn btn-soft-secondary btn-sm disabled" disabled
+                                title="Tunggu ${waRemMin} menit lagi untuk panggilan WA ulang">
+                                <i class="ri-time-line me-1 align-middle"></i>WA Supir (${waRemMin} mnt)
+                            </button>` :
+                            `<button type="button" class="btn btn-soft-success btn-sm btn-wa-driver-ajax"
+                                data-id="${tx.id}"
+                                data-nopol="${tx.no_pol}"
+                                data-driver="${tx.nama_driver || 'Supir'}"
+                                data-phone="${tx.no_hp_driver || ''}"
+                                title="Kirim WhatsApp ke Supir">
+                                <i class="ri-whatsapp-line me-1 align-middle"></i>WA Supir
+                            </button>`) : '';
 
                     const followUpButton = (tx.status.toLowerCase() !== 'completed' && tx.status
                             .toLowerCase() !== 'timbangan_out') ?
@@ -2126,6 +2134,7 @@
                     allowOutsideClick: () => !Swal.isLoading()
                 }).then((result) => {
                     if (result.isConfirmed && result.value) {
+                        fetchTransactions();
                         Swal.fire({
                             icon: 'success',
                             title: 'Terkirim!',
