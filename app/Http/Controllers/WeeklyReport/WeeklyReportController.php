@@ -659,9 +659,27 @@ class WeeklyReportController extends Controller
         $perPage = in_array($perPage, [15, 31, 50, 100]) ? $perPage : 31;
         $paginator = $query->paginate($perPage);
 
+        $targets = WeeklyReportTarget::all()->keyBy('year');
+        $items = collect($paginator->items())->map(function ($r) use ($targets) {
+            $yr = $r->tanggal ? (int) $r->tanggal->year : (int) date('Y');
+            $t  = $targets->get($yr);
+            $defBas = (int) ($t->mp_bas ?? 19);
+            $defSmu = (int) ($t->mp_smu ?? 8);
+
+            $effBas = (int) $r->jml_mp_bas > 0 ? (int) $r->jml_mp_bas : $defBas;
+            $effSmu = (int) $r->jml_mp_smu > 0 ? (int) $r->jml_mp_smu : $defSmu;
+            $effAll = (int) $r->jml_mp > 0 ? (int) $r->jml_mp : ($effBas + $effSmu);
+
+            $r->effective_mp_bas = $effBas;
+            $r->effective_mp_smu = $effSmu;
+            $r->effective_mp_all = $effAll;
+
+            return $r;
+        })->all();
+
         return response()->json([
             'status'     => true,
-            'data'       => $paginator->items(),
+            'data'       => $items,
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page'    => $paginator->lastPage(),
@@ -1030,10 +1048,48 @@ class WeeklyReportController extends Controller
         $perPage = in_array($perPage, [12, 24, 50]) ? $perPage : 12;
         $paginator = $query->paginate($perPage);
 
+        $targets = WeeklyReportTarget::all()->keyBy('year');
+        $items = collect($paginator->items())->map(function ($m) use ($targets) {
+            if ($m->box_per_mp_all === null || $m->box_per_mp_bas === null) {
+                $t = $targets->get((int) $m->year);
+                $defBas = (int) ($t->mp_bas ?? 19);
+                $defSmu = (int) ($t->mp_smu ?? 8);
+                $dailyRows = WfgThroughputDaily::whereYear('tanggal', (int) $m->year)
+                    ->whereMonth('tanggal', (int) $m->month)
+                    ->get();
+
+                if ($dailyRows->isNotEmpty()) {
+                    $allVals = [];
+                    $basVals = [];
+                    foreach ($dailyRows as $dr) {
+                        $basBox = (float) $dr->total_throughput_box;
+                        $allBox = $basBox + (float) ($dr->outbound_smu_box ?? 0) + (float) ($dr->inbound_smu_box ?? 0);
+                        $mpBas  = (int) ($dr->jml_mp_bas ?? 0) > 0 ? (int) $dr->jml_mp_bas : $defBas;
+                        $mpSmu  = (int) ($dr->jml_mp_smu ?? 0) > 0 ? (int) $dr->jml_mp_smu : $defSmu;
+                        $mpAll  = (int) ($dr->jml_mp ?? 0) > 0 ? (int) $dr->jml_mp : ($mpBas + $mpSmu);
+
+                        if ($allBox > 0 && $mpAll > 0) {
+                            $allVals[] = $allBox / $mpAll;
+                        }
+                        if ($basBox > 0 && $mpBas > 0) {
+                            $basVals[] = $basBox / $mpBas;
+                        }
+                    }
+                    if ($m->box_per_mp_all === null && !empty($allVals)) {
+                        $m->box_per_mp_all = round(array_sum($allVals) / count($allVals), 2);
+                    }
+                    if ($m->box_per_mp_bas === null && !empty($basVals)) {
+                        $m->box_per_mp_bas = round(array_sum($basVals) / count($basVals), 2);
+                    }
+                }
+            }
+            return $m;
+        })->all();
+
         return response()->json([
             'status'     => true,
             'years'      => $years,
-            'data'       => $paginator->items(),
+            'data'       => $items,
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page'    => $paginator->lastPage(),
@@ -1696,9 +1752,27 @@ class WeeklyReportController extends Controller
         $perPage = in_array($perPage, [15, 31, 50, 100]) ? $perPage : 31;
         $paginator = $query->paginate($perPage);
 
+        $targets = WeeklyReportTarget::all()->keyBy('year');
+        $items = collect($paginator->items())->map(function ($r) use ($targets) {
+            $yr = $r->tanggal ? (int) $r->tanggal->year : (int) date('Y');
+            $t  = $targets->get($yr);
+            $defBas = (int) ($t->mp_bas ?? 19);
+            $defSmu = (int) ($t->mp_smu ?? 8);
+
+            $effBas = (int) $r->jml_mp_bas > 0 ? (int) $r->jml_mp_bas : $defBas;
+            $effSmu = (int) $r->jml_mp_smu > 0 ? (int) $r->jml_mp_smu : $defSmu;
+            $effAll = (int) $r->jml_mp > 0 ? (int) $r->jml_mp : ($effBas + $effSmu);
+
+            $r->effective_mp_bas = $effBas;
+            $r->effective_mp_smu = $effSmu;
+            $r->effective_mp_all = $effAll;
+
+            return $r;
+        })->all();
+
         return response()->json([
             'status'     => true,
-            'data'       => $paginator->items(),
+            'data'       => $items,
             'pagination' => [
                 'current_page' => $paginator->currentPage(),
                 'last_page'    => $paginator->lastPage(),
@@ -2198,6 +2272,30 @@ class WeeklyReportController extends Controller
         $outSmuBox = (float) ($agg->out_smu_box ?? 0);
         $inSmuBox  = (float) ($agg->in_smu_box ?? 0);
 
+        $target    = WeeklyReportTarget::where('year', $year)->first();
+        $defBas    = (int) ($target->mp_bas ?? 19);
+        $defSmu    = (int) ($target->mp_smu ?? 8);
+        $dailyRows = WfgThroughputDaily::whereYear('tanggal', $year)->whereMonth('tanggal', $month)->get();
+
+        $allVals = [];
+        $basVals = [];
+        foreach ($dailyRows as $dr) {
+            $basBox = (float) $dr->total_throughput_box;
+            $allBox = $basBox + (float) ($dr->outbound_smu_box ?? 0) + (float) ($dr->inbound_smu_box ?? 0);
+            $mpBas  = (int) ($dr->jml_mp_bas ?? 0) > 0 ? (int) $dr->jml_mp_bas : $defBas;
+            $mpSmu  = (int) ($dr->jml_mp_smu ?? 0) > 0 ? (int) $dr->jml_mp_smu : $defSmu;
+            $mpAll  = (int) ($dr->jml_mp ?? 0) > 0 ? (int) $dr->jml_mp : ($mpBas + $mpSmu);
+
+            if ($allBox > 0 && $mpAll > 0) {
+                $allVals[] = $allBox / $mpAll;
+            }
+            if ($basBox > 0 && $mpBas > 0) {
+                $basVals[] = $basBox / $mpBas;
+            }
+        }
+        $avgBoxPerMpAll = !empty($allVals) ? round(array_sum($allVals) / count($allVals), 2) : null;
+        $avgBoxPerMpBas = !empty($basVals) ? round(array_sum($basVals) / count($basVals), 2) : null;
+
         WfgThroughputMonthly::updateOrCreate(
             ['year' => $year, 'month' => $month],
             [
@@ -2210,6 +2308,8 @@ class WeeklyReportController extends Controller
                 'inbound_smu_box'         => $inSmuBox,
                 'total_throughput_box'    => $outBox + $inBox,
                 'total_throughput_pallet' => $outPal + $inPal,
+                'box_per_mp_all'          => $avgBoxPerMpAll,
+                'box_per_mp_bas'          => $avgBoxPerMpBas,
                 'is_manual_override'      => false,
                 'updated_by'              => Auth::id(),
             ]

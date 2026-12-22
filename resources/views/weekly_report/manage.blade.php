@@ -1185,8 +1185,9 @@
                         const dt = fmtDate(r.tanggal || '');
                         const totAll = Number(r.total_throughput_box || 0) + Number(r
                             .outbound_smu_box || 0) + Number(r.inbound_smu_box || 0);
-                        const mpTot = Number(r.jml_mp || 0) || (Number(r.jml_mp_bas || 0) + Number(r
-                            .jml_mp_smu || 0));
+                        const mpBas = Number(r.effective_mp_bas ?? r.jml_mp_bas ?? 0);
+                        const mpSmu = Number(r.effective_mp_smu ?? r.jml_mp_smu ?? 0);
+                        const mpTot = Number(r.effective_mp_all ?? 0) || (mpBas + mpSmu);
                         const boxPerMp = mpTot > 0 ? Math.round(totAll / mpTot) : 0;
                         html += `
                             <tr>
@@ -1200,8 +1201,8 @@
                                 <td class="text-end fw-semibold">${fmt(r.total_throughput_pallet)}</td>
                                 <td class="text-end">${fmt(r.outbound_smu_box || 0)}</td>
                                 <td class="text-end">${fmt(r.inbound_smu_box || 0)}</td>
-                                <td class="text-center font-monospace">${Number(r.jml_mp_bas || 0)}/${Number(r.jml_mp_smu || 0)}</td>
-                                <td class="text-end fw-semibold text-success">${mpTot > 0 ? fmt(boxPerMp) : '-'}</td>
+                                <td class="text-center font-monospace">${mpBas}/${mpSmu}</td>
+                                <td class="text-end fw-semibold text-success">${totAll > 0 && mpTot > 0 ? fmt(boxPerMp) : '-'}</td>
                                 <td class="text-center">
                                     <button type="button" class="btn btn-sm btn-outline-primary btn-edit-daily me-1"
                                         data-id="${r.id}" title="Edit"><i class="ri-pencil-line"></i></button>
@@ -1363,8 +1364,8 @@
                 $('#editDInPal').val(r.qty_inbound_pallet);
                 $('#editDOutSmuBox').val(r.outbound_smu_box ?? 0);
                 $('#editDInSmuBox').val(r.inbound_smu_box ?? 0);
-                $('#editDMpBas').val(r.jml_mp_bas ?? 0);
-                $('#editDMpSmu').val(r.jml_mp_smu ?? 0);
+                $('#editDMpBas').val(Number(r.jml_mp_bas || 0) || Number(r.effective_mp_bas || 0));
+                $('#editDMpSmu').val(Number(r.jml_mp_smu || 0) || Number(r.effective_mp_smu || 0));
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditDaily')).show();
             });
 
