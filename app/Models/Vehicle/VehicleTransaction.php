@@ -21,6 +21,7 @@ class VehicleTransaction extends Model
         'nama_driver',
         'no_hp_driver',
         'checkin_pos1',
+        'checkout_pos1',
         'item_id',
         'no_spb',
         'qty_spb',
@@ -65,6 +66,7 @@ class VehicleTransaction extends Model
 
     protected $casts = [
         'checkin_pos1' => 'datetime',
+        'checkout_pos1' => 'datetime',
         'check_in_time' => 'datetime',
         'check_out_time' => 'datetime',
         'queue_taken_time' => 'datetime',

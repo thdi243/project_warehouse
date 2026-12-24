@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Vehicle\Vehicle;
 use App\Models\Vehicle\VehicleTransaction;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 
 class ApiVehicleController extends Controller
 {
@@ -312,6 +314,114 @@ class ApiVehicleController extends Controller
     }
 
     /**
+     * Update checkout_pos1 timestamp on vehicle transaction from MyBAS Pos Security.
+     */
+    public function updateCheckoutPos1(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'trnvisitorid'  => 'nullable|string|max:100',
+            'no_pol'        => 'nullable|string|max:30',
+            'nopol'         => 'nullable|string|max:30',
+            'checkout_pos1' => 'nullable|date',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $trnvisitorid = trim((string) $request->input('trnvisitorid', ''));
+        $rawNopol = trim((string) ($request->input('no_pol') ?? $request->input('nopol') ?? ''));
+        $cleanNopol = strtoupper(str_replace([' ', '-'], '', $rawNopol));
+
+        if ($trnvisitorid === '' && $cleanNopol === '') {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Harap sertakan trnvisitorid atau no_pol.',
+            ], 422);
+        }
+
+        try {
+            $checkoutTime = $request->filled('checkout_pos1')
+                ? Carbon::parse($request->input('checkout_pos1'), 'Asia/Jakarta')
+                : Carbon::now('Asia/Jakarta');
+
+            $transaction = null;
+
+            // Priority 1: match by trnvisitorid
+            if ($trnvisitorid !== '') {
+                $transaction = VehicleTransaction::where('trnvisitorid', $trnvisitorid)
+                    ->orderBy('id', 'desc')
+                    ->first();
+            }
+
+            // Priority 2: fallback by normalized no_pol
+            if (!$transaction && $cleanNopol !== '') {
+                $baseQuery = VehicleTransaction::whereHas('vehicle', function ($q) use ($cleanNopol) {
+                    $q->whereRaw("REPLACE(REPLACE(UPPER(no_pol), ' ', ''), '-', '') = ?", [$cleanNopol]);
+                });
+
+                if ($trnvisitorid !== '') {
+                    // Prefer transactions without checkout_pos1 and without a conflicting trnvisitorid
+                    $transaction = (clone $baseQuery)
+                        ->whereNull('checkout_pos1')
+                        ->where(function ($q) {
+                            $q->whereNull('trnvisitorid')->orWhere('trnvisitorid', '');
+                        })
+                        ->orderBy('id', 'desc')
+                        ->first();
+                }
+
+                if (!$transaction) {
+                    $transaction = (clone $baseQuery)
+                        ->whereNull('checkout_pos1')
+                        ->orderBy('id', 'desc')
+                        ->first();
+                }
+
+                if (!$transaction) {
+                    $transaction = (clone $baseQuery)
+                        ->orderBy('id', 'desc')
+                        ->first();
+                }
+            }
+
+            if (!$transaction) {
+                return response()->json([
+                    'status'  => 'error',
+                    'found'   => false,
+                    'message' => 'Transaksi kendaraan tidak ditemukan.',
+                ], 404);
+            }
+
+            $transaction->checkout_pos1 = $checkoutTime;
+            if (empty($transaction->trnvisitorid) && $trnvisitorid !== '') {
+                $transaction->trnvisitorid = $trnvisitorid;
+            }
+            $transaction->save();
+
+            return response()->json([
+                'status'  => 'success',
+                'found'   => true,
+                'message' => 'Checkout Pos 1 berhasil diperbarui.',
+                'data'    => $this->formatTransaction($transaction->fresh(['vehicle', 'targetLocation', 'currentLocation', 'item'])),
+            ], 200);
+        } catch (\Throwable $e) {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Gagal memperbarui checkout_pos1.',
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
      * Helper to format transaction output consistently.
      */
     private function formatTransaction($transaction, $fallbackNopol = null)
@@ -334,6 +444,8 @@ class ApiVehicleController extends Controller
         $finishLoading = $transaction->finish_loading_time;
         $startSampling = $transaction->start_sampling_time;
         $finishSampling = $transaction->finish_sampling_time;
+        $checkinPos1 = $transaction->checkin_pos1;
+        $checkoutPos1 = $transaction->checkout_pos1;
         $checkIn = $transaction->check_in_time;
         $checkOut = $transaction->check_out_time;
         $createdAt = $transaction->created_at;
@@ -374,6 +486,8 @@ class ApiVehicleController extends Controller
             'finish_sampling_time' => (is_object($finishSampling) ? $finishSampling->format('Y-m-d H:i:s') : $finishSampling),
             'start_loading_time'  => (is_object($startLoading) ? $startLoading->format('Y-m-d H:i:s') : $startLoading),
             'finish_loading_time' => (is_object($finishLoading) ? $finishLoading->format('Y-m-d H:i:s') : $finishLoading),
+            'checkin_pos1'        => (is_object($checkinPos1) ? $checkinPos1->format('Y-m-d H:i:s') : $checkinPos1),
+            'checkout_pos1'       => (is_object($checkoutPos1) ? $checkoutPos1->format('Y-m-d H:i:s') : $checkoutPos1),
             'check_in_time'       => (is_object($checkIn) ? $checkIn->format('Y-m-d H:i:s') : $checkIn),
             'check_out_time'      => (is_object($checkOut) ? $checkOut->format('Y-m-d H:i:s') : $checkOut),
             'created_at'          => (is_object($createdAt) ? $createdAt->format('Y-m-d H:i:s') : $createdAt),

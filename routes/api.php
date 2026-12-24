@@ -224,6 +224,7 @@ Route::prefix('vehicle')->group(function () {
     Route::get('/transactions', [ApiVehicleController::class, 'index']);
     Route::post('/transactions/batch', [ApiVehicleController::class, 'batch']);
     Route::get('/transaction/{nopol}', [ApiVehicleController::class, 'showByNopol']);
+    Route::post('/checkout-pos1', [ApiVehicleController::class, 'updateCheckoutPos1'])->name('api.vehicle.checkout_pos1');
     Route::get('/by-spb', [ApiVehicleController::class, 'getBySpb'])->name('api.vehicle.by_spb');
     Route::get('/spb/{spb?}', [ApiVehicleController::class, 'getBySpb'])->name('api.vehicle.spb');
 
