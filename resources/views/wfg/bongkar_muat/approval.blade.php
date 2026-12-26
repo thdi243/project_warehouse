@@ -62,18 +62,13 @@
                         <table class="table table-hover align-middle text-nowrap" id="bongkarMuatApprovalTable">
                             <thead class="table-light">
                                 <tr>
-                                    <th>No</th>
-                                    <th>Tanggal</th>
-                                    <th>Wavepick SMU</th>
-                                    <th>Shipment SMU</th>
-                                    <th>Wavepick BAS</th>
-                                    <th>Shipment BAS</th>
-                                    <th>Forklift Driver</th>
-                                    <th>Checker</th>
-                                    <th>Driver</th>
-                                    <th>Status</th>
-                                    <th>Jam Muat</th>
-                                    <th>Jam Selesai</th>
+                                    <th class="text-center" style="width: 45px;">No</th>
+                                    <th>Tanggal &amp; Tipe</th>
+                                    <th>Info Dokumen</th>
+                                    <th>No. Mobil</th>
+                                    <th>Petugas</th>
+                                    <th>Waktu</th>
+                                    <th class="text-center">Status</th>
                                     <th class="text-center">Actions</th>
                                 </tr>
                             </thead>
@@ -107,21 +102,33 @@
                                     <td width="120" class="text-muted">No Dok</td>
                                     <td class="fw-bold">: <span id="detail-no-dok"></span></td>
                                 </tr>
-                                <tr>
+                                <tr class="detail-row-muat">
                                     <td width="120" class="text-muted">Wavepick SMU</td>
                                     <td class="fw-bold">: <span id="detail-wavepick-smu"></span></td>
                                 </tr>
-                                <tr>
+                                <tr class="detail-row-muat">
                                     <td class="text-muted">Shipment SMU</td>
                                     <td class="fw-bold">: <span id="detail-shipment-smu"></span></td>
                                 </tr>
-                                <tr>
+                                <tr class="detail-row-muat">
                                     <td width="120" class="text-muted">Wavepick BAS</td>
                                     <td class="fw-bold">: <span id="detail-wavepick-bas"></span></td>
                                 </tr>
-                                <tr>
+                                <tr class="detail-row-muat">
                                     <td class="text-muted">Shipment BAS</td>
                                     <td class="fw-bold">: <span id="detail-shipment-bas"></span></td>
+                                </tr>
+                                <tr class="detail-row-bongkar d-none">
+                                    <td width="120" class="text-muted">No. SPKB</td>
+                                    <td class="fw-bold">: <span id="detail-no-spkb"></span></td>
+                                </tr>
+                                <tr class="detail-row-bongkar d-none">
+                                    <td class="text-muted">Supplier / Vendor</td>
+                                    <td class="fw-bold">: <span id="detail-supplier-vendor"></span></td>
+                                </tr>
+                                <tr class="detail-row-bongkar d-none">
+                                    <td class="text-muted">Tujuan Bongkar</td>
+                                    <td class="fw-bold">: <span id="detail-tujuan-bongkar"></span></td>
                                 </tr>
                                 <tr>
                                     <td class="text-muted">Status</td>
@@ -212,7 +219,7 @@
                 const tbody = $('#bongkarMuatApprovalTable tbody');
 
                 tbody.html(
-                    '<tr><td colspan="13" class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary" role="status"></div> Loading...</td></tr>'
+                    '<tr><td colspan="8" class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary" role="status"></div> Loading...</td></tr>'
                 );
                 $('#paginationContainer').empty();
 
@@ -276,23 +283,51 @@
 
                                 const isBongkar = order.tipe === 'bongkar';
                                 const tipeBadge = isBongkar
-                                    ? '<span class="badge bg-warning text-dark ms-1">BONGKAR</span>'
-                                    : '<span class="badge bg-primary-subtle text-primary ms-1">MUAT</span>';
+                                    ? '<span class="badge bg-warning text-dark">BONGKAR</span>'
+                                    : '<span class="badge bg-primary-subtle text-primary">MUAT</span>';
+
+                                let docInfoHtml = '';
+                                if (isBongkar) {
+                                    docInfoHtml = `
+                                        <div class="small lh-sm">
+                                            <div><span class="text-muted">SPKB:</span> <span class="fw-semibold">${order.no_spkb || '-'}</span></div>
+                                            <div><span class="text-muted">Vendor:</span> ${order.supplier_vendor || '-'}</div>
+                                            ${order.tujuan_bongkar ? `<div><span class="text-muted">Tujuan:</span> ${order.tujuan_bongkar}</div>` : ''}
+                                        </div>
+                                    `;
+                                } else {
+                                    const hasSmu = (order.wavepick_smu && order.wavepick_smu !== '0') || (order.shipment_smu && order.shipment_smu !== '0');
+                                    const hasBas = (order.wavepick_bas && order.wavepick_bas !== '0') || (order.shipment_bas && order.shipment_bas !== '0');
+                                    const smuLine = hasSmu
+                                        ? `<div><span class="badge bg-info-subtle text-info me-1">SMU</span>WP: <b>${order.wavepick_smu || '-'}</b> / SHP: <b>${order.shipment_smu || '-'}</b></div>`
+                                        : '';
+                                    const basLine = hasBas
+                                        ? `<div><span class="badge bg-secondary-subtle text-secondary me-1">BAS</span>WP: <b>${order.wavepick_bas || '-'}</b> / SHP: <b>${order.shipment_bas || '-'}</b></div>`
+                                        : '';
+                                    docInfoHtml = (smuLine || basLine)
+                                        ? `<div class="small lh-sm">${smuLine}${basLine}</div>`
+                                        : `<div class="small text-muted">${order.no_dokumen || '-'}</div>`;
+                                }
 
                                 const rowHtml = `
                                     <tr>
-                                        <td>${noUrut}</td>
-                                        <td>${order.tanggal} ${tipeBadge}</td>
-                                        <td>${isBongkar ? (order.no_spkb ?? '-') : (order.wavepick_smu ?? '-')}</td>
-                                        <td>${isBongkar ? (order.supplier_vendor ?? '-') : (order.shipment_smu ?? '-')}</td>
-                                        <td>${isBongkar ? (order.tujuan_bongkar ?? '-') : (order.wavepick_bas ?? '-')}</td>
-                                        <td>${isBongkar ? (order.no_mobil ?? '-') : (order.shipment_bas ?? '-')}</td>
-                                        <td>${forkliftDriverName}</td>
-                                        <td>${checkerName}</td>
-                                        <td>${driverName}</td>
-                                        <td><span class="badge ${statusClass}">${statusText}</span></td>
-                                        <td>${order.jam_muat || '-'}</td>
-                                        <td>${order.jam_selesai || '-'}</td>
+                                        <td class="text-center text-muted">${noUrut}</td>
+                                        <td>
+                                            <div class="fw-semibold">${order.tanggal}</div>
+                                            <div>${tipeBadge}</div>
+                                        </td>
+                                        <td>${docInfoHtml}</td>
+                                        <td class="fw-semibold font-monospace">${order.no_mobil || '-'}</td>
+                                        <td class="small lh-sm">
+                                            <div><span class="text-muted">FL:</span> ${forkliftDriverName}</div>
+                                            <div><span class="text-muted">CHK:</span> ${checkerName}</div>
+                                            <div><span class="text-muted">DRV:</span> ${driverName}</div>
+                                        </td>
+                                        <td class="small lh-sm text-nowrap">
+                                            <div><span class="text-muted">Mulai:</span> ${order.jam_muat || '-'}</div>
+                                            <div><span class="text-muted">Selesai:</span> ${order.jam_selesai || '-'}</div>
+                                        </td>
+                                        <td class="text-center"><span class="badge ${statusClass}">${statusText}</span></td>
                                         <td class="text-center">
                                             ${actions}
                                         </td>
@@ -304,7 +339,7 @@
                         } else {
                             tbody.append(`
                                 <tr>
-                                    <td colspan="13" class="text-center py-5">
+                                    <td colspan="8" class="text-center py-5">
                                         <div class="d-flex flex-column align-items-center justify-content-center text-muted">
                                             
                                             <i class="ti ti-package-off fs-1 mb-2"></i>
@@ -325,7 +360,7 @@
                     error: function(xhr) {
                         console.error("Error loading data", xhr);
                         tbody.append(
-                            '<tr><td colspan="13" class="text-center py-4 text-danger">Failed to load data.</td></tr>'
+                            '<tr><td colspan="8" class="text-center py-4 text-danger">Failed to load data.</td></tr>'
                         );
                     }
                 });
@@ -392,10 +427,20 @@
                 const order = JSON.parse(decodeURIComponent($(this).data('order')));
 
                 $('#detail-no-dok').text(order.no_dokumen || '-');
-                $('#detail-wavepick-smu').text(order.wavepick_smu || '-');
-                $('#detail-shipment-smu').text(order.shipment_smu || '-');
-                $('#detail-wavepick-bas').text(order.wavepick_bas || '-');
-                $('#detail-shipment-bas').text(order.shipment_bas || '-');
+                if (order.tipe === 'bongkar') {
+                    $('.detail-row-muat').addClass('d-none');
+                    $('.detail-row-bongkar').removeClass('d-none');
+                    $('#detail-no-spkb').text(order.no_spkb || '-');
+                    $('#detail-supplier-vendor').text(order.supplier_vendor || '-');
+                    $('#detail-tujuan-bongkar').text(order.tujuan_bongkar || '-');
+                } else {
+                    $('.detail-row-bongkar').addClass('d-none');
+                    $('.detail-row-muat').removeClass('d-none');
+                    $('#detail-wavepick-smu').text(order.wavepick_smu || '-');
+                    $('#detail-shipment-smu').text(order.shipment_smu || '-');
+                    $('#detail-wavepick-bas').text(order.wavepick_bas || '-');
+                    $('#detail-shipment-bas').text(order.shipment_bas || '-');
+                }
                 $('#detail-status').text(order.status ? order.status.toUpperCase() : '-');
                 $('#detail-forklift-driver').text(order.forklift_driver ? order.forklift_driver.username :
                     '-');
@@ -426,7 +471,7 @@
                     `;
                     });
                 } else {
-                    detailsHtml = '<tr><td colspan="4" class="text-center">No items found</td></tr>';
+                    detailsHtml = '<tr><td colspan="9" class="text-center">No items found</td></tr>';
                 }
                 $('#detail-items tbody').html(detailsHtml);
 
