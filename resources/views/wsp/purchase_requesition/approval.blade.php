@@ -611,23 +611,12 @@
                         ` : '';
 
                     const actionsWspBtn = isLevel5 ? `
-                            <div class="btn-group">
-                                <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-boundary="viewport" aria-expanded="false">
-                                    <i class="mdi mdi-content-copy me-1"></i> Actions WSP
-                                </button>
-                                <ul class="dropdown-menu dropdown-menu-end">
-                                    <li>
-                                        <a class="dropdown-item" href="javascript:void(0)" onclick="copyFormatted(${pr.id})">
-                                            <i class="mdi mdi-content-copy text-primary me-1"></i> Copy Data (SAP)
-                                        </a>
-                                    </li>
-                                    <li>
-                                        <a class="dropdown-item" href="javascript:void(0)" onclick="copyKeteranganPR(${pr.id})">
-                                            <i class="mdi mdi-content-copy text-success me-1"></i> Copy Keterangan
-                                        </a>
-                                    </li>
-                                </ul>
-                            </div>
+                            <button type="button" class="btn btn-sm btn-primary" onclick="copyFormatted(${pr.id})" title="Copy Format SAP">
+                                <i class="mdi mdi-content-copy me-1"></i> Copy
+                            </button>
+                            <button type="button" class="btn btn-sm btn-info" onclick="copyKeteranganPR(${pr.id})" title="Copy Keterangan PR">
+                                <i class="mdi mdi-content-copy me-1"></i> Copy Ket
+                            </button>
                         ` : '';
 
                     const rowBgStyle = isPartial ? 'style="background-color: rgba(255, 193, 7, 0.06);"' : '';
