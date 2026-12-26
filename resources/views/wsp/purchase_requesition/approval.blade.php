@@ -610,6 +610,26 @@
                             </button>
                         ` : '';
 
+                    const actionsWspBtn = isLevel5 ? `
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-sm btn-primary dropdown-toggle" data-bs-toggle="dropdown" data-bs-boundary="viewport" aria-expanded="false">
+                                    <i class="mdi mdi-content-copy me-1"></i> Actions WSP
+                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end">
+                                    <li>
+                                        <a class="dropdown-item" href="javascript:void(0)" onclick="copyFormatted(${pr.id})">
+                                            <i class="mdi mdi-content-copy text-primary me-1"></i> Copy Data (SAP)
+                                        </a>
+                                    </li>
+                                    <li>
+                                        <a class="dropdown-item" href="javascript:void(0)" onclick="copyKeteranganPR(${pr.id})">
+                                            <i class="mdi mdi-content-copy text-success me-1"></i> Copy Keterangan
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        ` : '';
+
                     const rowBgStyle = isPartial ? 'style="background-color: rgba(255, 193, 7, 0.06);"' : '';
 
                     tbody.append(`
@@ -632,6 +652,7 @@
                                 <button class="btn btn-sm btn-success btn-action-row" data-id="${pr.id}" data-action="approved">
                                     <i class="mdi mdi-check me-1"></i> ${approveText}
                                 </button>
+                                ${actionsWspBtn}
                                 ${rejectBtn}
                             </div>
                         </td>
@@ -1873,6 +1894,254 @@
                     }
                 });
             });
+
+            function copyFormattedRowsToClipboard(items, deptCode, pr) {
+                let rows = [];
+                items.forEach(item => {
+                    const mid = item.barang?.mid_barang ?? '';
+                    const qty = item.qty ?? '';
+                    const sLoc = item.barang?.rak?.s_loc ?? 'G001';
+                    const plant = item.barang?.rak?.plant ?? '1006';
+                    const noIo = pr.no_io ?? '';
+
+                    const isJasa = pr.jenis == 'Jasa' || pr.jenis?.toLowerCase() === 'jasa';
+                    let colA = isJasa ? (noIo ? 'F' : 'K') : '';
+                    let colB = isJasa ? 'D' : '';
+                    let colD = isJasa ? (item.desc || '') : '';
+                    let colL = isJasa ? 113 : '';
+
+                    const row = [
+                        colA,
+                        colB,
+                        mid,
+                        colD,
+                        qty,
+                        '',
+                        '',
+                        '',
+                        '',
+                        plant,
+                        sLoc,
+                        colL,
+                        deptCode,
+                        '',
+                        noIo,
+                    ].join('\t');
+
+                    rows.push(row);
+                });
+
+                const textToCopy = rows.join('\n');
+
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(textToCopy)
+                        .then(() => {
+                            Swal.fire({
+                                toast: true,
+                                position: 'top-end',
+                                icon: 'success',
+                                title: 'Format SAP berhasil disalin',
+                                showConfirmButton: false,
+                                timer: 1500
+                            });
+                        })
+                        .catch(err => {
+                            console.error(err);
+                        });
+                } else {
+                    const textarea = document.createElement("textarea");
+                    textarea.value = textToCopy;
+                    document.body.appendChild(textarea);
+                    textarea.select();
+                    document.execCommand("copy");
+                    document.body.removeChild(textarea);
+
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: 'Format SAP berhasil disalin',
+                        showConfirmButton: false,
+                        timer: 1500
+                    });
+                }
+            }
+
+            window.copyFormatted = function(prId) {
+                const pr = allPending.find(p => p.id == prId);
+                if (!pr) return;
+
+                const deptMap = {
+                    engineering: 'BAS-ENG',
+                    warehouse: 'BAS-WRH',
+                    ite: 'BAS-ENG',
+                    produksi: 'BAS-PRD',
+                    quality_control: 'BAS-QC',
+                    hrga: 'BAS-HRG',
+                    expedisi: 'BAS-EXP',
+                    timbangan: 'BAS-EXP',
+                    hse: 'BAS-HSE'
+                };
+
+                let deptCode = deptMap[pr.department] ?? 'BAS-Dept User';
+
+                const dept = (pr.department || '').toLowerCase().trim();
+                const userBagian = (pr.user?.bagian || pr.bagian || '').toLowerCase().replace(/[\s_-]+/g, '');
+                if (dept === 'engineering' && (userBagian === 'engineering_production' || userBagian.includes(
+                        'production') || userBagian.includes('produksi'))) {
+                    deptCode = 'BAS-PRD';
+                }
+
+                const approvedItems = (pr.items || []).filter(item => item.jenis === 'pr');
+
+                if (approvedItems.length === 0) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Tidak Ada Item Naik PR',
+                        text: 'Tidak ada item yang naik PR untuk dicopy ke SAP'
+                    });
+                    return;
+                }
+
+                const totalItems = approvedItems.length;
+
+                if (totalItems > 10) {
+                    let chunkOptionsHtml = '';
+                    for (let i = 0; i < totalItems; i += 10) {
+                        const start = i;
+                        const end = Math.min(i + 10, totalItems);
+                        chunkOptionsHtml += `
+                            <button class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2.5 copy-chunk-btn" data-start="${start}" data-end="${end}">
+                                <span class="text-dark fw-medium">Item ${start + 1} - ${end}</span>
+                                <i class="mdi mdi-chevron-right text-muted"></i>
+                            </button>
+                        `;
+                    }
+
+                    Swal.fire({
+                        title: '',
+                        html: `
+                            <div class="text-start px-2">
+                                <div class="d-flex align-items-center mb-3">
+                                    <div class="rounded-circle p-2 me-3" style="background-color: rgba(59, 130, 246, 0.1);">
+                                        <i class="mdi mdi-content-copy text-primary fs-3"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="mb-0 fw-semibold text-dark">Opsi Salin Format SAP</h5>
+                                        <small class="text-muted">Terdeteksi <strong>${totalItems}</strong> item untuk PR ini.</small>
+                                    </div>
+                                </div>
+                                <div class="list-group">
+                                    <button class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-3 border-primary copy-chunk-btn" data-start="0" data-end="${totalItems}" style="background-color: rgba(59, 130, 246, 0.05); color: #2563eb;">
+                                        <div class="d-flex align-items-center">
+                                            <i class="mdi mdi-checkbox-multiple-marked-circle-outline fs-5 me-2"></i>
+                                            <span class="fw-bold">Salin Semua Item</span>
+                                        </div>
+                                        <span class="badge bg-primary rounded-pill">${totalItems} item</span>
+                                    </button>
+                                    <div class="text-muted small my-2 fw-semibold">Atau salin per 10 item:</div>
+                                    ${chunkOptionsHtml}
+                                </div>
+                            </div>
+                        `,
+                        showConfirmButton: false,
+                        showCancelButton: true,
+                        cancelButtonText: 'Batal',
+                        cancelButtonColor: '#6c757d',
+                        didOpen: () => {
+                            $('.copy-chunk-btn').off('click').on('click', function() {
+                                const start = parseInt($(this).data('start'));
+                                const end = parseInt($(this).data('end'));
+                                const chunkItems = approvedItems.slice(start, end);
+                                copyFormattedRowsToClipboard(chunkItems, deptCode, pr);
+                                Swal.close();
+                            });
+                        }
+                    });
+                } else {
+                    copyFormattedRowsToClipboard(approvedItems, deptCode, pr);
+                }
+            }
+
+            window.copyKeteranganPR = function(prId) {
+                const pr = allPending.find(p => p.id == prId);
+                if (!pr) return;
+
+                const prItems = (pr.items || []).filter(item =>
+                    item.jenis === 'pr' && item.keterangan && item.keterangan.trim() !== ''
+                );
+
+                if (prItems.length === 0) {
+                    Swal.fire({
+                        icon: 'warning',
+                        title: 'Tidak Ada Keterangan',
+                        text: 'Tidak ada item jenis PR yang memiliki keterangan',
+                        confirmButtonColor: '#3085d6'
+                    });
+                    return;
+                }
+
+                const totalItems = prItems.length;
+
+                if (totalItems > 10) {
+                    let chunkOptionsHtml = '';
+                    for (let i = 0; i < totalItems; i += 10) {
+                        const start = i;
+                        const end = Math.min(i + 10, totalItems);
+                        chunkOptionsHtml += `
+                            <button class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-2.5 copy-chunk-ket-btn" data-start="${start}" data-end="${end}">
+                                <span class="text-dark fw-medium">Keterangan Item ${start + 1} - ${end}</span>
+                                <i class="mdi mdi-chevron-right text-muted"></i>
+                            </button>
+                        `;
+                    }
+
+                    Swal.fire({
+                        title: '',
+                        html: `
+                            <div class="text-start px-2">
+                                <div class="d-flex align-items-center mb-3">
+                                    <div class="rounded-circle p-2 me-3" style="background-color: rgba(16, 185, 129, 0.1);">
+                                        <i class="mdi mdi-content-copy text-success fs-3"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="mb-0 fw-semibold text-dark">Opsi Salin Keterangan PR</h5>
+                                        <small class="text-muted">Terdeteksi <strong>${totalItems}</strong> item dengan keterangan.</small>
+                                    </div>
+                                </div>
+                                <div class="list-group">
+                                    <button class="list-group-item list-group-item-action d-flex align-items-center justify-content-between py-3 border-success copy-chunk-ket-btn" data-start="0" data-end="${totalItems}" style="background-color: rgba(16, 185, 129, 0.05); color: #059669;">
+                                        <div class="d-flex align-items-center">
+                                            <i class="mdi mdi-checkbox-multiple-marked-circle-outline fs-5 me-2"></i>
+                                            <span class="fw-bold">Salin Semua Keterangan</span>
+                                        </div>
+                                        <span class="badge bg-success rounded-pill">${totalItems} item</span>
+                                    </button>
+                                    <div class="text-muted small my-2 fw-semibold">Atau salin per 10 item:</div>
+                                    ${chunkOptionsHtml}
+                                </div>
+                            </div>
+                        `,
+                        showConfirmButton: false,
+                        showCancelButton: true,
+                        cancelButtonText: 'Batal',
+                        cancelButtonColor: '#6c757d',
+                        didOpen: () => {
+                            $('.copy-chunk-ket-btn').off('click').on('click', function() {
+                                const start = parseInt($(this).data('start'));
+                                const end = parseInt($(this).data('end'));
+                                const chunkItems = prItems.slice(start, end);
+                                const textToCopy = chunkItems.map(item => item.keterangan.trim()).join('\n');
+                                window.copyToClipboard(textToCopy);
+                                Swal.close();
+                            });
+                        }
+                    });
+                } else {
+                    const textToCopy = prItems.map(item => item.keterangan.trim()).join('\n');
+                    window.copyToClipboard(textToCopy);
+                }
+            }
 
             $('#btnRefresh').on('click', loadData);
         });
