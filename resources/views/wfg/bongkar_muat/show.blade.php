@@ -287,16 +287,33 @@
                                                 <th>MID / Material</th>
                                                 <th>Total Qty Full</th>
                                                 <th>Total Qty Receh</th>
+                                                <th>Total Box</th>
+                                                <th>Total Pallet</th>
                                                 <th>Total Item</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             @php
                                                 $summaries = $order->details->groupBy('material_id');
+                                                $grandFull = 0;
+                                                $grandReceh = 0;
+                                                $grandBox = 0;
+                                                $grandPallet = 0;
+                                                $grandItem = 0;
                                             @endphp
                                             @foreach ($summaries as $materialId => $items)
                                                 @php
                                                     $material = $items->first()->material;
+                                                    $qtyFull = (float) $items->where('jenis', 'P')->sum('qty');
+                                                    $qtyReceh = (float) $items->where('jenis', 'R')->sum('qty');
+                                                    $totalBox = (float) $items->sum('qty');
+                                                    // Setiap baris (baik Full P maupun Receh R) dihitung 1 pallet
+                                                    $totalPallet = $items->count();
+                                                    $grandFull += $qtyFull;
+                                                    $grandReceh += $qtyReceh;
+                                                    $grandBox += $totalBox;
+                                                    $grandPallet += $totalPallet;
+                                                    $grandItem += $items->count();
                                                 @endphp
                                                 <tr>
                                                     <td>
@@ -305,13 +322,27 @@
                                                         </div>
                                                     </td>
                                                     <td class="text-center fw-bold text-primary">
-                                                        {{ $items->where('jenis', 'P')->sum('qty') }}</td>
+                                                        {{ number_format($qtyFull, 0, ',', '.') }}</td>
                                                     <td class="text-center fw-bold text-success">
-                                                        {{ $items->where('jenis', 'R')->sum('qty') }}</td>
+                                                        {{ number_format($qtyReceh, 0, ',', '.') }}</td>
+                                                    <td class="text-center fw-bold text-dark">
+                                                        {{ number_format($totalBox, 0, ',', '.') }}</td>
+                                                    <td class="text-center fw-bold text-info">
+                                                        {{ number_format($totalPallet, 0, ',', '.') }}</td>
                                                     <td class="text-center">{{ $items->count() }}</td>
                                                 </tr>
                                             @endforeach
                                         </tbody>
+                                        <tfoot class="table-light fw-bold text-center">
+                                            <tr>
+                                                <td class="text-start">Total</td>
+                                                <td class="text-primary">{{ number_format($grandFull, 0, ',', '.') }}</td>
+                                                <td class="text-success">{{ number_format($grandReceh, 0, ',', '.') }}</td>
+                                                <td class="text-dark">{{ number_format($grandBox, 0, ',', '.') }}</td>
+                                                <td class="text-info">{{ number_format($grandPallet, 0, ',', '.') }}</td>
+                                                <td>{{ $grandItem }}</td>
+                                            </tr>
+                                        </tfoot>
                                     </table>
                                 </div>
                             </div>
