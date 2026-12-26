@@ -15,6 +15,13 @@
                             <i class="bx bx-git-commit fs-12"></i> Slideshow Presentasi
                         </a>
                     </li>
+                    <li class="nav-item">
+                        <a href="{{ route('weekly-report.studio') }}"
+                            class="nav-link menu-link {{ request()->routeIs('weekly-report.studio') ? 'active' : '' }}"
+                            data-key="t-weekly-studio">
+                            <i class="bx bx-git-commit fs-12"></i> Studio Presentasi
+                        </a>
+                    </li>
                 @endcan
 
                 @can('permission', 'weekly-report-manage')
@@ -51,6 +58,20 @@
                             class="nav-link menu-link {{ request()->routeIs('weekly-report.wlq.manage') ? 'active' : '' }}"
                             data-key="t-weekly-wlq-manage">
                             <i class="bx bx-git-commit fs-12"></i> WLQ Report
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('weekly-report.wsp_batubara.manage') }}"
+                            class="nav-link menu-link {{ request()->routeIs('weekly-report.wsp_batubara.manage') ? 'active' : '' }}"
+                            data-key="t-weekly-wsp-batubara-manage">
+                            <i class="bx bx-git-commit fs-12"></i> WSP Batubara, Solar &amp; PO
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a href="{{ route('weekly-report.wcp_cost.manage') }}"
+                            class="nav-link menu-link {{ request()->routeIs('weekly-report.wcp_cost.manage') ? 'active' : '' }}"
+                            data-key="t-weekly-wcp-cost-manage">
+                            <i class="bx bx-git-commit fs-12"></i> WCP, Cost &amp; Improvement
                         </a>
                     </li>
                 @endcan

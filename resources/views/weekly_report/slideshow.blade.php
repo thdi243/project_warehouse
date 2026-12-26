@@ -1161,6 +1161,474 @@
                 flex: 1;
                 font-size: 13px;
             }
+
+            /* Slide 16: WSP Stock Batubara */
+            .s16-layout {
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                flex: 1;
+                height: 100%;
+                min-height: 0;
+            }
+
+            .s16-charts-row {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .s16-charts-row > .s5-chart-card {
+                min-height: 0;
+                padding-bottom: 10px;
+            }
+
+            .s16-summary-table {
+                width: 360px;
+                border-collapse: collapse;
+                background: #ffffff;
+                font-size: 13px;
+                color: #111827;
+            }
+
+            .s16-summary-table td {
+                border: 1px solid #9ca3af;
+                padding: 5px 10px;
+            }
+
+            /* Slide 18: WSP Outstanding PO Import (Master-Detail) */
+            .s18-layout {
+                display: flex;
+                flex-direction: column;
+                gap: 14px;
+                flex: 1;
+                height: 100%;
+                min-height: 0;
+            }
+
+            .s18-table-wrap {
+                max-height: 255px;
+                overflow-y: auto;
+                border: 1px solid #1f2937;
+                background: #ffffff;
+            }
+
+            .s18-table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 13px;
+                color: #111827;
+            }
+
+            .s18-table thead th {
+                background: #5b9bd5;
+                color: #111827;
+                font-weight: 700;
+                border: 1px solid #1f2937;
+                padding: 6px 10px;
+                text-align: center;
+                position: sticky;
+                top: 0;
+                z-index: 2;
+            }
+
+            .s18-table tbody tr {
+                transition: background-color 0.12s ease;
+            }
+
+            .s18-table tbody tr.active-point {
+                background: #fff2cc !important;
+                font-weight: 600;
+            }
+
+            .s18-table tbody td {
+                border: 1px solid #1f2937;
+                padding: 5px 10px;
+                vertical-align: middle;
+            }
+
+            .s18-detail-shell {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .s18-arrow-btn {
+                width: 38px;
+                height: 38px;
+                border-radius: 50%;
+                border: 1px solid #cbd5e1;
+                background: #ffffff;
+                color: #1f2937;
+                font-size: 22px;
+                font-weight: 700;
+                line-height: 1;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+                cursor: pointer;
+                flex-shrink: 0;
+                transition: all 0.15s ease;
+            }
+
+            .s18-arrow-btn:hover:not(:disabled) {
+                background: #990000;
+                border-color: #990000;
+                color: #ffffff;
+            }
+
+            .s18-arrow-btn:disabled {
+                opacity: 0.35;
+                cursor: not-allowed;
+            }
+
+            .s18-point-pill {
+                display: inline-block;
+                padding: 2px 9px;
+                border-radius: 999px;
+                background: #e2e8f0;
+                color: #1e293b;
+                font-size: 11px;
+                font-weight: 700;
+            }
+
+            .s18-detail-grid {
+                display: grid;
+                grid-template-columns: 1fr 1.15fr;
+                gap: 20px;
+                align-items: start;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .s18-note-box {
+                display: flex;
+                flex-direction: column;
+                justify-content: flex-start;
+                height: 100%;
+                min-height: 220px;
+                padding: 4px 6px;
+                color: #111827;
+            }
+
+            .s18-note-head {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 8px;
+            }
+
+            .s18-note-title {
+                font-size: 16px;
+                font-weight: 800;
+                color: #111827;
+                margin-bottom: 0;
+            }
+
+            .s18-note-text {
+                font-size: 15px;
+                line-height: 1.5;
+                white-space: pre-line;
+                color: #111827;
+            }
+
+            .s18-point-nav {
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                margin-top: 12px;
+            }
+
+            .s18-img-box {
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 6px;
+                padding: 6px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                min-height: 220px;
+                max-height: 280px;
+                overflow: hidden;
+            }
+
+            .s18-img-box img {
+                max-width: 100%;
+                max-height: 266px;
+                object-fit: contain;
+                cursor: zoom-in;
+            }
+
+            .s18-lightbox {
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.85);
+                z-index: 9999;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 24px;
+            }
+
+            .s18-lightbox.show {
+                display: flex;
+            }
+
+            .s18-lightbox img {
+                max-width: 94vw;
+                max-height: 90vh;
+                border-radius: 8px;
+                background: #fff;
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+            }
+
+            /* Slide 19: (WCP) - Warehouse Co-Product */
+            .s19-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr 1.15fr;
+                gap: 20px;
+                flex: 1;
+                min-height: 0;
+                align-items: stretch;
+            }
+
+            .s19-photo-col {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                min-height: 0;
+            }
+
+            .s19-photo-frame {
+                width: 100%;
+                flex: 1;
+                min-height: 0;
+                border: 1px solid #9ca3af;
+                background: #ffffff;
+                padding: 8px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+            }
+
+            .s19-photo-frame img {
+                max-width: 100%;
+                max-height: 100%;
+                object-fit: contain;
+                cursor: zoom-in;
+            }
+
+            .s19-photo-cap {
+                margin-top: 8px;
+                font-size: 16px;
+                font-weight: 600;
+                color: #111827;
+            }
+
+            .s19-text-col {
+                display: flex;
+                flex-direction: column;
+                gap: 12px;
+                min-height: 0;
+                color: #111827;
+            }
+
+            .s19-title-box {
+                background: #ffffff;
+                padding: 8px 14px;
+                font-size: 16px;
+                font-weight: 800;
+                color: #111827;
+                border-radius: 3px;
+            }
+
+            .s19-body-text {
+                font-size: 15px;
+                line-height: 1.55;
+                white-space: pre-line;
+                padding: 0 6px;
+                overflow-y: auto;
+            }
+
+            /* Slide 20: Cost Ratio Warehouse */
+            .s20-wrap {
+                flex: 1;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                padding: 6px 26px;
+            }
+
+            .s20-table {
+                width: 100%;
+                border-collapse: collapse;
+                background: transparent;
+                font-size: 13.5px;
+                color: #111827;
+            }
+
+            .s20-table th,
+            .s20-table td {
+                border: 1px solid #1f2937;
+                padding: 5px 10px;
+            }
+
+            .s20-table th {
+                font-weight: 600;
+                text-align: center;
+            }
+
+            .s20-table .s20-top-head {
+                font-weight: 800;
+                font-size: 14px;
+                text-align: center;
+                padding: 6px 10px;
+            }
+
+            .s20-ratio-box {
+                border: 3px solid #dc2626 !important;
+                font-weight: 700;
+                text-align: right;
+            }
+
+            /* Slide 21: Improvement */
+            .s21-title {
+                font-size: 17px;
+                font-weight: 800;
+                color: #111827;
+                text-decoration: underline;
+                margin-bottom: 12px;
+            }
+
+            .s21-grid {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 28px;
+                flex: 1;
+                min-height: 0;
+            }
+
+            .s21-col {
+                display: flex;
+                flex-direction: column;
+                gap: 10px;
+                min-height: 0;
+            }
+
+            .s21-img-wrap {
+                width: 100%;
+                height: 245px;
+                background: #0f172a;
+                border: 1px solid #334155;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                overflow: hidden;
+            }
+
+            .s21-img-wrap img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                cursor: zoom-in;
+            }
+
+            .s21-subhead {
+                font-size: 14px;
+                font-weight: 800;
+                color: #111827;
+                margin-bottom: 4px;
+            }
+
+            .s21-desc {
+                font-size: 13px;
+                line-height: 1.45;
+                white-space: pre-line;
+                color: #111827;
+            }
+
+            /* Slide 22: Closing Slide (THE END) */
+            #slide22.slide-frame {
+                background: #990000;
+            }
+
+            .s22-top {
+                background: #ffffff;
+                height: 22%;
+                min-height: 118px;
+                padding: 20px 44px;
+                display: flex;
+                align-items: center;
+            }
+
+            .s22-top img {
+                height: 64px;
+                width: auto;
+                object-fit: contain;
+            }
+
+            .s22-body {
+                background: #990000;
+                color: #ffffff;
+                flex: 1;
+                padding: 46px 64px 36px;
+                display: flex;
+                flex-direction: column;
+                justify-content: space-between;
+            }
+
+            .s22-center {
+                display: flex;
+                align-items: center;
+                gap: 32px;
+                margin-top: 38px;
+            }
+
+            .s22-end-title {
+                font-size: 56px;
+                font-weight: 800;
+                letter-spacing: 1px;
+                line-height: 1.05;
+                margin: 0 0 8px;
+            }
+
+            .s22-thanks {
+                font-size: 22px;
+                font-weight: 400;
+                margin: 0;
+            }
+
+            .s22-divider {
+                width: 3px;
+                height: 110px;
+                background: #ffffff;
+                flex-shrink: 0;
+            }
+
+            .s22-quote {
+                font-size: 18px;
+                line-height: 1.5;
+                max-width: 520px;
+                position: relative;
+                padding: 0 26px;
+            }
+
+            .s22-presenter {
+                font-size: 14px;
+                line-height: 1.6;
+            }
+
+            .s16-soh-cell {
+                background: #ffff00;
+                font-weight: 700;
+            }
         </style>
     </head>
 
@@ -1194,7 +1662,7 @@
                 <button type="button" id="btnPrev" class="btn btn-sm btn-secondary">
                     <i class="ri-arrow-left-s-line"></i> Prev
                 </button>
-                <span class="badge bg-danger px-3 py-2 fs-12" id="slideIndicator">Slide 1 / 15</span>
+                <span class="badge bg-danger px-3 py-2 fs-12" id="slideIndicator">Slide 1 / 22</span>
                 <button type="button" id="btnNext" class="btn btn-sm btn-secondary">
                     Next <i class="ri-arrow-right-s-line"></i>
                 </button>
@@ -2049,14 +2517,311 @@
                     <div class="bar-grey"></div>
                 </div>
             </section>
+
+            <!-- SLIDE 16: (WSP) - Stock Batubara (Ton) -->
+            <section class="slide-frame" id="slide16">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WSP) - Stock Batubara (Ton)</h2>
+                        <div class="update-text">Update : <span id="s16UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s16-layout">
+                        <div class="s16-charts-row">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">Reservasi Batubara Bulanan (Ton)</div>
+                                <div class="chart-canvas-box" id="chartSlide16Monthly"></div>
+                            </div>
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title text-center">Reservasi Batubara Harian (Ton)</div>
+                                <div class="chart-canvas-box" id="chartSlide16Daily"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <table class="s16-summary-table" id="s16SummaryTable"></table>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- SLIDE 17: (WSP) - Stock Solar -->
+            <section class="slide-frame" id="slide17">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WSP) - Stock Solar</h2>
+                        <div class="update-text">Update : <span id="s17UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s16-layout">
+                        <div class="s16-charts-row">
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title">Pemakaian Solar by Week</div>
+                                <div class="chart-canvas-box" id="chartSlide17Weekly"></div>
+                            </div>
+                            <div class="s5-chart-card">
+                                <div class="s5-chart-title">Usage MHE</div>
+                                <div class="chart-canvas-box" id="chartSlide17Usage"></div>
+                            </div>
+                        </div>
+                        <div class="px-1">
+                            <div class="fw-bold fs-14 mb-1 text-dark">Highlight Solar:</div>
+                            <ol id="s17Highlights" class="mb-0 ps-4 fs-13 text-dark fw-semibold"></ol>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- SLIDE 18: (WSP) - Outstanding PO Import -->
+            <section class="slide-frame" id="slide18">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WSP) - Outstanding PO Import</h2>
+                        <div class="update-text">Update : <span id="s18UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s18-layout">
+                        <div class="s18-table-wrap">
+                            <table class="s18-table">
+                                <thead>
+                                    <tr>
+                                        <th style="width:45px">No</th>
+                                        <th style="width:120px">No PO</th>
+                                        <th style="width:105px">MID</th>
+                                        <th>Deskripsi</th>
+                                        <th style="width:65px">Qty</th>
+                                        <th style="width:65px">UoM</th>
+                                        <th style="width:120px">No PR</th>
+                                        <th style="width:110px">PR Date</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="s18TableBody">
+                                    <tr><td colspan="8" class="text-center text-muted py-3">Memuat data...</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div class="s18-detail-shell">
+                            <button type="button" class="s18-arrow-btn" id="s18PrevPoint" title="Point Sebelumnya">&lsaquo;</button>
+                            <div class="s18-detail-grid">
+                                <div class="s18-note-box">
+                                    <div class="s18-note-head">
+                                        <div class="s18-note-title" id="s18NoteTitle">Penjelasan point 1 :</div>
+                                        <span class="s18-point-pill" id="s18PointCounter">0 / 0</span>
+                                    </div>
+                                    <div class="s18-note-text" id="s18NoteText">-</div>
+                                </div>
+                                <div class="s18-img-box" id="s18ImgBox">
+                                    <span class="text-muted fs-12">Tidak ada gambar dokumentasi</span>
+                                </div>
+                            </div>
+                            <button type="button" class="s18-arrow-btn" id="s18NextPoint" title="Point Berikutnya">&rsaquo;</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- SLIDE 19: (WCP) - Warehouse Co-Product -->
+            <section class="slide-frame" id="slide19">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>(WCP) - Warehouse Co-Product</h2>
+                        <div class="update-text">Update : <span id="s19UpdateDate">-</span></div>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s19-grid">
+                        <div class="s19-photo-col">
+                            <div class="s19-photo-frame" id="s19BeforeImg">
+                                <span class="text-muted fs-12">Belum ada foto Before</span>
+                            </div>
+                            <div class="s19-photo-cap">Before</div>
+                        </div>
+                        <div class="s19-photo-col">
+                            <div class="s19-photo-frame" id="s19AfterImg">
+                                <span class="text-muted fs-12">Belum ada foto After</span>
+                            </div>
+                            <div class="s19-photo-cap">After</div>
+                        </div>
+                        <div class="s19-text-col">
+                            <div class="d-flex align-items-center justify-content-between gap-2">
+                                <div class="s19-title-box flex-grow-1" id="s19Title">Hasil trial muatan Separator dengan kempu</div>
+                                <div class="d-flex align-items-center gap-1 d-none" id="s19NavWrap">
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="s19Prev">&lsaquo;</button>
+                                    <span class="fs-11 fw-bold" id="s19Counter">1/1</span>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="s19Next">&rsaquo;</button>
+                                </div>
+                            </div>
+                            <div class="s19-body-text" id="s19BodyText">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- SLIDE 20: Cost Ratio Warehouse -->
+            <section class="slide-frame" id="slide20">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2 id="s20HeaderTitle">Cost Ratio Warehouse 2026</h2>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="s20-wrap">
+                        <table class="s20-table">
+                            <thead>
+                                <tr>
+                                    <th colspan="7" class="s20-top-head" id="s20SubTitle">Actual cost 2026</th>
+                                </tr>
+                                <tr>
+                                    <th style="width:95px;text-align:left;">Per</th>
+                                    <th>Total Cost</th>
+                                    <th>Cost Pareto</th>
+                                    <th>Value Cost <span style="color:#dc2626;font-weight:800;">EXC pareto</span></th>
+                                    <th>% Pareto Vs Total</th>
+                                    <th>PGI Value</th>
+                                    <th>% Cost ratio</th>
+                                </tr>
+                            </thead>
+                            <tbody id="s20TableBody"></tbody>
+                            <tfoot id="s20TableFoot"></tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- SLIDE 21: Improvement -->
+            <section class="slide-frame" id="slide21">
+                <div class="slide-header">
+                    <div class="slide-logo-box">
+                        <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. BAS">
+                    </div>
+                    <div class="slide-red-banner">
+                        <h2>Improvement</h2>
+                    </div>
+                </div>
+
+                <div class="s5-body">
+                    <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                        <div class="s21-title mb-0" id="s21Title">Pemasangan 2 unit lampu tembak di area loading dock bongkar muat cross dock WFG.</div>
+                        <div class="d-flex align-items-center gap-1 d-none" id="s21NavWrap">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="s21Prev">&lsaquo;</button>
+                            <span class="fs-11 fw-bold" id="s21Counter">1/1</span>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="s21Next">&rsaquo;</button>
+                        </div>
+                    </div>
+                    <div class="s21-grid">
+                        <div class="s21-col">
+                            <div class="s21-img-wrap" id="s21BeforeImg">
+                                <span class="text-white-50 fs-12">Belum ada foto kondisi sebelum</span>
+                            </div>
+                            <div>
+                                <div class="s21-subhead">Kondisi sebelum:</div>
+                                <div class="s21-desc" id="s21BeforeText">-</div>
+                            </div>
+                        </div>
+                        <div class="s21-col">
+                            <div class="s21-img-wrap" id="s21AfterImg">
+                                <span class="text-white-50 fs-12">Belum ada foto kondisi sesudah</span>
+                            </div>
+                            <div>
+                                <div class="s21-subhead">Kondisi sesudah:</div>
+                                <div class="s21-desc" id="s21AfterText">-</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="slide-footer-bar">
+                    <div class="bar-red"></div>
+                    <div class="bar-grey"></div>
+                </div>
+            </section>
+
+            <!-- SLIDE 22: THE END (Closing) -->
+            <section class="slide-frame" id="slide22">
+                <div class="s22-top">
+                    <img src="{{ asset('assets/images/logo/logo.png') }}" alt="PT. Bumi Alam Segar">
+                </div>
+                <div class="s22-body">
+                    <div class="s22-center">
+                        <div>
+                            <h1 class="s22-end-title">THE END</h1>
+                            <p class="s22-thanks">Thank you very much.</p>
+                        </div>
+                        <div class="s22-divider"></div>
+                        <div class="s22-quote">
+                            <span style="font-size:28px;font-weight:800;line-height:1;">&ldquo;</span>
+                            <span id="s22Quote">Success is the result of perfection, hard work, learning from failure, loyalty, and persistence.</span>
+                            <span style="font-size:28px;font-weight:800;line-height:1;">&rdquo;</span>
+                        </div>
+                    </div>
+                    <div class="s22-presenter">
+                        <div class="fw-bold">PRESENTED BY:</div>
+                        <div id="s22Presenter">Warehouse Dept</div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="s18-lightbox" id="s18Lightbox">
+            <img id="s18LightboxImg" src="" alt="Dokumentasi SAP">
         </div>
 
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="{{ asset('material/assets/libs/apexcharts/apexcharts.min.js') }}"></script>
         <script>
             $(document).ready(function() {
-                const totalSlides = 15;
+                const totalSlides = 22;
                 let currentSlide = 1;
+                let s18Items = [];
+                let s18ActiveIdx = 0;
                 let chartDonut = null;
                 let chartDaily = null;
                 let chartTrend = null;
@@ -2075,6 +2840,8 @@
                 let chartSlide13Weekly = null, chartSlide13Avg = null;
                 let chartSlide14Monthly = null, chartSlide14Detail = null;
                 let chartSlide15Glukosa = null, chartSlide15Fruktosa = null, chartSlide15Transfer = null, chartSlide15Incoming = null;
+                let chartSlide16Monthly = null, chartSlide16Daily = null;
+                let chartSlide17Weekly = null, chartSlide17Usage = null;
                 let lastPayload = null;
 
                 function fmtId(val) {
@@ -2086,8 +2853,32 @@
                 }
 
                 function updateNavButtons() {
-                    $('#btnPrev').prop('disabled', currentSlide <= 1);
-                    $('#btnNext').prop('disabled', currentSlide >= totalSlides);
+                    const canPrev = currentSlide > 1 || (currentSlide === 18 && s18ActiveIdx > 0);
+                    const canNext = currentSlide < totalSlides || (currentSlide === 18 && s18ActiveIdx < s18Items.length - 1);
+                    $('#btnPrev').prop('disabled', !canPrev);
+                    $('#btnNext').prop('disabled', !canNext);
+                    if (currentSlide === 18 && s18Items.length > 1) {
+                        $('#slideIndicator').text(`Slide ${currentSlide} / ${totalSlides} (${s18ActiveIdx + 1}/${s18Items.length})`);
+                    } else {
+                        $('#slideIndicator').text(`Slide ${currentSlide} / ${totalSlides}`);
+                    }
+                }
+
+                function handleSlideStep(delta) {
+                    if (currentSlide === 18 && s18Items.length > 1) {
+                        if (delta > 0 && s18ActiveIdx < s18Items.length - 1) {
+                            selectSlide18Point(s18ActiveIdx + 1);
+                            return;
+                        }
+                        if (delta < 0 && s18ActiveIdx > 0) {
+                            selectSlide18Point(s18ActiveIdx - 1);
+                            return;
+                        }
+                    }
+                    const target = currentSlide + delta;
+                    if (target >= 1 && target <= totalSlides) {
+                        showSlide(target);
+                    }
                 }
 
                 function showSlide(n) {
@@ -2097,7 +2888,6 @@
                     currentSlide = n;
                     $('.slide-frame').removeClass('active');
                     $('#slide' + currentSlide).addClass('active');
-                    $('#slideIndicator').text(`Slide ${currentSlide} / ${totalSlides}`);
                     updateNavButtons();
 
                     // Re-render chart pada slide aktif agar ukuran pas
@@ -2115,20 +2905,22 @@
                         if (currentSlide === 13) renderSlide13Charts(lastPayload);
                         if (currentSlide === 14) renderSlide14Charts(lastPayload);
                         if (currentSlide === 15) renderSlide15Charts(lastPayload);
+                        if (currentSlide === 16) renderSlide16Charts(lastPayload);
+                        if (currentSlide === 17) renderSlide17Charts(lastPayload);
                     }
                 }
 
-                $('#btnPrev').on('click', () => showSlide(currentSlide - 1));
-                $('#btnNext').on('click', () => showSlide(currentSlide + 1));
+                $('#btnPrev').on('click', () => handleSlideStep(-1));
+                $('#btnNext').on('click', () => handleSlideStep(1));
 
                 $(document).on('keydown', function(e) {
                     if ($(e.target).is('input, select, textarea')) return;
                     if (e.key === 'ArrowRight' || e.key === ' ') {
                         e.preventDefault();
-                        if (currentSlide < totalSlides) showSlide(currentSlide + 1);
+                        handleSlideStep(1);
                     } else if (e.key === 'ArrowLeft') {
                         e.preventDefault();
-                        if (currentSlide > 1) showSlide(currentSlide - 1);
+                        handleSlideStep(-1);
                     } else if (e.key.toLowerCase() === 'f') {
                         toggleFullscreen();
                     }
@@ -2602,6 +3394,49 @@
                         if (currentSlide === 13) renderSlide13Charts(res);
                         if (currentSlide === 14) renderSlide14Charts(res);
                         if (currentSlide === 15) renderSlide15Charts(res);
+                        if (currentSlide === 16) renderSlide16Charts(res);
+                        if (currentSlide === 17) renderSlide17Charts(res);
+
+                        // Slide 17 Solar
+                        const s17 = res.slide17 || {};
+                        $('#s17UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        $('#s17Highlights').html((s17.highlights || []).map(h => `<li>${h}</li>`).join(''));
+
+                        // Slide 18 Outstanding PO Import
+                        $('#s18UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        renderSlide18(res.slide18 || {});
+
+                        // Slide 19-22
+                        $('#s19UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        renderSlide19(res.slide19 || {});
+                        renderSlide20(res.slide20 || {});
+                        renderSlide21(res.slide21 || {});
+                        renderSlide22(res.slide22 || {});
+
+                        // Slide 16 summary
+                        const s16 = res.slide16 || {};
+                        $('#s16UpdateDate').text((res.slide1 && res.slide1.update_date_label) || '-');
+                        $('#s16SummaryTable').html(`
+                            <tr>
+                                <td style="width:55%">Stock ${s16.stock_date_label || '-'}</td>
+                                <td class="text-end s16-soh-cell" style="width:22%">${fmtId(s16.stock_on_hand)}</td>
+                                <td style="width:23%">Ton</td>
+                            </tr>
+                            <tr>
+                                <td>Ratarata reservasi</td>
+                                <td class="text-end fw-semibold">${fmtId(s16.avg_reservasi)}</td>
+                                <td>Ton</td>
+                            </tr>
+                            <tr>
+                                <td>XDays</td>
+                                <td class="text-end fw-semibold">${fmtId(s16.xdays)}</td>
+                                <td>Hari</td>
+                            </tr>
+                            <tr>
+                                <td>Stok cukup Sampai</td>
+                                <td colspan="2" class="text-center fw-semibold">${s16.cukup_sampai || '-'}</td>
+                            </tr>
+                        `);
                     });
                 }
 
@@ -4072,6 +4907,293 @@
                         });
                         chartSlide15Incoming.render();
                     }
+                }
+
+                function renderSlide16Charts(res) {
+                    if (chartSlide16Monthly) { chartSlide16Monthly.destroy(); chartSlide16Monthly = null; }
+                    if (chartSlide16Daily) { chartSlide16Daily.destroy(); chartSlide16Daily = null; }
+                    const s16 = res.slide16 || {};
+
+                    const elM = document.getElementById('chartSlide16Monthly');
+                    if (elM) {
+                        chartSlide16Monthly = new ApexCharts(elM, {
+                            chart: { type: 'line', height: '94%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [{ name: 'Total Reservasi (Ton)', data: s16.monthly_values || [] }],
+                            colors: ['#3b82f6'],
+                            stroke: { width: 2.5, curve: 'straight' },
+                            markers: { size: 4 },
+                            dataLabels: {
+                                enabled: true,
+                                offsetY: -6,
+                                formatter: v => (v !== null && v !== undefined && v > 0) ? fmtId(v) : '',
+                                style: { fontSize: '10px', fontWeight: 700, colors: ['#1d4ed8'] }
+                            },
+                            xaxis: { categories: s16.monthly_labels || [], labels: { style: { fontSize: '11px', colors: '#111827' } } },
+                            yaxis: { min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10.5px', colors: '#374151' } } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 6 } }
+                        });
+                        chartSlide16Monthly.render();
+                    }
+
+                    const elD = document.getElementById('chartSlide16Daily');
+                    if (elD) {
+                        chartSlide16Daily = new ApexCharts(elD, {
+                            chart: { type: 'line', height: '94%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [{ name: 'Reservasi Harian (Ton)', data: s16.daily_values || [] }],
+                            colors: ['#3b82f6'],
+                            stroke: { width: 2.5, curve: 'straight' },
+                            markers: { size: 4 },
+                            dataLabels: {
+                                enabled: true,
+                                offsetY: -6,
+                                formatter: v => (v !== null && v !== undefined && v > 0) ? fmtId(v) : '',
+                                style: { fontSize: '10px', fontWeight: 700, colors: ['#1d4ed8'] }
+                            },
+                            xaxis: { categories: s16.daily_labels || [], labels: { style: { fontSize: '11px', colors: '#111827' } } },
+                            yaxis: { min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10.5px', colors: '#374151' } } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 6 } }
+                        });
+                        chartSlide16Daily.render();
+                    }
+                }
+
+                function renderSlide17Charts(res) {
+                    if (chartSlide17Weekly) { chartSlide17Weekly.destroy(); chartSlide17Weekly = null; }
+                    if (chartSlide17Usage) { chartSlide17Usage.destroy(); chartSlide17Usage = null; }
+                    const s17 = res.slide17 || {};
+
+                    const elW = document.getElementById('chartSlide17Weekly');
+                    if (elW) {
+                        chartSlide17Weekly = new ApexCharts(elW, {
+                            chart: { type: 'line', height: '90%', parentHeightOffset: 0, toolbar: { show: false }, animations: { enabled: true, speed: 500 } },
+                            series: [
+                                { name: 'Liter', type: 'column', data: s17.weekly_liter || [] },
+                                { name: 'Transaksi', type: 'line', data: s17.weekly_tx_count || [] }
+                            ],
+                            colors: ['#3b82f6', '#dc2626'],
+                            stroke: { width: [0, 2.5], curve: 'straight' },
+                            plotOptions: { bar: { columnWidth: '52%', borderRadius: 2 } },
+                            dataLabels: {
+                                enabled: true,
+                                formatter: v => (v !== null && v !== undefined && v > 0) ? fmtId(v) : '',
+                                style: { fontSize: '9.5px', fontWeight: 700, colors: ['#1d4ed8', '#dc2626'] },
+                                background: { enabled: false }
+                            },
+                            xaxis: { categories: s17.weekly_labels || [], labels: { rotate: -28, style: { fontSize: '9px', colors: '#111827' } } },
+                            yaxis: [
+                                { min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#374151' } } },
+                                { opposite: true, min: 0, tickAmount: 4, labels: { formatter: v => fmtId(v), style: { fontSize: '10px', colors: '#dc2626' } } }
+                            ],
+                            legend: { position: 'top', fontSize: '11px', labels: { colors: '#111827' } },
+                            grid: { borderColor: '#e5e7eb', padding: { bottom: 8 } }
+                        });
+                        chartSlide17Weekly.render();
+                    }
+
+                    const elU = document.getElementById('chartSlide17Usage');
+                    if (elU) {
+                        const uLabels = s17.usage_labels || [];
+                        const uVals = s17.usage_values || [];
+                        chartSlide17Usage = new ApexCharts(elU, {
+                            chart: { type: 'pie', height: '92%', parentHeightOffset: 0, toolbar: { show: false } },
+                            series: uVals.length ? uVals : [1],
+                            labels: uLabels.length ? uLabels : ['Belum ada data'],
+                            colors: ['#3b82f6', '#dc2626', '#f59e0b', '#10b981', '#6366f1'],
+                            dataLabels: {
+                                enabled: true,
+                                formatter: (pct, opts) => {
+                                    const lbl = opts.w.config.labels[opts.seriesIndex] || '';
+                                    if (!uVals.length) return lbl;
+                                    const val = opts.w.config.series[opts.seriesIndex] || 0;
+                                    return `${lbl} (${fmtId(val)} L)`;
+                                },
+                                style: { fontSize: '12px', fontWeight: 700, colors: ['#111827'] }
+                            },
+                            legend: { position: 'bottom', fontSize: '11px', labels: { colors: '#111827' } }
+                        });
+                        chartSlide17Usage.render();
+                    }
+                }
+
+                function s18Esc(str) {
+                    return String(str ?? '')
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .replace(/"/g, '&quot;');
+                }
+
+                function selectSlide18Point(idx) {
+                    if (!s18Items.length) {
+                        $('#s18NoteTitle').text('Penjelasan :');
+                        $('#s18NoteText').text('Belum ada data Outstanding PO Import berstatus Open.');
+                        $('#s18PointCounter').text('0 / 0');
+                        $('#s18ImgBox').html('<span class="text-muted fs-12">Tidak ada gambar dokumentasi</span>');
+                        return;
+                    }
+                    s18ActiveIdx = Math.max(0, Math.min(idx, s18Items.length - 1));
+                    $('#s18TableBody tr').removeClass('active-point');
+                    $('#s18TableBody tr[data-idx="' + s18ActiveIdx + '"]').addClass('active-point');
+
+                    const item = s18Items[s18ActiveIdx];
+                    $('#s18NoteTitle').text(`Penjelasan point ${item.no} :`);
+                    $('#s18NoteText').text(item.penjelasan || '-');
+                    $('#s18PointCounter').text(`Point ${s18ActiveIdx + 1} / ${s18Items.length}`);
+                    $('#s18PrevPoint').prop('disabled', s18ActiveIdx === 0);
+                    $('#s18NextPoint').prop('disabled', s18ActiveIdx === s18Items.length - 1);
+                    updateNavButtons();
+
+                    if (item.image_url) {
+                        $('#s18ImgBox').html(`<img src="${s18Esc(item.image_url)}" alt="Dokumentasi SAP Point ${item.no}" class="s18-zoom-img">`);
+                    } else {
+                        $('#s18ImgBox').html('<span class="text-muted fs-12">Tidak ada gambar dokumentasi</span>');
+                    }
+                }
+
+                function renderSlide18(s18) {
+                    s18Items = Array.isArray(s18.items) ? s18.items : [];
+                    if (!s18Items.length) {
+                        $('#s18TableBody').html('<tr><td colspan="8" class="text-center text-muted py-3">Belum ada data Outstanding PO Import berstatus Open.</td></tr>');
+                        selectSlide18Point(0);
+                        return;
+                    }
+                    const html = s18Items.map((it, idx) => `
+                        <tr data-idx="${idx}">
+                            <td class="text-center">${it.no}</td>
+                            <td class="text-center">${s18Esc(it.no_po)}</td>
+                            <td class="text-center">${s18Esc(it.mid)}</td>
+                            <td>${s18Esc(it.deskripsi)}</td>
+                            <td class="text-center">${fmtId(it.qty)}</td>
+                            <td class="text-center">${s18Esc(it.uom)}</td>
+                            <td class="text-center">${s18Esc(it.no_pr)}</td>
+                            <td class="text-center">${s18Esc(it.pr_date_formatted)}</td>
+                        </tr>
+                    `).join('');
+                    $('#s18TableBody').html(html);
+                    selectSlide18Point(0);
+                }
+
+                $('#s18PrevPoint').on('click', () => selectSlide18Point(s18ActiveIdx - 1));
+                $('#s18NextPoint').on('click', () => selectSlide18Point(s18ActiveIdx + 1));
+                $(document).on('click', '.s18-zoom-img', function() {
+                    $('#s18LightboxImg').attr('src', $(this).attr('src'));
+                    $('#s18Lightbox').addClass('show');
+                });
+                $('#s18Lightbox').on('click', function() {
+                    $(this).removeClass('show');
+                });
+
+                // Slide 19 WCP Before-After
+                let s19Items = [];
+                let s19Idx = 0;
+                function showS19Item(idx) {
+                    if (!s19Items.length) {
+                        $('#s19Title').text('Belum ada data (WCP) Before-After');
+                        $('#s19BodyText').text('-');
+                        $('#s19BeforeImg').html('<span class="text-muted fs-12">Belum ada foto Before</span>');
+                        $('#s19AfterImg').html('<span class="text-muted fs-12">Belum ada foto After</span>');
+                        $('#s19NavWrap').addClass('d-none');
+                        return;
+                    }
+                    s19Idx = Math.max(0, Math.min(idx, s19Items.length - 1));
+                    const it = s19Items[s19Idx];
+                    $('#s19Title').text(it.title || '-');
+                    $('#s19BodyText').text(it.after_text || '-');
+                    $('#s19BeforeImg').html(it.before_image_url ? `<img src="${s18Esc(it.before_image_url)}" class="s18-zoom-img" alt="Before">` : '<span class="text-muted fs-12">Belum ada foto Before</span>');
+                    $('#s19AfterImg').html(it.after_image_url ? `<img src="${s18Esc(it.after_image_url)}" class="s18-zoom-img" alt="After">` : '<span class="text-muted fs-12">Belum ada foto After</span>');
+                    if (s19Items.length > 1) {
+                        $('#s19NavWrap').removeClass('d-none');
+                        $('#s19Counter').text(`${s19Idx + 1}/${s19Items.length}`);
+                        $('#s19Prev').prop('disabled', s19Idx === 0);
+                        $('#s19Next').prop('disabled', s19Idx === s19Items.length - 1);
+                    } else {
+                        $('#s19NavWrap').addClass('d-none');
+                    }
+                }
+                function renderSlide19(s19) {
+                    s19Items = Array.isArray(s19.items) ? s19.items : [];
+                    showS19Item(0);
+                }
+                $('#s19Prev').on('click', () => showS19Item(s19Idx - 1));
+                $('#s19Next').on('click', () => showS19Item(s19Idx + 1));
+
+                // Slide 20 Cost Ratio Warehouse
+                function fmtEn(v) {
+                    return Number(v || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
+                }
+                function renderSlide20(s20) {
+                    const yr = s20.year || new Date().getFullYear();
+                    $('#s20HeaderTitle').text(`Cost Ratio Warehouse ${yr}`);
+                    $('#s20SubTitle').text(`Actual cost ${yr}`);
+                    const rows = Array.isArray(s20.rows) ? s20.rows : [];
+                    const tbodyHtml = rows.map(r => {
+                        const hasVal = (r.total_cost > 0 || r.cost_pareto > 0 || r.pgi_value > 0);
+                        return `<tr>
+                            <td class="text-end">${r.period_code ? s18Esc(r.period_code) : ''}</td>
+                            <td class="text-end">${r.total_cost > 0 ? fmtEn(r.total_cost) : ''}</td>
+                            <td class="text-end">${r.cost_pareto > 0 ? fmtEn(r.cost_pareto) : ''}</td>
+                            <td class="text-end">${r.exc_pareto > 0 ? fmtEn(r.exc_pareto) : ''}</td>
+                            <td class="text-end">${r.pct_pareto !== null ? Number(r.pct_pareto).toFixed(2) + '%' : ''}</td>
+                            <td class="text-end">${r.pgi_value > 0 ? fmtEn(r.pgi_value) : ''}</td>
+                            <td class="text-end">${hasVal && r.pct_cost_ratio !== null ? Number(r.pct_cost_ratio).toFixed(2) + '%' : ''}</td>
+                        </tr>`;
+                    }).join('');
+                    $('#s20TableBody').html(tbodyHtml);
+
+                    const tot = s20.totals || {};
+                    $('#s20TableFoot').html(`
+                        <tr>
+                            <td class="fw-semibold">Total</td>
+                            <td class="text-end">${fmtEn(tot.total_cost || 0)}</td>
+                            <td></td>
+                            <td></td>
+                            <td></td>
+                            <td class="text-end">${fmtEn(tot.pgi_value || 0)}</td>
+                            <td class="s20-ratio-box">${Number(tot.pct_cost_ratio || 0).toFixed(2)}%</td>
+                        </tr>
+                    `);
+                }
+
+                // Slide 21 Improvement
+                let s21Items = [];
+                let s21Idx = 0;
+                function showS21Item(idx) {
+                    if (!s21Items.length) {
+                        $('#s21Title').text('Belum ada data Improvement');
+                        $('#s21BeforeText').text('-');
+                        $('#s21AfterText').text('-');
+                        $('#s21BeforeImg').html('<span class="text-white-50 fs-12">Belum ada foto sebelum</span>');
+                        $('#s21AfterImg').html('<span class="text-white-50 fs-12">Belum ada foto sesudah</span>');
+                        $('#s21NavWrap').addClass('d-none');
+                        return;
+                    }
+                    s21Idx = Math.max(0, Math.min(idx, s21Items.length - 1));
+                    const it = s21Items[s21Idx];
+                    $('#s21Title').text(it.title || '-');
+                    $('#s21BeforeText').text(it.before_text || '-');
+                    $('#s21AfterText').text(it.after_text || '-');
+                    $('#s21BeforeImg').html(it.before_image_url ? `<img src="${s18Esc(it.before_image_url)}" class="s18-zoom-img" alt="Kondisi Sebelum">` : '<span class="text-white-50 fs-12">Belum ada foto sebelum</span>');
+                    $('#s21AfterImg').html(it.after_image_url ? `<img src="${s18Esc(it.after_image_url)}" class="s18-zoom-img" alt="Kondisi Sesudah">` : '<span class="text-white-50 fs-12">Belum ada foto sesudah</span>');
+                    if (s21Items.length > 1) {
+                        $('#s21NavWrap').removeClass('d-none');
+                        $('#s21Counter').text(`${s21Idx + 1}/${s21Items.length}`);
+                        $('#s21Prev').prop('disabled', s21Idx === 0);
+                        $('#s21Next').prop('disabled', s21Idx === s21Items.length - 1);
+                    } else {
+                        $('#s21NavWrap').addClass('d-none');
+                    }
+                }
+                function renderSlide21(s21) {
+                    s21Items = Array.isArray(s21.items) ? s21.items : [];
+                    showS21Item(0);
+                }
+                $('#s21Prev').on('click', () => showS21Item(s21Idx - 1));
+                $('#s21Next').on('click', () => showS21Item(s21Idx + 1));
+
+                // Slide 22 Closing
+                function renderSlide22(s22) {
+                    $('#s22Presenter').text(s22.presenter || 'Warehouse Dept');
+                    if (s22.quote) $('#s22Quote').text(s22.quote);
                 }
 
                 $('#selYear').on('change', () => loadSlideshowData(false));

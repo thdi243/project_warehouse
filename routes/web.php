@@ -23,6 +23,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Tkbm\ikat_terpal\IkatTerpalController;
 use App\Http\Controllers\Tkbm\ikat_terpal\MasterIkatTerpalController;
 use App\Http\Controllers\Tkbm\upah_smu\UpahSmuController;
+use App\Http\Controllers\WeeklyReport\WarehousePresentationController;
 use App\Http\Controllers\WeeklyReport\WeeklyReportController;
 use App\Http\Controllers\TokenAuthController;
 use App\Http\Controllers\UserController;
@@ -283,6 +284,14 @@ Route::middleware('auth')->group(function () {
             Route::middleware(['permission:weekly-report-slideshow'])->group(function () {
                 Route::get('/slideshow', [WeeklyReportController::class, 'slideshow'])->name('weekly-report.slideshow');
                 Route::get('/slideshow/data', [WeeklyReportController::class, 'getSlideshowData'])->name('weekly-report.slideshow.data');
+
+                // Studio Presentasi Dinamis (Drag & Drop)
+                Route::get('/studio', [WarehousePresentationController::class, 'index'])->name('weekly-report.studio');
+                Route::get('/studio/list', [WarehousePresentationController::class, 'list'])->name('weekly-report.studio.list');
+                Route::get('/studio/load/{id}', [WarehousePresentationController::class, 'show'])->name('weekly-report.studio.load');
+                Route::post('/studio/save', [WarehousePresentationController::class, 'save'])->name('weekly-report.studio.save');
+                Route::delete('/studio/delete/{id}', [WarehousePresentationController::class, 'destroy'])->name('weekly-report.studio.delete');
+                Route::post('/studio/upload-image', [WarehousePresentationController::class, 'uploadImage'])->name('weekly-report.studio.upload_image');
             });
 
             Route::middleware(['permission:weekly-report-manage'])->group(function () {
@@ -378,6 +387,36 @@ Route::middleware('auth')->group(function () {
                 Route::post('/wlq/daily/store', [WeeklyReportController::class, 'wlqDailyStore'])->name('weekly-report.wlq.daily.store');
                 Route::put('/wlq/daily/{id}', [WeeklyReportController::class, 'wlqDailyUpdate'])->name('weekly-report.wlq.daily.update');
                 Route::delete('/wlq/daily/{id}', [WeeklyReportController::class, 'wlqDailyDestroy'])->name('weekly-report.wlq.daily.destroy');
+
+                // WSP Batubara Report (Slide 16)
+                Route::get('/wsp-batubara', [WeeklyReportController::class, 'wspBatubaraManage'])->name('weekly-report.wsp_batubara.manage');
+                Route::get('/wsp-batubara/list', [WeeklyReportController::class, 'wspBatubaraList'])->name('weekly-report.wsp_batubara.list');
+                Route::post('/wsp-batubara/store', [WeeklyReportController::class, 'wspBatubaraStore'])->name('weekly-report.wsp_batubara.store');
+                Route::put('/wsp-batubara/{id}', [WeeklyReportController::class, 'wspBatubaraUpdate'])->name('weekly-report.wsp_batubara.update');
+                Route::delete('/wsp-batubara/{id}', [WeeklyReportController::class, 'wspBatubaraDestroy'])->name('weekly-report.wsp_batubara.destroy');
+                Route::post('/wsp-batubara/sync-soh', [WeeklyReportController::class, 'wspBatubaraSyncSoh'])->name('weekly-report.wsp_batubara.sync_soh');
+
+                // WSP Solar Report (Slide 17)
+                Route::get('/wsp-solar/list', [WeeklyReportController::class, 'wspSolarList'])->name('weekly-report.wsp_solar.list');
+                Route::post('/wsp-solar/store', [WeeklyReportController::class, 'wspSolarStore'])->name('weekly-report.wsp_solar.store');
+                Route::put('/wsp-solar/{id}', [WeeklyReportController::class, 'wspSolarUpdate'])->name('weekly-report.wsp_solar.update');
+                Route::delete('/wsp-solar/{id}', [WeeklyReportController::class, 'wspSolarDestroy'])->name('weekly-report.wsp_solar.destroy');
+
+                // WSP Outstanding PO Import (Slide 18)
+                Route::get('/wsp-po-import/list', [WeeklyReportController::class, 'wspPoImportList'])->name('weekly-report.wsp_po_import.list');
+                Route::get('/wsp-po-import/lookup-mid', [WeeklyReportController::class, 'wspPoImportLookupMid'])->name('weekly-report.wsp_po_import.lookup_mid');
+                Route::post('/wsp-po-import/store', [WeeklyReportController::class, 'wspPoImportStore'])->name('weekly-report.wsp_po_import.store');
+                Route::post('/wsp-po-import/update/{id}', [WeeklyReportController::class, 'wspPoImportUpdate'])->name('weekly-report.wsp_po_import.update');
+                Route::delete('/wsp-po-import/{id}', [WeeklyReportController::class, 'wspPoImportDestroy'])->name('weekly-report.wsp_po_import.destroy');
+
+                // WCP, Cost Ratio & Improvement (Slides 19-21)
+                Route::get('/wcp-cost-improvement', [WeeklyReportController::class, 'wcpCostManage'])->name('weekly-report.wcp_cost.manage');
+                Route::get('/improvements/list', [WeeklyReportController::class, 'improvementList'])->name('weekly-report.improvements.list');
+                Route::post('/improvements/store', [WeeklyReportController::class, 'improvementStore'])->name('weekly-report.improvements.store');
+                Route::post('/improvements/update/{id}', [WeeklyReportController::class, 'improvementUpdate'])->name('weekly-report.improvements.update');
+                Route::delete('/improvements/{id}', [WeeklyReportController::class, 'improvementDestroy'])->name('weekly-report.improvements.destroy');
+                Route::get('/cost-ratio/list', [WeeklyReportController::class, 'costRatioList'])->name('weekly-report.cost_ratio.list');
+                Route::post('/cost-ratio/save', [WeeklyReportController::class, 'costRatioSave'])->name('weekly-report.cost_ratio.save');
             });
         });
 

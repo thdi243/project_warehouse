@@ -5,6 +5,8 @@ namespace App\Http\Controllers\WeeklyReport;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Vehicle\VehicleAnalyticsController;
 use App\Models\Vehicle\VehicleTransaction;
+use App\Models\WeeklyReport\WarehouseCostRatioMonthly;
+use App\Models\WeeklyReport\WeeklyImprovement;
 use App\Models\WeeklyReport\WeeklyReportTarget;
 use App\Models\WeeklyReport\WfgOvertimeDaily;
 use App\Models\WeeklyReport\WfgOvertimeMonthly;
@@ -19,11 +21,16 @@ use App\Models\WeeklyReport\WrmSusutMonthly;
 use App\Models\WeeklyReport\WrmTransferDaily;
 use App\Models\WeeklyReport\WlqDaily;
 use App\Models\WeeklyReport\WlqStockWeekly;
+use App\Models\WeeklyReport\WspBatubaraDaily;
+use App\Models\WeeklyReport\WspPoImport;
+use App\Models\WeeklyReport\WspSolarDaily;
+use App\Models\Wsp\BarangModel;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -567,6 +574,16 @@ class WeeklyReportController extends Controller
             'slide13' => $this->buildSlide13WrmGulaKelapa($year),
             'slide14' => $this->buildSlide14WrmSusut($year),
             'slide15' => $this->buildSlide15Wlq($weekMonday, $effectiveStart, $effectiveEnd),
+            'slide16' => $this->buildSlide16WspBatubara($year, $effectiveStart, $effectiveEnd),
+            'slide17' => $this->buildSlide17WspSolar($year, $effectiveStart, $effectiveEnd),
+            'slide18' => $this->buildSlide18WspPoImport(),
+            'slide19' => $this->buildSlide19Wcp(),
+            'slide20' => $this->buildSlide20CostRatio($year),
+            'slide21' => $this->buildSlide21Improvement(),
+            'slide22' => [
+                'presenter' => $coverPresenter ?: 'Warehouse Dept',
+                'quote'     => 'Success is the result of perfection, hard work, learning from failure, loyalty, and persistence.',
+            ],
         ]);
     }
 
@@ -4683,5 +4700,967 @@ class WeeklyReportController extends Controller
             'incoming_hfcs'    => $inHfcs,
             'notes'            => $notes,
         ];
+    }
+
+    /* =========================================================================
+     * WSP STOCK BATUBARA REPORT (SLIDE 16)
+     * ========================================================================= */
+    private function getLiveWspBatubaraSoh(): array
+    {
+        $row = DB::table('wsp_stock_on_hand as s')
+            ->join('wsp_barang as b', 's.barang_id', '=', 'b.id')
+            ->where('b.mid_barang', '80000013')
+            ->select('s.qty_soh', 's.last_update')
+            ->orderByDesc('s.id')
+            ->first();
+
+        return [
+            'qty_soh'     => (float) ($row->qty_soh ?? 0),
+            'last_update' => $row->last_update ?? null,
+        ];
+    }
+
+    public function wspBatubaraManage()
+    {
+        $defaultYear = (int) date('Y');
+        $wspSoh      = $this->getLiveWspBatubaraSoh();
+
+        return view('weekly_report.wsp_batubara_manage', compact('defaultYear', 'wspSoh'));
+    }
+
+    public function wspBatubaraList(Request $request)
+    {
+        $query = WspBatubaraDaily::query();
+        $this->applyDailyDateFilters($query, $request);
+        $paginator = $query->orderByDesc('tanggal')->paginate(30);
+
+        return response()->json([
+            'status' => true,
+            'data'   => $paginator->items(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'from'         => $paginator->firstItem(),
+                'to'           => $paginator->lastItem(),
+            ],
+        ]);
+    }
+
+    public function wspBatubaraStore(Request $request)
+    {
+        $v = $request->validate([
+            'tanggal'         => 'required|date',
+            'qty'             => 'required|numeric|min:0',
+            'cancel_qty'      => 'required|numeric|min:0',
+            'total_reservasi' => 'nullable|numeric|min:0',
+            'stock_on_hand'   => 'nullable|numeric|min:0',
+        ]);
+
+        $dt     = Carbon::parse($v['tanggal'])->format('Y-m-d');
+        $qty    = (float) $v['qty'];
+        $cancel = (float) $v['cancel_qty'];
+        $tot    = $request->filled('total_reservasi')
+            ? (float) $v['total_reservasi']
+            : max(0.0, $qty - $cancel);
+
+        $soh = $request->filled('stock_on_hand') ? (float) $v['stock_on_hand'] : null;
+        if ($soh === null && $dt === now()->toDateString()) {
+            $live = $this->getLiveWspBatubaraSoh();
+            $soh  = $live['qty_soh'] > 0 ? $live['qty_soh'] : null;
+        }
+
+        WspBatubaraDaily::updateOrCreate(
+            ['tanggal' => $dt],
+            [
+                'qty'             => $qty,
+                'cancel_qty'      => $cancel,
+                'total_reservasi' => $tot,
+                'stock_on_hand'   => $soh,
+                'created_by'      => Auth::id(),
+            ]
+        );
+
+        return response()->json(['status' => true, 'message' => "Data Batubara tanggal {$dt} berhasil disimpan."]);
+    }
+
+    public function wspBatubaraUpdate(Request $request, $id)
+    {
+        $row = WspBatubaraDaily::findOrFail($id);
+        $v = $request->validate([
+            'tanggal'         => 'required|date',
+            'qty'             => 'required|numeric|min:0',
+            'cancel_qty'      => 'required|numeric|min:0',
+            'total_reservasi' => 'nullable|numeric|min:0',
+            'stock_on_hand'   => 'nullable|numeric|min:0',
+        ]);
+
+        $qty    = (float) $v['qty'];
+        $cancel = (float) $v['cancel_qty'];
+        $tot    = $request->filled('total_reservasi')
+            ? (float) $v['total_reservasi']
+            : max(0.0, $qty - $cancel);
+
+        $row->update([
+            'tanggal'         => Carbon::parse($v['tanggal'])->format('Y-m-d'),
+            'qty'             => $qty,
+            'cancel_qty'      => $cancel,
+            'total_reservasi' => $tot,
+            'stock_on_hand'   => $request->filled('stock_on_hand') ? (float) $v['stock_on_hand'] : null,
+            'created_by'      => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data Batubara berhasil diperbarui.']);
+    }
+
+    public function wspBatubaraDestroy($id)
+    {
+        WspBatubaraDaily::findOrFail($id)->delete();
+
+        return response()->json(['status' => true, 'message' => 'Data Batubara berhasil dihapus.']);
+    }
+
+    public function wspBatubaraSyncSoh()
+    {
+        $live  = $this->getLiveWspBatubaraSoh();
+        $today = now()->toDateString();
+
+        $existing = WspBatubaraDaily::whereDate('tanggal', $today)->first();
+        if ($existing) {
+            $existing->update([
+                'stock_on_hand' => $live['qty_soh'],
+                'created_by'    => Auth::id(),
+            ]);
+        } else {
+            WspBatubaraDaily::create([
+                'tanggal'         => $today,
+                'qty'             => 0,
+                'cancel_qty'      => 0,
+                'total_reservasi' => 0,
+                'stock_on_hand'   => $live['qty_soh'],
+                'created_by'      => Auth::id(),
+            ]);
+        }
+
+        return response()->json([
+            'status'  => true,
+            'message' => 'SOH Batubara hari ini (' . number_format($live['qty_soh'], 0, ',', '.') . ' Ton) berhasil direkam dari WSP.',
+        ]);
+    }
+
+    private function buildSlide16WspBatubara(int $year, Carbon $start, Carbon $end): array
+    {
+        $monthlyAgg = WspBatubaraDaily::whereYear('tanggal', $year)
+            ->selectRaw('MONTH(tanggal) as mo, SUM(total_reservasi) as total_res')
+            ->groupByRaw('mo')
+            ->pluck('total_res', 'mo')
+            ->all();
+
+        $monthlyLabels = [];
+        $monthlyValues = [];
+        for ($mo = 1; $mo <= 12; $mo++) {
+            $monthlyLabels[] = self::MONTH_LABELS_ID[$mo] ?? (string) $mo;
+            $val = isset($monthlyAgg[$mo]) ? round((float) $monthlyAgg[$mo]) : 0;
+            $monthlyValues[] = $val > 0 ? $val : null;
+        }
+
+        $dailyRows = WspBatubaraDaily::whereBetween('tanggal', [$start->format('Y-m-d'), $end->format('Y-m-d')])
+            ->where('total_reservasi', '>', 0)
+            ->orderBy('tanggal')
+            ->get();
+
+        if ($dailyRows->isEmpty()) {
+            $latestDate = WspBatubaraDaily::where('total_reservasi', '>', 0)->max('tanggal');
+            if ($latestDate) {
+                $lMon = Carbon::parse($latestDate)->startOfWeek(Carbon::MONDAY);
+                $lSat = $lMon->copy()->addDays(5);
+                $dailyRows = WspBatubaraDaily::whereBetween('tanggal', [$lMon->format('Y-m-d'), $lSat->format('Y-m-d')])
+                    ->where('total_reservasi', '>', 0)
+                    ->orderBy('tanggal')
+                    ->get();
+            }
+        }
+
+        $dailyLabels = [];
+        $dailyValues = [];
+        foreach ($dailyRows as $dr) {
+            $dailyLabels[] = $dr->tanggal->format('d');
+            $dailyValues[] = round((float) $dr->total_reservasi);
+        }
+
+        $latestSohRow = WspBatubaraDaily::whereNotNull('stock_on_hand')
+            ->whereDate('tanggal', '<=', $end->format('Y-m-d'))
+            ->orderByDesc('tanggal')
+            ->first();
+        if (!$latestSohRow) {
+            $latestSohRow = WspBatubaraDaily::whereNotNull('stock_on_hand')->orderByDesc('tanggal')->first();
+        }
+
+        if ($latestSohRow) {
+            $stockOnHand = round((float) $latestSohRow->stock_on_hand);
+            $stockDate   = Carbon::parse($latestSohRow->tanggal);
+        } else {
+            $live        = $this->getLiveWspBatubaraSoh();
+            $stockOnHand = round($live['qty_soh']);
+            $stockDate   = !empty($live['last_update']) ? Carbon::parse($live['last_update']) : now();
+        }
+
+        $avgReservasi = !empty($dailyValues) ? (int) round(array_sum($dailyValues) / count($dailyValues)) : 0;
+        $xdays        = $avgReservasi > 0 ? (int) round($stockOnHand / $avgReservasi) : 0;
+
+        $fmtDateId = function (Carbon $dt): string {
+            $m = self::MONTH_FULL_ID[(int) $dt->month] ?? $dt->format('F');
+            return $dt->format('d') . ' ' . $m . ' ' . $dt->year;
+        };
+
+        $stockDateLabel = $fmtDateId($stockDate);
+        $cukupSampai    = $xdays > 0 ? $fmtDateId($stockDate->copy()->addDays($xdays)) : '-';
+
+        return [
+            'monthly_labels'   => $monthlyLabels,
+            'monthly_values'   => $monthlyValues,
+            'daily_labels'     => $dailyLabels,
+            'daily_values'     => $dailyValues,
+            'stock_on_hand'    => $stockOnHand,
+            'stock_date_label' => $stockDateLabel,
+            'avg_reservasi'    => $avgReservasi,
+            'xdays'            => $xdays,
+            'cukup_sampai'     => $cukupSampai,
+        ];
+    }
+
+    /* =========================================================================
+     * WSP STOCK SOLAR REPORT (SLIDE 17)
+     * ========================================================================= */
+    public function wspSolarList(Request $request)
+    {
+        $query = WspSolarDaily::query();
+        $this->applyDailyDateFilters($query, $request);
+        $paginator = $query->orderByDesc('tanggal')->orderByDesc('id')->paginate(30);
+
+        return response()->json([
+            'status' => true,
+            'data'   => $paginator->items(),
+            'pagination' => [
+                'current_page' => $paginator->currentPage(),
+                'last_page'    => $paginator->lastPage(),
+                'per_page'     => $paginator->perPage(),
+                'total'        => $paginator->total(),
+                'from'         => $paginator->firstItem(),
+                'to'           => $paginator->lastItem(),
+            ],
+        ]);
+    }
+
+    public function wspSolarStore(Request $request)
+    {
+        $v = $request->validate([
+            'tanggal'       => 'required|date',
+            'unit_name'     => 'required|string|max:80',
+            'qty_liter'     => 'required|numeric|min:0',
+            'stock_on_hand' => 'nullable|numeric|min:0',
+            'catatan'       => 'nullable|string|max:255',
+        ]);
+
+        $dt   = Carbon::parse($v['tanggal'])->format('Y-m-d');
+        $unit = strtoupper(trim($v['unit_name'])) ?: 'LOADER';
+
+        WspSolarDaily::create([
+            'tanggal'       => $dt,
+            'unit_name'     => $unit,
+            'qty_liter'     => (float) $v['qty_liter'],
+            'stock_on_hand' => $request->filled('stock_on_hand') ? (float) $v['stock_on_hand'] : null,
+            'catatan'       => $v['catatan'] ?? null,
+            'created_by'    => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => "Pemakaian Solar {$unit} ({$dt}) berhasil disimpan."]);
+    }
+
+    public function wspSolarUpdate(Request $request, $id)
+    {
+        $row = WspSolarDaily::findOrFail($id);
+        $v = $request->validate([
+            'tanggal'       => 'required|date',
+            'unit_name'     => 'required|string|max:80',
+            'qty_liter'     => 'required|numeric|min:0',
+            'stock_on_hand' => 'nullable|numeric|min:0',
+            'catatan'       => 'nullable|string|max:255',
+        ]);
+
+        $row->update([
+            'tanggal'       => Carbon::parse($v['tanggal'])->format('Y-m-d'),
+            'unit_name'     => strtoupper(trim($v['unit_name'])) ?: 'LOADER',
+            'qty_liter'     => (float) $v['qty_liter'],
+            'stock_on_hand' => $request->filled('stock_on_hand') ? (float) $v['stock_on_hand'] : null,
+            'catatan'       => $v['catatan'] ?? null,
+            'created_by'    => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data pemakaian Solar berhasil diperbarui.']);
+    }
+
+    public function wspSolarDestroy($id)
+    {
+        WspSolarDaily::findOrFail($id)->delete();
+
+        return response()->json(['status' => true, 'message' => 'Data pemakaian Solar berhasil dihapus.']);
+    }
+
+    private function buildSlide17WspSolar(int $year, Carbon $start, Carbon $end): array
+    {
+        $allYearRows = WspSolarDaily::whereYear('tanggal', $year)
+            ->orderBy('tanggal')
+            ->orderBy('id')
+            ->get();
+
+        if ($allYearRows->isEmpty()) {
+            $allYearRows = WspSolarDaily::orderBy('tanggal')->orderBy('id')->get();
+        }
+
+        $weekBuckets = [];
+        foreach ($allYearRows as $r) {
+            $mon = $r->tanggal->copy()->startOfWeek(Carbon::MONDAY);
+            $k   = $mon->format('Y-m-d');
+            if (!isset($weekBuckets[$k])) {
+                $mShort = strtoupper(self::MONTH_LABELS_ID[(int) $mon->month] ?? $mon->format('M'));
+                $weekBuckets[$k] = [
+                    'monday'    => $mon,
+                    'label'     => "W{$mon->weekOfMonth} ({$mShort})",
+                    'qty_liter' => 0.0,
+                    'tx_count'  => 0,
+                ];
+            }
+            $weekBuckets[$k]['qty_liter'] += (float) $r->qty_liter;
+            $weekBuckets[$k]['tx_count']++;
+        }
+
+        ksort($weekBuckets);
+        $recentWeeks = array_slice(array_values($weekBuckets), -18);
+
+        $weeklyLabels  = [];
+        $weeklyLiters  = [];
+        $weeklyTxCount = [];
+        foreach ($recentWeeks as $wb) {
+            $weeklyLabels[]  = $wb['label'];
+            $weeklyLiters[]  = round($wb['qty_liter']);
+            $weeklyTxCount[] = (int) $wb['tx_count'];
+        }
+
+        // Usage MHE pie chart: active week, fallback to latest week with data
+        $activeRows = WspSolarDaily::whereBetween('tanggal', [$start->format('Y-m-d'), $end->format('Y-m-d')])->get();
+        $usageRefStart = $start->copy();
+        if ($activeRows->isEmpty()) {
+            $latestSolarDate = WspSolarDaily::where('qty_liter', '>', 0)->max('tanggal');
+            if ($latestSolarDate) {
+                $lMon = Carbon::parse($latestSolarDate)->startOfWeek(Carbon::MONDAY);
+                $lSat = $lMon->copy()->addDays(5);
+                $activeRows    = WspSolarDaily::whereBetween('tanggal', [$lMon->format('Y-m-d'), $lSat->format('Y-m-d')])->get();
+                $usageRefStart = $lMon;
+            }
+        }
+
+        $usageMap = [];
+        foreach ($activeRows as $ar) {
+            $u = strtoupper(trim((string) $ar->unit_name)) ?: 'LOADER';
+            $usageMap[$u] = ($usageMap[$u] ?? 0.0) + (float) $ar->qty_liter;
+        }
+        arsort($usageMap);
+
+        $usageLabels = array_keys($usageMap);
+        $usageValues = array_map(fn ($v) => round((float) $v), array_values($usageMap));
+
+        // Highlights
+        $latestSohRow = WspSolarDaily::whereNotNull('stock_on_hand')
+            ->whereDate('tanggal', '<=', $end->format('Y-m-d'))
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->first();
+        if (!$latestSohRow) {
+            $latestSohRow = WspSolarDaily::whereNotNull('stock_on_hand')->orderByDesc('tanggal')->orderByDesc('id')->first();
+        }
+
+        $sohVal       = $latestSohRow ? round((float) $latestSohRow->stock_on_hand) : 0;
+        $sohDate      = $latestSohRow ? Carbon::parse($latestSohRow->tanggal) : null;
+        $sohDateStr   = $sohDate ? $sohDate->format('d.m.Y') : '-';
+
+        $prevSohRow = WspSolarDaily::whereNotNull('stock_on_hand')
+            ->whereDate('tanggal', '<', $start->format('Y-m-d'))
+            ->orderByDesc('tanggal')
+            ->orderByDesc('id')
+            ->first();
+        $prevSohVal = $prevSohRow ? round((float) $prevSohRow->stock_on_hand) : null;
+
+        $h1 = "SOH Solar " . number_format($sohVal, 0, ',', '.') . " liter per {$sohDateStr}"
+            . ($prevSohVal !== null ? " (Last week = " . number_format($prevSohVal, 0, ',', '.') . " L)" : '');
+
+        $activeLiter = round((float) $activeRows->sum('qty_liter'));
+        $activeMonth = self::MONTH_FULL_ID[(int) $usageRefStart->month] ?? $usageRefStart->format('F');
+        $unitListStr = !empty($usageLabels) ? strtolower(implode(', ', $usageLabels)) : 'loader';
+        $h2 = "Pemakaian solar di W{$usageRefStart->weekOfMonth} {$activeMonth} " . number_format($activeLiter, 0, ',', '.') . " liter untuk keperluan {$unitListStr}";
+
+        $totalRecentLiter = array_sum($weeklyLiters);
+        $avgPerDay        = count($weeklyLiters) > 0 ? ($totalRecentLiter / (count($weeklyLiters) * 6)) : 0.0;
+        $daysLeft         = ($sohVal > 0 && $avgPerDay > 0) ? (int) round($sohVal / $avgPerDay) : 0;
+        if ($sohDate && $daysLeft > 0) {
+            $estDate = $sohDate->copy()->addDays($daysLeft);
+            $estM    = self::MONTH_FULL_ID[(int) $estDate->month] ?? $estDate->format('F');
+            $h3      = "Stock solar cukup sampai {$estDate->day} {$estM} {$estDate->year}";
+        } else {
+            $h3 = "Stock solar cukup sampai -";
+        }
+
+        return [
+            'weekly_labels'   => $weeklyLabels,
+            'weekly_liter'    => $weeklyLiters,
+            'weekly_tx_count' => $weeklyTxCount,
+            'usage_labels'    => $usageLabels,
+            'usage_values'    => $usageValues,
+            'soh_liter'       => $sohVal,
+            'highlights'      => [$h1, $h2, $h3],
+        ];
+    }
+
+    /* =========================================================================
+     * CRUD WSP OUTSTANDING PO IMPORT (Slide 18)
+     * ========================================================================= */
+
+    public function wspPoImportList(Request $request)
+    {
+        $query = WspPoImport::query();
+        $status = $request->input('status');
+        if (in_array($status, ['open', 'closed'], true)) {
+            $query->where('status', $status);
+        }
+
+        $rows = $query->orderBy('sort_order')
+            ->orderBy('id')
+            ->get()
+            ->map(function ($r) {
+                return [
+                    'id'                => $r->id,
+                    'no_po'             => $r->no_po,
+                    'mid'               => $r->mid,
+                    'deskripsi'         => $r->deskripsi,
+                    'qty'               => (float) $r->qty,
+                    'uom'               => $r->uom ?: 'PCS',
+                    'no_pr'             => $r->no_pr,
+                    'pr_date_ymd'       => $r->pr_date ? $r->pr_date->format('Y-m-d') : '',
+                    'pr_date_formatted' => $r->pr_date ? $r->pr_date->format('d.m.Y') : '-',
+                    'penjelasan'        => $r->penjelasan ?? '',
+                    'image_path'        => $r->image_path,
+                    'image_url'         => $r->image_path ? asset($r->image_path) : null,
+                    'status'            => $r->status ?: 'open',
+                    'sort_order'        => (int) $r->sort_order,
+                ];
+            });
+
+        return response()->json(['status' => true, 'data' => $rows]);
+    }
+
+    private function findWspBarangByMid(string $mid): ?BarangModel
+    {
+        $cleanMid = trim($mid);
+        if ($cleanMid === '') {
+            return null;
+        }
+        $barang = BarangModel::where('mid_barang', $cleanMid)->first();
+        if (!$barang) {
+            $barang = BarangModel::withTrashed()->where('mid_barang', $cleanMid)->first();
+        }
+        return $barang;
+    }
+
+    public function wspPoImportLookupMid(Request $request)
+    {
+        $mid = trim((string) $request->input('mid', ''));
+        if ($mid === '') {
+            return response()->json(['status' => true, 'found' => false, 'data' => null]);
+        }
+
+        $barang = $this->findWspBarangByMid($mid);
+        if (!$barang) {
+            return response()->json(['status' => true, 'found' => false, 'data' => null]);
+        }
+
+        return response()->json([
+            'status' => true,
+            'found'  => true,
+            'data'   => [
+                'mid_barang'  => $barang->mid_barang,
+                'nama_barang' => $barang->nama_barang,
+                'uom'         => $barang->uom ?: 'PCS',
+            ],
+        ]);
+    }
+
+    public function wspPoImportStore(Request $request)
+    {
+        $request->validate([
+            'no_po'      => 'required|string|max:60',
+            'mid'        => 'required|string|max:40',
+            'deskripsi'  => 'nullable|string|max:255',
+            'qty'        => 'required|numeric|min:0',
+            'uom'        => 'nullable|string|max:20',
+            'no_pr'      => 'nullable|string|max:60',
+            'pr_date'    => 'nullable|date',
+            'penjelasan' => 'nullable|string|max:4000',
+            'status'     => 'nullable|in:open,closed',
+            'sort_order' => 'nullable|integer|min:0',
+            'image'      => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        $cleanMid = trim($request->mid);
+        $barang   = $this->findWspBarangByMid($cleanMid);
+        if ($barang) {
+            $deskripsi = trim((string) $barang->nama_barang);
+            $uom       = strtoupper(trim((string) ($barang->uom ?: 'PCS')));
+        } else {
+            $deskripsi = trim((string) $request->deskripsi);
+            if ($deskripsi === '') {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'MID tidak ditemukan di Master Barang WSP. Mohon isi Deskripsi secara manual.',
+                ], 422);
+            }
+            $uom = strtoupper(trim((string) ($request->uom ?: 'PCS')));
+        }
+
+        $imagePath = null;
+        if ($request->hasFile('image')) {
+            $imagePath = $this->savePoImportImage($request->file('image'));
+        }
+
+        WspPoImport::create([
+            'no_po'      => trim($request->no_po),
+            'mid'        => $cleanMid,
+            'deskripsi'  => $deskripsi,
+            'qty'        => (float) $request->qty,
+            'uom'        => $uom,
+            'no_pr'      => $request->filled('no_pr') ? trim($request->no_pr) : null,
+            'pr_date'    => $request->filled('pr_date') ? $request->pr_date : null,
+            'penjelasan' => $request->penjelasan,
+            'image_path' => $imagePath,
+            'status'     => $request->input('status', 'open'),
+            'sort_order' => (int) $request->input('sort_order', 0),
+            'created_by' => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data Outstanding PO Import berhasil ditambahkan.']);
+    }
+
+    public function wspPoImportUpdate(Request $request, $id)
+    {
+        $row = WspPoImport::findOrFail($id);
+
+        $request->validate([
+            'no_po'        => 'required|string|max:60',
+            'mid'          => 'required|string|max:40',
+            'deskripsi'    => 'nullable|string|max:255',
+            'qty'          => 'required|numeric|min:0',
+            'uom'          => 'nullable|string|max:20',
+            'no_pr'        => 'nullable|string|max:60',
+            'pr_date'      => 'nullable|date',
+            'penjelasan'   => 'nullable|string|max:4000',
+            'status'       => 'nullable|in:open,closed',
+            'sort_order'   => 'nullable|integer|min:0',
+            'image'        => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'remove_image' => 'nullable|boolean',
+        ]);
+
+        $cleanMid = trim($request->mid);
+        $barang   = $this->findWspBarangByMid($cleanMid);
+        if ($barang) {
+            $deskripsi = trim((string) $barang->nama_barang);
+            $uom       = strtoupper(trim((string) ($barang->uom ?: 'PCS')));
+        } else {
+            $deskripsi = trim((string) $request->deskripsi);
+            if ($deskripsi === '') {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'MID tidak ditemukan di Master Barang WSP. Mohon isi Deskripsi secara manual.',
+                ], 422);
+            }
+            $uom = strtoupper(trim((string) ($request->uom ?: 'PCS')));
+        }
+
+        $imagePath = $row->image_path;
+        if ($request->boolean('remove_image') && $imagePath) {
+            $this->deletePoImportImage($imagePath);
+            $imagePath = null;
+        }
+        if ($request->hasFile('image')) {
+            if ($imagePath) {
+                $this->deletePoImportImage($imagePath);
+            }
+            $imagePath = $this->savePoImportImage($request->file('image'));
+        }
+
+        $row->update([
+            'no_po'      => trim($request->no_po),
+            'mid'        => $cleanMid,
+            'deskripsi'  => $deskripsi,
+            'qty'        => (float) $request->qty,
+            'uom'        => $uom,
+            'no_pr'      => $request->filled('no_pr') ? trim($request->no_pr) : null,
+            'pr_date'    => $request->filled('pr_date') ? $request->pr_date : null,
+            'penjelasan' => $request->penjelasan,
+            'image_path' => $imagePath,
+            'status'     => $request->input('status', $row->status ?: 'open'),
+            'sort_order' => (int) $request->input('sort_order', 0),
+            'created_by' => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data Outstanding PO Import berhasil diperbarui.']);
+    }
+
+    public function wspPoImportDestroy($id)
+    {
+        $row = WspPoImport::findOrFail($id);
+        if ($row->image_path) {
+            $this->deletePoImportImage($row->image_path);
+        }
+        $row->delete();
+
+        return response()->json(['status' => true, 'message' => 'Data Outstanding PO Import berhasil dihapus.']);
+    }
+
+    private function savePoImportImage($file): string
+    {
+        $dir = public_path('uploads/weekly-report/po-import');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $ext = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = 'po_' . time() . '_' . Str::random(6) . '.' . $ext;
+        $file->move($dir, $filename);
+
+        return 'uploads/weekly-report/po-import/' . $filename;
+    }
+
+    private function deletePoImportImage(?string $relativePath): void
+    {
+        if (!$relativePath) {
+            return;
+        }
+        $fullPath = public_path($relativePath);
+        if (is_file($fullPath)) {
+            @unlink($fullPath);
+        }
+    }
+
+    private function buildSlide18WspPoImport(): array
+    {
+        $rows = WspPoImport::where('status', 'open')
+            ->orderBy('sort_order')
+            ->orderBy('id')
+            ->get();
+
+        return [
+            'total_open' => $rows->count(),
+            'items'      => $rows->values()->map(function ($r, $idx) {
+                return [
+                    'id'                => $r->id,
+                    'no'                => $idx + 1,
+                    'no_po'             => $r->no_po,
+                    'mid'               => $r->mid,
+                    'deskripsi'         => $r->deskripsi,
+                    'qty'               => (float) $r->qty,
+                    'uom'               => $r->uom ?: 'PCS',
+                    'no_pr'             => $r->no_pr ?: '-',
+                    'pr_date'           => $r->pr_date ? $r->pr_date->format('Y-m-d') : null,
+                    'pr_date_formatted' => $r->pr_date ? $r->pr_date->format('d.m.Y') : '-',
+                    'penjelasan'        => $r->penjelasan ?? '',
+                    'image_url'         => $r->image_path ? asset($r->image_path) : null,
+                ];
+            })->toArray(),
+        ];
+    }
+
+    /* =========================================================================
+     * CRUD WCP, COST RATIO & IMPROVEMENT (Slides 19-21)
+     * ========================================================================= */
+
+    public function wcpCostManage()
+    {
+        return view('weekly_report.wcp_cost_manage');
+    }
+
+    public function improvementList(Request $request)
+    {
+        $category = $request->input('category');
+        $query    = WeeklyImprovement::query();
+        if (in_array($category, ['wcp', 'general'], true)) {
+            $query->where('category', $category);
+        }
+
+        $rows = $query->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get()
+            ->map(function ($r) {
+                return [
+                    'id'               => $r->id,
+                    'category'         => $r->category,
+                    'title'            => $r->title,
+                    'before_image_url' => $r->before_image_path ? asset($r->before_image_path) : null,
+                    'after_image_url'  => $r->after_image_path ? asset($r->after_image_path) : null,
+                    'before_text'      => $r->before_text ?? '',
+                    'after_text'       => $r->after_text ?? '',
+                    'is_active'        => (bool) $r->is_active,
+                    'sort_order'       => (int) $r->sort_order,
+                ];
+            });
+
+        return response()->json(['status' => true, 'data' => $rows]);
+    }
+
+    public function improvementStore(Request $request)
+    {
+        $request->validate([
+            'category'     => 'required|in:wcp,general',
+            'title'        => 'required|string|max:255',
+            'before_text'  => 'nullable|string|max:6000',
+            'after_text'   => 'nullable|string|max:6000',
+            'is_active'    => 'nullable|boolean',
+            'sort_order'   => 'nullable|integer|min:0',
+            'before_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'after_image'  => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+        ]);
+
+        $beforePath = $request->hasFile('before_image')
+            ? $this->saveImprovementImage($request->file('before_image'), 'before')
+            : null;
+        $afterPath = $request->hasFile('after_image')
+            ? $this->saveImprovementImage($request->file('after_image'), 'after')
+            : null;
+
+        WeeklyImprovement::create([
+            'category'          => $request->category,
+            'title'             => trim($request->title),
+            'before_image_path' => $beforePath,
+            'after_image_path'  => $afterPath,
+            'before_text'       => $request->before_text,
+            'after_text'        => $request->after_text,
+            'is_active'         => $request->has('is_active') ? $request->boolean('is_active') : true,
+            'sort_order'        => (int) $request->input('sort_order', 0),
+            'created_by'        => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data berhasil disimpan.']);
+    }
+
+    public function improvementUpdate(Request $request, $id)
+    {
+        $row = WeeklyImprovement::findOrFail($id);
+
+        $request->validate([
+            'category'            => 'required|in:wcp,general',
+            'title'               => 'required|string|max:255',
+            'before_text'         => 'nullable|string|max:6000',
+            'after_text'          => 'nullable|string|max:6000',
+            'is_active'           => 'nullable|boolean',
+            'sort_order'          => 'nullable|integer|min:0',
+            'before_image'        => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'after_image'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'remove_before_image' => 'nullable|boolean',
+            'remove_after_image'  => 'nullable|boolean',
+        ]);
+
+        $beforePath = $row->before_image_path;
+        if ($request->boolean('remove_before_image') && $beforePath) {
+            $this->deletePoImportImage($beforePath);
+            $beforePath = null;
+        }
+        if ($request->hasFile('before_image')) {
+            if ($beforePath) {
+                $this->deletePoImportImage($beforePath);
+            }
+            $beforePath = $this->saveImprovementImage($request->file('before_image'), 'before');
+        }
+
+        $afterPath = $row->after_image_path;
+        if ($request->boolean('remove_after_image') && $afterPath) {
+            $this->deletePoImportImage($afterPath);
+            $afterPath = null;
+        }
+        if ($request->hasFile('after_image')) {
+            if ($afterPath) {
+                $this->deletePoImportImage($afterPath);
+            }
+            $afterPath = $this->saveImprovementImage($request->file('after_image'), 'after');
+        }
+
+        $row->update([
+            'category'          => $request->category,
+            'title'             => trim($request->title),
+            'before_image_path' => $beforePath,
+            'after_image_path'  => $afterPath,
+            'before_text'       => $request->before_text,
+            'after_text'        => $request->after_text,
+            'is_active'         => $request->has('is_active') ? $request->boolean('is_active') : $row->is_active,
+            'sort_order'        => (int) $request->input('sort_order', 0),
+            'created_by'        => Auth::id(),
+        ]);
+
+        return response()->json(['status' => true, 'message' => 'Data berhasil diperbarui.']);
+    }
+
+    public function improvementDestroy($id)
+    {
+        $row = WeeklyImprovement::findOrFail($id);
+        if ($row->before_image_path) {
+            $this->deletePoImportImage($row->before_image_path);
+        }
+        if ($row->after_image_path) {
+            $this->deletePoImportImage($row->after_image_path);
+        }
+        $row->delete();
+
+        return response()->json(['status' => true, 'message' => 'Data berhasil dihapus.']);
+    }
+
+    private function saveImprovementImage($file, string $prefix): string
+    {
+        $dir = public_path('uploads/weekly-report/improvements');
+        if (!is_dir($dir)) {
+            mkdir($dir, 0755, true);
+        }
+        $ext      = strtolower($file->getClientOriginalExtension() ?: 'png');
+        $filename = $prefix . '_' . time() . '_' . Str::random(6) . '.' . $ext;
+        $file->move($dir, $filename);
+
+        return 'uploads/weekly-report/improvements/' . $filename;
+    }
+
+    public function costRatioList(Request $request)
+    {
+        $year = (int) $request->input('year', date('Y'));
+        return response()->json([
+            'status' => true,
+            'data'   => $this->buildSlide20CostRatio($year),
+        ]);
+    }
+
+    public function costRatioSave(Request $request)
+    {
+        $request->validate([
+            'year'               => 'required|integer|min:2020|max:2099',
+            'rows'               => 'required|array|min:1|max:12',
+            'rows.*.month'       => 'required|integer|min:1|max:12',
+            'rows.*.total_cost'  => 'nullable|numeric|min:0',
+            'rows.*.cost_pareto' => 'nullable|numeric|min:0',
+            'rows.*.pgi_value'   => 'nullable|numeric|min:0',
+        ]);
+
+        $year = (int) $request->year;
+        foreach ($request->rows as $item) {
+            WarehouseCostRatioMonthly::updateOrCreate(
+                ['year' => $year, 'month' => (int) $item['month']],
+                [
+                    'total_cost'  => (float) ($item['total_cost'] ?? 0),
+                    'cost_pareto' => (float) ($item['cost_pareto'] ?? 0),
+                    'pgi_value'   => (float) ($item['pgi_value'] ?? 0),
+                    'created_by'  => Auth::id(),
+                ]
+            );
+        }
+
+        return response()->json(['status' => true, 'message' => "Data Cost Ratio tahun {$year} berhasil disimpan."]);
+    }
+
+    private function buildSlide19Wcp(): array
+    {
+        $items = WeeklyImprovement::where('category', 'wcp')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get()
+            ->values()
+            ->map(function ($r, $idx) {
+                return [
+                    'id'               => $r->id,
+                    'no'               => $idx + 1,
+                    'title'            => $r->title,
+                    'before_image_url' => $r->before_image_path ? asset($r->before_image_path) : null,
+                    'after_image_url'  => $r->after_image_path ? asset($r->after_image_path) : null,
+                    'after_text'       => $r->after_text ?? '',
+                ];
+            })->toArray();
+
+        return ['items' => $items];
+    }
+
+    private function buildSlide20CostRatio(int $year): array
+    {
+        $existing = WarehouseCostRatioMonthly::where('year', $year)
+            ->get()
+            ->keyBy('month');
+
+        $yr2          = substr((string) $year, -2);
+        $rows         = [];
+        $sumTotalCost = 0.0;
+        $sumPgiValue  = 0.0;
+
+        for ($m = 1; $m <= 12; $m++) {
+            $rec       = $existing->get($m);
+            $totalCost = $rec ? (float) $rec->total_cost : 0.0;
+            $pareto    = $rec ? (float) $rec->cost_pareto : 0.0;
+            $pgi       = $rec ? (float) $rec->pgi_value : 0.0;
+            $excPareto = max(0.0, $totalCost - $pareto);
+            $pctPareto = ($totalCost > 0 && $pareto > 0) ? round(($pareto / $totalCost) * 100, 2) : null;
+            $pctRatio  = $pgi > 0 ? round(($totalCost / $pgi) * 100, 2) : null;
+
+            $sumTotalCost += $totalCost;
+            $sumPgiValue  += $pgi;
+
+            $rows[] = [
+                'month'          => $m,
+                'month_name'     => self::MONTH_LABELS_ID[$m] ?? (string) $m,
+                'period_code'    => ($totalCost > 0 || $pareto > 0 || $pgi > 0) ? ($yr2 . str_pad((string) $m, 2, '0', STR_PAD_LEFT)) : '',
+                'default_code'   => $yr2 . str_pad((string) $m, 2, '0', STR_PAD_LEFT),
+                'total_cost'     => $totalCost,
+                'cost_pareto'    => $pareto,
+                'exc_pareto'     => $excPareto,
+                'pct_pareto'     => $pctPareto,
+                'pgi_value'      => $pgi,
+                'pct_cost_ratio' => $pctRatio,
+            ];
+        }
+
+        $totalRatio = $sumPgiValue > 0 ? round(($sumTotalCost / $sumPgiValue) * 100, 2) : 0.0;
+
+        return [
+            'year'   => $year,
+            'rows'   => $rows,
+            'totals' => [
+                'total_cost'     => $sumTotalCost,
+                'pgi_value'      => $sumPgiValue,
+                'pct_cost_ratio' => $totalRatio,
+            ],
+        ];
+    }
+
+    private function buildSlide21Improvement(): array
+    {
+        $items = WeeklyImprovement::where('category', 'general')
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->orderByDesc('id')
+            ->get()
+            ->values()
+            ->map(function ($r, $idx) {
+                return [
+                    'id'               => $r->id,
+                    'no'               => $idx + 1,
+                    'title'            => $r->title,
+                    'before_image_url' => $r->before_image_path ? asset($r->before_image_path) : null,
+                    'after_image_url'  => $r->after_image_path ? asset($r->after_image_path) : null,
+                    'before_text'      => $r->before_text ?? '',
+                    'after_text'       => $r->after_text ?? '',
+                ];
+            })->toArray();
+
+        return ['items' => $items];
     }
 }
