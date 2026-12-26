@@ -128,30 +128,8 @@ class StockOnHandWfgController extends Controller
                 'principal'    => $principal, // 🔹 langsung dari master barang
             ]);
 
-            // Update summaries if there is a running opname today
-            $sop = WfgSopModel::whereDate('tgl_opname', $today)
-                ->where('principal', $principal)
-                ->where('jenis_so', $jenisSo)
-                ->first();
-
-            if ($sop) {
-                $summary = WfgSopSummariesModel::where('sop_id', $sop->id)
-                    ->where('barang_id', $barang->id)
-                    ->first();
-
-                if ($summary) {
-                    $qtySistem = $qty_soh;
-                    $qtyFisik  = $summary->qty_fisik ?? 0;
-                    $selisih   = $qtyFisik - $qtySistem;
-                    $status    = $selisih > 0 ? 'kurang' : ($selisih < 0 ? 'lebih' : 'match');
-
-                    $summary->update([
-                        'qty_sistem' => $qtySistem,
-                        'selisih'    => $selisih,
-                        'status'     => $status,
-                    ]);
-                }
-            }
+            // Update summaries if there is a running/finished opname
+            $this->syncSopSummaryFromSoh($soh, now());
 
             return response()->json([
                 'status'  => true,
@@ -311,19 +289,7 @@ class StockOnHandWfgController extends Controller
         try {
             $soh = StockOnHandModel::findOrFail($id);
             $user = Auth::user();
-
-            $today = now()->toDateString();
-            $periodeText = $soh->jenis_so === 'monthly' ? 'bulan ini' : 'hari ini';
-            $soStatus = WfgSopStatusModel::whereDate('tgl_opname', $today)
-                ->where('principal', $soh->principal)
-                ->where('jenis_so', $soh->jenis_so)
-                ->first();
-            if ($soStatus && $soStatus->status === 'finished') {
-                return response()->json([
-                    'status' => false,
-                    'message' => "Tidak dapat memperbarui data SOH karena Stock Opname {$periodeText} telah selesai (finished)."
-                ], 422);
-            }
+            $originalDate = $soh->last_updated ? Carbon::parse($soh->last_updated) : now();
 
             $request->validate([
                 'unrest' => 'nullable|integer',
@@ -359,34 +325,14 @@ class StockOnHandWfgController extends Controller
                 'last_updated' => now()
             ]);
 
-            // Cari SOP yang masih aktif
-            $sop = WfgSopModel::whereDate('tgl_opname', $today)
-                ->where('principal', $principal)
-                ->where('jenis_so', $soh->jenis_so)
-                ->first();
-
-            if ($sop) {
-                $summary = WfgSopSummariesModel::where('sop_id', $sop->id)
-                    ->where('barang_id', $soh->barang_id)
-                    ->first();
-
-                if ($summary) {
-                    $qtySistem = $qty_soh;
-                    $qtyFisik = $summary->qty_fisik ?? 0;
-                    $selisih = $qtyFisik - $qtySistem;
-                    $status = $selisih > 0 ? 'kurang' : ($selisih < 0 ? 'lebih' : 'match');
-
-                    $summary->update([
-                        'qty_sistem' => $qtySistem,
-                        'selisih'    => $selisih,
-                        'status'     => $status,
-                    ]);
-                }
-            }
+            $updatedSummaries = $this->syncSopSummaryFromSoh($soh, $originalDate);
 
             return response()->json([
                 'status' => true,
-                'message' => 'Stock On Hand berhasil diperbarui',
+                'summary_updated' => $updatedSummaries > 0,
+                'message' => $updatedSummaries > 0
+                    ? 'Stock On Hand & Summary SO (selisih) berhasil diperbarui'
+                    : 'Stock On Hand berhasil diperbarui',
                 'data' => $soh
             ], 200);
         } catch (ValidationException $e) {
@@ -693,7 +639,7 @@ class StockOnHandWfgController extends Controller
                 $blocked    = (float)($data['blocked'] ?? 0);
                 $qty_soh    = $unrest + $qual_insp + $blocked;
 
-                StockOnHandModel::create([
+                $createdSoh = StockOnHandModel::create([
                     'barang_id'    => $barang->id,
                     'jenis_so'     => $jenisSo,
                     'user_id'      => Auth::id() ?? 1,
@@ -706,30 +652,7 @@ class StockOnHandWfgController extends Controller
                 ]);
 
                 $countSuccess++;
-
-                $sop = WfgSopModel::whereDate('tgl_opname', $today)
-                    ->where('principal', $barang->principal)
-                    ->where('jenis_so', $jenisSo)
-                    ->first();
-
-                if ($sop) {
-                    $summary = WfgSopSummariesModel::where('sop_id', $sop->id)
-                        ->where('barang_id', $barang->id)
-                        ->first();
-
-                    if ($summary) {
-                        $qtySistem = $qty_soh;
-                        $qtyFisik  = $summary->qty_fisik ?? 0;
-                        $selisih   = $qtyFisik - $qtySistem;
-                        $status    = $selisih > 0 ? 'kurang' : ($selisih < 0 ? 'lebih' : 'match');
-
-                        $summary->update([
-                            'qty_sistem' => $qtySistem,
-                            'selisih'    => $selisih,
-                            'status'     => $status,
-                        ]);
-                    }
-                }
+                $this->syncSopSummaryFromSoh($createdSoh, now());
             }
 
             return response()->json([
@@ -786,5 +709,50 @@ class StockOnHandWfgController extends Controller
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
             'Content-Disposition' => "attachment;filename=\"{$fileName}\"",
         ]);
+    }
+
+    /**
+     * Sinkronkan wfg_sop_summaries (qty_sistem, selisih, status) saat SOH ditambah/diperbarui.
+     */
+    private function syncSopSummaryFromSoh(StockOnHandModel $soh, ?Carbon $refDate = null): int
+    {
+        $date = $refDate ?? ($soh->last_updated ? Carbon::parse($soh->last_updated) : now());
+
+        $sopQuery = WfgSopModel::where('principal', $soh->principal)
+            ->where('jenis_so', $soh->jenis_so);
+
+        if ($soh->jenis_so === 'monthly') {
+            $sopQuery->whereYear('tgl_opname', $date->year)
+                ->whereMonth('tgl_opname', $date->month);
+        } else {
+            $sopQuery->whereDate('tgl_opname', $date->toDateString());
+        }
+
+        $sops = $sopQuery->get();
+        $updated = 0;
+
+        foreach ($sops as $sop) {
+            $summary = WfgSopSummariesModel::where('sop_id', $sop->id)
+                ->where('barang_id', $soh->barang_id)
+                ->first();
+
+            if (!$summary) {
+                continue;
+            }
+
+            $qtySistem = (float) $soh->qty_soh;
+            $qtyFisik  = (float) ($summary->qty_fisik ?? 0);
+            $selisih   = $qtyFisik - $qtySistem;
+            $status    = $selisih > 0 ? 'lebih' : ($selisih < 0 ? 'kurang' : 'match');
+
+            $summary->update([
+                'qty_sistem' => $qtySistem,
+                'selisih'    => $selisih,
+                'status'     => $status,
+            ]);
+            $updated++;
+        }
+
+        return $updated;
     }
 }
