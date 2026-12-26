@@ -276,7 +276,7 @@
                             <hr class="mt-5 mb-4 border-dashed">
 
                             <!-- Material Summary Table (Grouped by MID) -->
-                            <div class="mb-5 {{ in_array($order->status, ['finished', 'verified']) ? 'd-none' : '' }}">
+                            <div class="mb-5 {{ !in_array($order->status, ['finished', 'verified']) ? 'd-none' : '' }}">
                                 <h6 class="text-uppercase fw-bold mb-3"><i class="ri-pie-chart-line me-1"></i> Bongkar
                                     Muat
                                     Summary (Per Material)</h6>
