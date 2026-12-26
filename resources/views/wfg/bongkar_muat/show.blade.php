@@ -27,7 +27,8 @@
                 @endphp
                 <div class="row mb-3">
                     <div class="col-12">
-                        <ul class="nav nav-tabs nav-tabs-custom {{ $isBongkarShow ? 'nav-warning' : 'nav-success' }}" role="tablist">
+                        <ul class="nav nav-tabs nav-tabs-custom {{ $isBongkarShow ? 'nav-warning' : 'nav-success' }}"
+                            role="tablist">
                             @foreach ($allDrafts ?? [] as $d)
                                 @php
                                     $isCurrent = $order->id == $d->id;
@@ -36,7 +37,8 @@
                                             ? route($formRouteName, ['draft_id' => $d->id])
                                             : route('wfg.bongkar_muat.show', $d->id);
 
-                                    $statusBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
+                                    $statusBadge =
+                                        '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
                                     if ($d->status === 'submitted') {
                                         $statusBadge =
                                             '<span class="badge bg-warning-subtle text-warning rounded-pill">Tunggu TTD Checker</span>';
@@ -51,7 +53,8 @@
                                         <i class="{{ $d->status === 'draft' ? 'ri-draft-line' : 'ri-quill-pen-line' }}"></i>
                                         <span>{{ $d->status === 'draft' ? ($isBongkarShow ? 'Draft Bongkar #' . $d->id : 'Draft #' . $d->id) : ($d->no_dokumen ?: '#' . $d->id) }}</span>
                                         @if ($d->no_mobil)
-                                            <span class="badge bg-info-subtle text-info rounded-pill">{{ $d->no_mobil }}</span>
+                                            <span
+                                                class="badge bg-info-subtle text-info rounded-pill">{{ $d->no_mobil }}</span>
                                         @endif
                                         {!! $statusBadge !!}
                                     </a>
@@ -84,10 +87,12 @@
                                 <p class="text-muted mb-0">
                                     @if (($order->tipe ?? 'muat') === 'bongkar')
                                         @if ($order->no_spkb)
-                                            <span class="badge bg-soft-warning text-warning">SPKB/SPB: {{ $order->no_spkb }}</span>
+                                            <span class="badge bg-soft-warning text-warning">SPKB/SPB:
+                                                {{ $order->no_spkb }}</span>
                                         @endif
                                         @if ($order->supplier_vendor)
-                                            <span class="badge bg-soft-info text-info">Supplier/Vendor: {{ $order->supplier_vendor }}</span>
+                                            <span class="badge bg-soft-info text-info">Supplier/Vendor:
+                                                {{ $order->supplier_vendor }}</span>
                                         @endif
                                     @else
                                         @if ($order->wavepick_smu)
@@ -95,7 +100,8 @@
                                                 {{ $order->wavepick_smu }}</span>
                                         @endif
                                         @if ($order->wavepick_bas)
-                                            <span class="badge bg-soft-info text-info">BAS: {{ $order->wavepick_bas }}</span>
+                                            <span class="badge bg-soft-info text-info">BAS:
+                                                {{ $order->wavepick_bas }}</span>
                                         @endif
                                     @endif
                                 </p>
@@ -107,47 +113,59 @@
                                 @endphp
                                 <div class="row mb-4 bg-light p-3 rounded mx-2">
                                     <div class="col-md-6 border-end">
-                                        <p class="mb-1 text-muted small uppercase fw-bold">Informasi Dokumen & Pengiriman</p>
+                                        <p class="mb-1 text-muted small uppercase fw-bold">Informasi Dokumen & Pengiriman
+                                        </p>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>No. SPKB / SPB:</span> <span class="fw-bold">{{ $order->no_spkb ?? '-' }}</span>
+                                            <span>No. SPKB / SPB:</span> <span
+                                                class="fw-bold">{{ $order->no_spkb ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>No. ECP:</span> <span class="fw-bold text-primary">{{ $order->no_ecp ?? '-' }}</span>
+                                            <span>No. ECP:</span> <span
+                                                class="fw-bold text-primary">{{ $order->no_ecp ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
                                             <span>Sloc:</span> <span class="fw-bold">{{ $order->sloc ?? 'A001' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>Supplier / Vendor:</span> <span class="fw-bold">{{ $order->supplier_vendor ?? '-' }}</span>
+                                            <span>Supplier / Vendor:</span> <span
+                                                class="fw-bold">{{ $order->supplier_vendor ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>No. Segel:</span> <span class="fw-bold">{{ $order->no_segel_bas ?? '-' }}</span>
+                                            <span>No. Segel:</span> <span
+                                                class="fw-bold">{{ $order->no_segel_bas ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between">
-                                            <span>Jumlah TKBM:</span> <span class="fw-bold text-primary">{{ $order->jumlah_tkbm ? $order->jumlah_tkbm . ' Orang' : '-' }}</span>
+                                            <span>Jumlah TKBM:</span> <span
+                                                class="fw-bold text-primary">{{ $order->jumlah_tkbm ? $order->jumlah_tkbm . ' Orang' : '-' }}</span>
                                         </div>
                                     </div>
                                     <div class="col-md-6 ps-md-4">
                                         <p class="mb-1 text-muted small uppercase fw-bold">Kendaraan & Operasional</p>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>No. Polisi (Jenis):</span> <span class="fw-bold">{{ ($order->no_mobil ?? '-') . ' (' . ($order->jenis_pengiriman ?? 'Lokal') . ')' }}</span>
+                                            <span>No. Polisi (Jenis):</span> <span
+                                                class="fw-bold">{{ ($order->no_mobil ?? '-') . ' (' . ($order->jenis_pengiriman ?? 'Lokal') . ')' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>Gate / Dock:</span> <span class="fw-bold">{{ $order->gate ? 'Gate ' . $order->gate : '-' }}</span>
+                                            <span>Gate / Dock:</span> <span
+                                                class="fw-bold">{{ $order->gate ? 'Gate ' . $order->gate : '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>Forklift Driver:</span> <span class="fw-bold">{{ $order->forkliftDriver->username ?? '-' }}</span>
+                                            <span>Forklift Driver:</span> <span
+                                                class="fw-bold">{{ $order->forkliftDriver->username ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>Mulai / Selesai Bongkar:</span> <span class="fw-bold">{{ ($order->jam_muat ?? '-') . ' / ' . ($order->jam_selesai ?? '-') }}</span>
+                                            <span>Mulai / Selesai Bongkar:</span> <span
+                                                class="fw-bold">{{ ($order->jam_muat ?? '-') . ' / ' . ($order->jam_selesai ?? '-') }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>COA / Kartu Checkpoint:</span> <span class="fw-bold">{{ ($insp['doc_coa'] ?? 'Ada') . ' / ' . ($insp['doc_kartu_checkpoint'] ?? 'Ada') }}</span>
+                                            <span>COA / Kartu Checkpoint:</span> <span
+                                                class="fw-bold">{{ ($insp['doc_coa'] ?? 'Ada') . ' / ' . ($insp['doc_kartu_checkpoint'] ?? 'Ada') }}</span>
                                         </div>
                                         @if ($order->no_kontainer)
-                                        <div class="d-flex justify-content-between">
-                                            <span>No. Kontainer:</span> <span class="fw-bold">{{ $order->no_kontainer }}</span>
-                                        </div>
+                                            <div class="d-flex justify-content-between">
+                                                <span>No. Kontainer:</span> <span
+                                                    class="fw-bold">{{ $order->no_kontainer }}</span>
+                                            </div>
                                         @endif
                                     </div>
                                 </div>
@@ -156,13 +174,15 @@
                                     <div class="col-md-6 border-end">
                                         <p class="mb-1 text-muted small uppercase">Vehicle & Gate</p>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>No. Mobil:</span> <span class="fw-bold">{{ $order->no_mobil ?? '-' }}</span>
+                                            <span>No. Mobil:</span> <span
+                                                class="fw-bold">{{ $order->no_mobil ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
                                             <span>Gate:</span> <span class="fw-bold">{{ $order->gate ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>Jam Muat:</span> <span class="fw-bold">{{ $order->jam_muat ?? '-' }}</span>
+                                            <span>Jam Muat:</span> <span
+                                                class="fw-bold">{{ $order->jam_muat ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between">
                                             <span>Tujuan:</span> <span
@@ -184,7 +204,8 @@
                                                 class="fw-bold text-info">{{ $order->no_segel_vendor ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
-                                            <span>No. ECP:</span> <span class="fw-bold text-primary">{{ $order->no_ecp ?? '-' }}</span>
+                                            <span>No. ECP:</span> <span
+                                                class="fw-bold text-primary">{{ $order->no_ecp ?? '-' }}</span>
                                         </div>
                                         <div class="d-flex justify-content-between mb-1">
                                             <span>Slipsheet:</span> <span
@@ -255,8 +276,9 @@
                             <hr class="mt-5 mb-4 border-dashed">
 
                             <!-- Material Summary Table (Grouped by MID) -->
-                            <div class="mb-5 {{ in_array($order->status, ['verified']) ? 'd-none' : '' }}">
-                                <h6 class="text-uppercase fw-bold mb-3"><i class="ri-pie-chart-line me-1"></i> Bongkar Muat
+                            <div class="mb-5 {{ in_array($order->status, ['finished', 'verified']) ? 'd-none' : '' }}">
+                                <h6 class="text-uppercase fw-bold mb-3"><i class="ri-pie-chart-line me-1"></i> Bongkar
+                                    Muat
                                     Summary (Per Material)</h6>
                                 <div class="table-responsive" style="max-height: 400px; overflow-y: auto;">
                                     <table class="table table-bordered align-middle">
@@ -428,19 +450,27 @@
                                             $checkerSigPath = null;
                                             if ($checkerUserSignature && $checkerUserSignature->signature) {
                                                 $checkerSigPath = ltrim(trim($checkerUserSignature->signature), '/');
-                                                if (!\Illuminate\Support\Str::startsWith($checkerSigPath, ['storage/', 'http://', 'https://'])) {
+                                                if (
+                                                    !\Illuminate\Support\Str::startsWith($checkerSigPath, [
+                                                        'storage/',
+                                                        'http://',
+                                                        'https://',
+                                                    ])
+                                                ) {
                                                     $checkerSigPath = 'storage/' . $checkerSigPath;
                                                 }
                                             }
                                         @endphp
                                         @if ($checkerSigPath)
                                             <div class="mb-3 text-center border rounded bg-light p-3">
-                                                <label class="form-label d-block fw-bold text-muted">TTD Profil Anda Saat Ini:</label>
+                                                <label class="form-label d-block fw-bold text-muted">TTD Profil Anda Saat
+                                                    Ini:</label>
                                                 <div class="p-2 border rounded bg-white d-inline-block shadow-sm mb-3">
                                                     <img src="{{ asset($checkerSigPath) }}" alt="Saved Signature"
                                                         style="max-height: 90px; filter: grayscale(1) contrast(2);">
                                                 </div>
-                                                <div class="form-check form-switch justify-content-center d-flex align-items-center">
+                                                <div
+                                                    class="form-check form-switch justify-content-center d-flex align-items-center">
                                                     <input class="form-check-input me-2" type="checkbox"
                                                         name="use_stored_signature" id="useStoredCheckerSignature"
                                                         value="1" checked>
