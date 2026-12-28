@@ -261,6 +261,12 @@
             const PAGE_SIZE = 15;
             let currentPage = 1;
             let filterTimer = null;
+            const CAN_EDIT_DELETE = @json(
+                (auth()->user()?->hasPermission('mtc-sipil-data-plus') ?? false)
+                || (auth()->user()?->hasPermission('super-admin') ?? false)
+                || (auth()->user()?->hasRole('super-admin') ?? false)
+                || (auth()->user()?->is_admin ?? false)
+            );
 
             function escapeHtml(str) {
                 if (str === null || str === undefined) return '';
@@ -361,8 +367,7 @@
                     const timeStr = row.waktu_selesai ?
                         `${(row.waktu_mulai || '').slice(0, 5)} - ${(row.waktu_selesai || '').slice(0, 5)}` :
                         ((row.waktu_mulai || '').slice(0, 5) || '-');
-                    const isFinalApproved = (row.status || '').toLowerCase() === 'approved';
-                    const canModify = !isTeknisi && !isFinalApproved;
+                    const canModify = !isTeknisi && CAN_EDIT_DELETE;
 
                     html += `
                         <tr>

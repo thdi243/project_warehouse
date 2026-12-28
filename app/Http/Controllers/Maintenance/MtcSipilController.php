@@ -343,7 +343,9 @@ class MtcSipilController extends Controller
             'catatan',
             'checklists',
         ]);
+        $user = Auth::user();
         $payload['source_app'] = $ctx['source_app'];
+        $payload['allow_edit_approved'] = ($user && $user->hasPermission('mtc-sipil-data-plus')) || $this->isSipilAdmin();
 
         $res = $this->api->update((int) $id, $payload);
         return $this->jsonApiResponse($res);
