@@ -421,9 +421,20 @@
                         <!-- Populated by JS -->
                     </div>
                 </div>
+                <div class="modal-footer bg-light py-2 d-flex justify-content-between align-items-center">
+                    <div>
+                        @can('permission', 'kempu-edit-data')
+                        <button type="button" class="btn btn-sm btn-warning fw-semibold d-none" id="btnOpenEditFromProdDetail">
+                            <i class="ri-edit-box-line me-1"></i>Edit Data
+                        </button>
+                        @endcan
+                    </div>
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
+                </div>
             </div>
         </div>
     </div>
+    @include('kempu.partials.edit_data_modal')
 @endsection
 
 @section('scripts')
@@ -775,7 +786,17 @@
             });
 
             // Timeline Modal Handler
+            let currentProdDetailId = null;
+            $(document).on('click', '#btnOpenEditFromProdDetail', function() {
+                if (!currentProdDetailId || typeof window.openKempuEditModal !== 'function') return;
+                window.openKempuEditModal(currentProdDetailId, function() {
+                    window.viewTimeline(currentProdDetailId);
+                });
+            });
+
             window.viewTimeline = function(idKempu) {
+                currentProdDetailId = idKempu;
+                $('#btnOpenEditFromProdDetail').addClass('d-none');
                 $('#modalTimelineId').text(idKempu);
                 $('#timelineList').html(`
                     <div class="text-center py-4 text-muted">
@@ -797,6 +818,8 @@
 
                         const kempu = res.kempu;
                         const main = kempu.main || {};
+                        currentProdDetailId = kempu.id_kempu || idKempu;
+                        $('#btnOpenEditFromProdDetail').removeClass('d-none');
 
                         $('#kempuDetailLoc').text(main.current_location || '-');
                         $('#kempuDetailStatus').text(normalizeKempuStatus(main.current_status));
@@ -812,17 +835,24 @@
                         let html = '';
                         histories.forEach(h => {
                             const isForce = (h.stage === 'PRODUKSI_FORCE' || (h.action && h.action.includes('[FORCE SCAN]')));
-                            const dotClass = isForce ? 'force' : (h.action_result === 'OK' ? 'success' : '');
+                            const isDataEdit = (h.stage === 'DATA_EDIT' || h.metadata?.is_data_edit);
+                            const dotClass = isForce ? 'force' : (isDataEdit ? 'warning' : (h.action_result === 'OK' ? 'success' : ''));
                             const timeStr = h.created_at ? new Date(h.created_at).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '-';
                             const opName = h.created_by ? (h.created_by.nama_lengkap || h.created_by.username) : (h.metadata?.operator_name || 'System');
+
+                            let editDiffHtml = '';
+                            if (isDataEdit && Array.isArray(h.metadata?.changes) && h.metadata.changes.length) {
+                                const rows = h.metadata.changes.map(c => `<tr><td class="py-1 px-2 fw-semibold">${c.label || c.field}</td><td class="py-1 px-2 text-danger text-decoration-line-through font-monospace">${c.old}</td><td class="py-1 px-2 text-success fw-semibold font-monospace">${c.new}</td></tr>`).join('');
+                                editDiffHtml = `<div class="mt-2 p-2 rounded border bg-warning bg-opacity-10">${h.metadata?.reason ? `<div class="fs-11 mb-1"><strong>Alasan Edit:</strong> ${h.metadata.reason}</div>` : ''}<div class="table-responsive"><table class="table table-sm table-bordered mb-0 fs-11 bg-white"><thead><tr class="table-light"><th>Field</th><th>Nilai Lama</th><th>Nilai Baru</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+                            }
 
                             html += `
                                 <div class="timeline-item">
                                     <div class="timeline-dot ${dotClass}"></div>
                                     <div class="bg-light p-3 rounded border">
                                         <div class="d-flex align-items-center justify-content-between mb-1">
-                                            <span class="fw-bold ${isForce ? 'text-danger' : 'text-primary'} fs-13">
-                                                ${isForce ? '<i class="ri-shield-flash-line me-1"></i>' : ''} ${h.action}
+                                            <span class="fw-bold ${isForce ? 'text-danger' : (isDataEdit ? 'text-warning-emphasis' : 'text-primary')} fs-13">
+                                                ${isForce ? '<i class="ri-shield-flash-line me-1"></i>' : (isDataEdit ? '<i class="ri-edit-box-line me-1"></i>' : '')} ${h.action}
                                             </span>
                                             <small class="text-muted">${timeStr}</small>
                                         </div>
@@ -831,7 +861,7 @@
                                             <span class="mx-2">&bull;</span>
                                             <span><i class="ri-user-line me-1"></i> ${opName}</span>
                                         </div>
-                                        ${h.notes ? `<div class="p-2 bg-white rounded border fs-12 text-dark">${h.notes}</div>` : ''}
+                                        ${editDiffHtml || (h.notes ? `<div class="p-2 bg-white rounded border fs-12 text-dark">${h.notes}</div>` : '')}
                                     </div>
                                 </div>
                             `;

@@ -13,6 +13,7 @@ use App\Http\Controllers\Dashboard\StockOpnameDashboardController;
 use App\Http\Controllers\Dashboard\KempuDashboardController;
 use App\Http\Controllers\Dashboard\WspDashboardController;
 use App\Http\Controllers\Kempu\MasterKempuController;
+use App\Http\Controllers\Kempu\KempuEditDataController;
 use App\Http\Controllers\Kempu\KempuForceStepController;
 use App\Http\Controllers\Kempu\KempuTraceabilityController;
 use App\Http\Controllers\Kempu\KempuQcController;
@@ -1413,6 +1414,12 @@ Route::middleware('auth')->group(function () {
             Route::get('/stats', [KempuTraceabilityController::class, 'getDashboardStats'])->name('stats');
             Route::get('/data', [KempuTraceabilityController::class, 'getData'])->name('data');
             Route::get('/history/{id}', [KempuTraceabilityController::class, 'history'])->name('history');
+        });
+
+        // Edit Data Kempu (Master, Siklus Reused / PO, Status) - Otorisasi Khusus
+        Route::prefix('edit-data')->name('edit_data.')->middleware(['permission:kempu-edit-data'])->group(function () {
+            Route::get('/{id}', [KempuEditDataController::class, 'show'])->name('show');
+            Route::post('/{id}', [KempuEditDataController::class, 'update'])->name('update');
         });
 
         // QC Kempu (QC PM & QC Proses)

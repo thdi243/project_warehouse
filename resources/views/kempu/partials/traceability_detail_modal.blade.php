@@ -262,7 +262,14 @@
                 </div>
             </div>
 
-            <div class="modal-footer py-2">
+            <div class="modal-footer py-2 d-flex justify-content-between align-items-center">
+                <div>
+                    @can('permission', 'kempu-edit-data')
+                    <button type="button" class="btn btn-sm btn-warning fw-semibold d-none" id="btnOpenEditFromDetail">
+                        <i class="ri-edit-box-line me-1"></i>Edit Data
+                    </button>
+                    @endcan
+                </div>
                 <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
@@ -313,6 +320,7 @@
         photoGalleryRegistry: {},
         lightboxList: [],
         lightboxIndex: 0,
+        currentKempuId: null,
     };
 
     const LOCATION_LABELS = {
@@ -329,6 +337,7 @@
         'SCRAP': 'Scrap / Afkir',
         'PRODUKSI_FORCE': 'Produksi (Force)',
         'QC_FORCE': 'QC (Force)',
+        'DATA_EDIT': 'Edit Data',
     };
 
     const LOCATION_DOT_COLORS = {
@@ -336,6 +345,7 @@
         'QC_PROSES': '#f97316', 'WFG': '#10b981', 'WAREHOUSE_PAS': '#8b5cf6',
         'PAS': '#8b5cf6', 'ENGINEERING_WORKSHOP': '#64748b', 'ENG': '#64748b',
         'IN_TRANSIT': '#06b6d4', 'SCRAP': '#ef4444', 'PRODUKSI_FORCE': '#ef4444', 'QC_FORCE': '#ef4444',
+        'DATA_EDIT': '#f59e0b',
     };
 
     const STATUS_BADGE_MAP = {
@@ -429,6 +439,7 @@
             'TRANSFERRED': { cls: 'st-pill-transit', icon: 'ri-truck-line', label: 'TRANSFERRED' },
             'HOLD': { cls: 'st-pill-hold', icon: 'ri-pause-circle-line', label: 'HOLD' },
             'REPRO': { cls: 'st-pill-repro', icon: 'ri-loop-left-line', label: 'REPRO' },
+            'UPDATED': { cls: 'st-pill-draft', icon: 'ri-edit-box-line', label: 'UPDATED' },
             'NOT_OK': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'NOT OK' },
             'REJECT': { cls: 'st-pill-danger', icon: 'ri-close-circle-line', label: 'REJECT' },
             'SCRAPPED': { cls: 'st-pill-danger', icon: 'ri-forbid-line', label: 'SCRAPPED' },
@@ -441,7 +452,7 @@
         if (isForce) return 'bullet-danger';
         const code = (actionResult || '').toString().toUpperCase().trim();
         if (['OK', 'RELEASE', 'PASSED', 'SUCCESS', 'RESTORED', 'REPRO_COMPLETED'].includes(code)) return 'bullet-ok';
-        if (['DRAFT', 'BISA_REPAIR'].includes(code)) return 'bullet-warn';
+        if (['DRAFT', 'BISA_REPAIR', 'UPDATED'].includes(code)) return 'bullet-warn';
         if (['HOLD', 'EXPIRED_CUCI'].includes(code)) return 'bullet-hold';
         if (code === 'REPRO') return 'bullet-repro';
         if (['TRANSFERRED', 'RECEIVED'].includes(code)) return 'bullet-info';
@@ -478,6 +489,9 @@
     window.openKempuTraceabilityModal = function(idKempu) {
         if (!idKempu) return;
 
+        modalState.currentKempuId = null;
+        $('#btnOpenEditFromDetail').addClass('d-none');
+
         $('#modalHistorySubtitle').text('Memuat ID / RFID / PO: ' + idKempu);
         $('#modalCyclesContainer').html('<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat dokumentasi foto siklus...</div>');
         $('#modalTimelineContainer').html('<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat riwayat jejak kempu...</div>');
@@ -490,6 +504,9 @@
                 const k = res.kempu;
                 const cycles = res.cycle_fillings || [];
                 const histories = res.histories || [];
+
+                modalState.currentKempuId = k.id_kempu;
+                $('#btnOpenEditFromDetail').removeClass('d-none');
 
                 $('#modalHistorySubtitle').text('ID Kempu: ' + k.id_kempu + ' • Update terakhir: ' + k.last_scanned_at);
                 $('#modalKempuId').text(k.id_kempu);
@@ -611,6 +628,29 @@
                             hPhotosHtml += '</div>';
                         }
 
+                        let editDiffHtml = '';
+                        if (h.edit_changes && h.edit_changes.length) {
+                            let rowsHtml = '';
+                            h.edit_changes.forEach(c => {
+                                rowsHtml += `<tr>
+                                    <td class="py-1 px-2 fw-semibold">${esc(c.label || c.field)}</td>
+                                    <td class="py-1 px-2 text-danger text-decoration-line-through font-monospace">${esc(c.old)}</td>
+                                    <td class="py-1 px-2 text-success fw-semibold font-monospace">${esc(c.new)}</td>
+                                </tr>`;
+                            });
+                            editDiffHtml = `
+                                <div class="mt-2 p-2 rounded border bg-warning bg-opacity-10">
+                                    ${h.edit_reason ? `<div class="fs-11 mb-1"><strong>Alasan Edit:</strong> ${esc(h.edit_reason)}</div>` : ''}
+                                    <div class="table-responsive">
+                                        <table class="table table-sm table-bordered mb-0 fs-11 bg-body">
+                                            <thead><tr class="table-light"><th>Field</th><th>Nilai Lama</th><th>Nilai Baru</th></tr></thead>
+                                            <tbody>${rowsHtml}</tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            `;
+                        }
+
                         tHtml += `
                             <div class="km-timeline-item">
                                 <div class="km-timeline-bullet ${getResultBulletClass(h.action_result, h.is_force)}"></div>
@@ -620,6 +660,7 @@
                                             ${renderLocationTag(h.stage)}
                                             ${renderActionBadge(h.action, h.action_result)}
                                             ${h.is_force ? '<span class="km-pill km-pill-danger"><i class="ri-shield-flash-line"></i>FORCE</span>' : ''}
+                                            ${h.is_data_edit ? '<span class="km-pill km-pill-warn"><i class="ri-edit-box-line"></i>EDIT DATA</span>' : ''}
                                             ${renderActionResultBadge(h.action_result)}
                                         </div>
                                         <span class="km-timeline-time"><i class="ri-time-line"></i>${esc(h.created_at)}</span>
@@ -630,7 +671,7 @@
                                         <span class="km-timeline-meta-item"><i class="ri-refresh-line text-success"></i><span>Siklus: <strong class="km-text-strong">${h.reused_count}x</strong></span></span>
                                         ${h.no_po ? '<span class="km-timeline-meta-item"><i class="ri-shopping-bag-3-line text-warning"></i><span>PO: <strong class="km-text-strong font-monospace">' + esc(h.no_po) + '</strong></span></span>' : ''}
                                     </div>
-                                    ${h.notes ? '<div class="km-timeline-notes"><i class="ri-sticky-note-line me-1"></i>' + esc(h.notes) + '</div>' : ''}
+                                    ${editDiffHtml || (h.notes ? '<div class="km-timeline-notes"><i class="ri-sticky-note-line me-1"></i>' + esc(h.notes) + '</div>' : '')}
                                     ${hPhotosHtml}
                                 </div>
                             </div>
@@ -649,6 +690,13 @@
         window.openKempuTraceabilityModal($(this).data('id'));
     });
 
+    $(document).on('click', '#btnOpenEditFromDetail', function() {
+        if (!modalState.currentKempuId || typeof window.openKempuEditModal !== 'function') return;
+        window.openKempuEditModal(modalState.currentKempuId, function() {
+            window.openKempuTraceabilityModal(modalState.currentKempuId);
+        });
+    });
+
     $(document).on('click', '.btn-open-lightbox', function(e) {
         e.stopPropagation();
         openLightbox($(this).data('gallery'), parseInt($(this).data('index'), 10) || 0);
@@ -665,3 +713,4 @@
     });
 })();
 </script>
+@include('kempu.partials.edit_data_modal')

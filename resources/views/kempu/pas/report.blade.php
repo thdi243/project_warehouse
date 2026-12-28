@@ -507,12 +507,20 @@
                         <div class="text-center py-4 text-muted">Memuat riwayat...</div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2">
+                <div class="modal-footer bg-light py-2 d-flex justify-content-between align-items-center">
+                    <div>
+                        @can('permission', 'kempu-edit-data')
+                        <button type="button" class="btn btn-sm btn-warning fw-semibold d-none" id="btnOpenEditFromPasDetail">
+                            <i class="ri-edit-box-line me-1"></i>Edit Data
+                        </button>
+                        @endcan
+                    </div>
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
         </div>
     </div>
+    @include('kempu.partials.edit_data_modal')
 @endsection
 
 @section('scripts')
@@ -918,9 +926,20 @@
             }
 
             // Lifecycle Timeline Modal Handler
+            let currentPasDetailId = null;
+            $(document).on('click', '#btnOpenEditFromPasDetail', function() {
+                if (!currentPasDetailId || typeof window.openKempuEditModal !== 'function') return;
+                window.openKempuEditModal(currentPasDetailId, function() {
+                    $(`.btn-view-history[data-id="${currentPasDetailId}"]`).first().trigger('click');
+                });
+            });
+
             $(document).on('click', '.btn-view-history', function() {
                 const idKempu = $(this).data('id');
                 if (!idKempu) return;
+
+                currentPasDetailId = idKempu;
+                $('#btnOpenEditFromPasDetail').addClass('d-none');
 
                 $('#modalTitle').text('Riwayat Perjalanan Kempu ' + idKempu);
                 $('#modalSubtitle').text('ID: ' + idKempu);
@@ -947,6 +966,8 @@
 
                         const k = res.kempu;
                         const main = k.main || {};
+                        currentPasDetailId = k.id_kempu || idKempu;
+                        $('#btnOpenEditFromPasDetail').removeClass('d-none');
                         $('#modalInfoRfid').text(k.rfid || '-');
                         $('#modalInfoLocation').html(
                             `<span class="badge bg-primary-subtle text-primary border px-2 py-1">${main.current_location || '-'}</span>`
@@ -975,16 +996,24 @@
                         let tHtml = '';
                         histories.forEach((h) => {
                             const act = (h.action || '').toLowerCase();
+                            const isDataEdit = (h.stage === 'DATA_EDIT' || h.metadata?.is_data_edit);
                             let dotClass = '';
                             if (act.includes('out')) dotClass = 'transfer-out';
                             if (h.condition === 'NOT_OK') dotClass = 'danger';
+                            if (isDataEdit) dotClass = 'warning';
+
+                            let editDiffHtml = '';
+                            if (isDataEdit && Array.isArray(h.metadata?.changes) && h.metadata.changes.length) {
+                                const rows = h.metadata.changes.map(c => `<tr><td class="py-1 px-2 fw-semibold">${c.label || c.field}</td><td class="py-1 px-2 text-danger text-decoration-line-through font-monospace">${c.old}</td><td class="py-1 px-2 text-success fw-semibold font-monospace">${c.new}</td></tr>`).join('');
+                                editDiffHtml = `<div class="mt-2 p-2 rounded border bg-warning bg-opacity-10">${h.metadata?.reason ? `<div class="fs-11 mb-1"><strong>Alasan Edit:</strong> ${h.metadata.reason}</div>` : ''}<div class="table-responsive"><table class="table table-sm table-bordered mb-0 fs-11 bg-white"><thead><tr class="table-light"><th>Field</th><th>Nilai Lama</th><th>Nilai Baru</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+                            }
 
                             tHtml += `
                                 <div class="timeline-item">
                                     <div class="timeline-dot ${dotClass}"></div>
                                     <div class="p-3 rounded border shadow-none">
                                         <div class="d-flex flex-wrap align-items-center justify-content-between mb-1">
-                                            <span class="fw-bold text-dark fs-13">${h.action || 'Pergerakan Kempu'}</span>
+                                            <span class="fw-bold ${isDataEdit ? 'text-warning-emphasis' : 'text-dark'} fs-13">${isDataEdit ? '<i class="ri-edit-box-line me-1"></i>' : ''}${h.action || 'Pergerakan Kempu'}</span>
                                             <span class="text-muted fs-11">${formatDateTime(h.created_at)}</span>
                                         </div>
                                         <div class="d-flex align-items-center gap-2 mb-2 fs-12">
@@ -994,9 +1023,10 @@
                                             <span class="badge bg-light text-muted border ms-auto">Reused: ${h.reused_count ?? 0}x</span>
                                         </div>
                                         <div class="d-flex flex-wrap align-items-center justify-content-between gap-1 text-muted fs-11">
-                                            <span><i class="ri-user-line me-1"></i>${h.created_by ? (h.created_by.nama_lengkap || h.created_by.username) : 'Sistem'}</span>
-                                            ${h.notes ? `<span><i class="ri-chat-1-line me-1"></i>${h.notes}</span>` : ''}
+                                            <span><i class="ri-user-line me-1"></i>${h.created_by ? (h.created_by.nama_lengkap || h.created_by.username) : (h.metadata?.operator_name || 'Sistem')}</span>
+                                            ${!editDiffHtml && h.notes ? `<span><i class="ri-chat-1-line me-1"></i>${h.notes}</span>` : ''}
                                         </div>
+                                        ${editDiffHtml}
                                     </div>
                                 </div>
                             `;

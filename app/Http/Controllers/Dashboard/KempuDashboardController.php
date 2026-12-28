@@ -1219,6 +1219,12 @@ class KempuDashboardController extends Controller
                         str_contains((string) $h->action, '[FORCE SCAN]') ||
                         (is_array($h->metadata) && !empty($h->metadata['is_force_scan']))
                     ),
+                    'is_data_edit'          => (
+                        $h->stage === 'DATA_EDIT' ||
+                        (is_array($h->metadata) && !empty($h->metadata['is_data_edit']))
+                    ),
+                    'edit_reason'           => is_array($h->metadata) ? ($h->metadata['reason'] ?? null) : null,
+                    'edit_changes'          => (is_array($h->metadata) && is_array($h->metadata['changes'] ?? null)) ? $h->metadata['changes'] : [],
                     'photos'                => $photoList,
                     'created_at'            => $h->created_at ? $h->created_at->format('d/m/Y H:i:s') : '-',
                     'time_ago'              => $h->created_at ? $h->created_at->diffForHumans() : '-',

@@ -315,6 +315,12 @@ Route::prefix('kempu')->name('api.kempu.')->group(function () {
         Route::get('/history/{id}', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'getHistory'])->name('history');
         Route::get('/export', [\App\Http\Controllers\Dashboard\KempuDashboardController::class, 'exportData'])->name('export');
     });
+
+    // 6. API Edit Data Kempu (Dipanggil oleh Proxy Production / Digimon yang sudah terotorisasi)
+    Route::prefix('edit-data')->name('edit_data.')->group(function () {
+        Route::get('/{id}', [\App\Http\Controllers\Kempu\KempuEditDataController::class, 'show'])->name('show');
+        Route::post('/{id}', [\App\Http\Controllers\Kempu\KempuEditDataController::class, 'update'])->name('update');
+    });
 });
 
 /*
