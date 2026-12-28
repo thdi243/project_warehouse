@@ -119,7 +119,8 @@
                                         ? route('wrm.bongkar_muat.form', ['draft_id' => $d->id])
                                         : route('wrm.bongkar_muat.show', $d->id);
 
-                                $statusBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
+                                $statusBadge =
+                                    '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
                                 if ($d->status === 'submitted') {
                                     $statusBadge =
                                         '<span class="badge bg-warning-subtle text-warning rounded-pill">Tunggu TTD Pengawas</span>';
@@ -420,6 +421,10 @@
                                                         $nama = $detail->nama_barang ?? ($mat->nama_barang ?? '');
                                                         $uom = $detail->uom ?? ($mat->uom ?? 'KG');
                                                         $jenisVal = $detail->jenis ?? 'P';
+                                                        $tipeBarang =
+                                                            $mat->tipe_barang ??
+                                                            ($jenisVal === 'Liquid' ? 'liquid' : 'non_liquid');
+                                                        $isLiquid = $tipeBarang === 'liquid';
                                                         $qtyPallet = floatval($mat->qty_kg ?? ($mat->qty_pallet ?? 0));
                                                     @endphp
                                                     <tr data-index="{{ $rowIndex }}">
@@ -438,6 +443,8 @@
                                                                 class="detail-nama" value="{{ $nama }}">
                                                             <input type="hidden" class="detail-qty-pallet"
                                                                 value="{{ $qtyPallet }}">
+                                                            <input type="hidden" class="detail-tipe-barang"
+                                                                value="{{ $tipeBarang }}">
                                                             <select class="form-select form-select-sm material-select"
                                                                 style="width: 100%;">
                                                                 @if ($detail->material_id || $mid)
@@ -445,6 +452,7 @@
                                                                         data-mid="{{ $mid }}"
                                                                         data-nama="{{ $nama }}"
                                                                         data-uom="{{ $uom }}"
+                                                                        data-tipe-barang="{{ $tipeBarang }}"
                                                                         data-qty-pallet="{{ $qtyPallet }}" selected>
                                                                         [{{ $mid }}] {{ $nama }}
                                                                     </option>
@@ -458,27 +466,35 @@
                                                                 value="{{ $detail->batch_number ?? '' }}"
                                                                 placeholder="Batch...">
                                                         </td>
-                                                        <td>
+                                                        <td class="text-center">
                                                             <select name="details[{{ $rowIndex }}][jenis]"
-                                                                class="form-select form-select-sm fw-bold text-center detail-jenis">
+                                                                class="form-select form-select-sm fw-bold text-center detail-jenis {{ $isLiquid ? 'd-none' : '' }}"
+                                                                @disabled($isLiquid)>
                                                                 <option value="P" @selected($jenisVal === 'P')>P
                                                                 </option>
                                                                 <option value="R" @selected($jenisVal === 'R')>R
                                                                 </option>
                                                             </select>
+                                                            <input type="hidden"
+                                                                name="details[{{ $rowIndex }}][jenis]"
+                                                                class="detail-jenis-liquid" value="Liquid"
+                                                                @disabled(!$isLiquid)>
+                                                            <span
+                                                                class="badge bg-info-subtle text-info detail-liquid-badge {{ $isLiquid ? '' : 'd-none' }}">Liquid</span>
                                                         </td>
                                                         <td>
                                                             <input type="text"
                                                                 name="details[{{ $rowIndex }}][uom]"
                                                                 class="form-control form-control-sm table-input detail-uom text-center"
-                                                                value="{{ $uom }}" placeholder="KG">
+                                                                value="{{ $uom }}" placeholder="KG" readonly>
                                                         </td>
                                                         <td>
                                                             <input type="number" step="any"
                                                                 name="details[{{ $rowIndex }}][qty]"
                                                                 class="form-control form-control-sm table-input detail-qty text-end fw-bold"
                                                                 value="{{ floatval($detail->qty ?? 0) > 0 ? (float) $detail->qty : '' }}"
-                                                                placeholder="0" {{ $jenisVal === 'P' ? 'readonly' : '' }}
+                                                                placeholder="0"
+                                                                {{ !$isLiquid && $jenisVal === 'P' ? 'readonly' : '' }}
                                                                 required>
                                                         </td>
                                                         <td>
@@ -490,7 +506,7 @@
                                                         </td>
                                                         <td class="text-center text-nowrap">
                                                             <button type="button"
-                                                                class="btn btn-sm btn-soft-primary btn-duplicate-row me-1"
+                                                                class="btn btn-sm btn-soft-primary btn-duplicate-row me-1 {{ $isLiquid ? 'd-none' : '' }}"
                                                                 title="Duplikat Baris (Row Below)"><i
                                                                     class="ri-file-copy-line"></i></button>
                                                             <button type="button"
@@ -518,7 +534,7 @@
                 </div>
 
                 {{-- Live Summary / Rekap per MID WRM --}}
-                <div class="row mt-3">
+                {{-- <div class="row mt-3">
                     <div class="col-12">
                         <div class="card shadow-sm border-0">
                             <div class="card-header bg-soft-secondary">
@@ -550,7 +566,7 @@
                             </div>
                         </div>
                     </div>
-                </div>
+                </div> --}}
 
                 {{-- Pemeriksaan Kondisi, Foto, & Catatan Penyimpangan --}}
                 <div class="row mt-4">
@@ -795,15 +811,20 @@
                             <input type="number" id="modal-pallet-count" class="form-control" min="1"
                                 max="100" value="1">
                         </div>
-                        <div class="col-4">
+                        <div class="col-4" id="modal-jenis-wrap">
                             <label class="form-label">Jenis <span class="text-danger">*</span></label>
                             <select id="modal-jenis" class="form-select">
                                 <option value="P" selected>P (Full Pallet)</option>
                                 <option value="R">R (Receh)</option>
                             </select>
                         </div>
+                        <div class="col-4 d-none" id="modal-liquid-info">
+                            <label class="form-label">Jenis</label>
+                            <div class="form-control bg-light text-info fw-bold text-center">Liquid (Gelondongan)</div>
+                        </div>
                         <div class="col-4">
-                            <label class="form-label">Qty per Pallet (KG) <span class="text-danger">*</span></label>
+                            <label class="form-label" id="modal-qty-label">Qty per Pallet (KG) <span
+                                    class="text-danger">*</span></label>
                             <input type="number" step="any" id="modal-qty-pallet" class="form-control"
                                 placeholder="0">
                         </div>
@@ -864,6 +885,7 @@
                                         mid: item.mid,
                                         nama: item.nama,
                                         uom: item.uom,
+                                        tipe_barang: item.tipe_barang || 'non_liquid',
                                         qty_pallet: item.qty_pallet
                                     };
                                 })
@@ -882,20 +904,44 @@
                         .qty_pallet !== '') ? parseFloat(data.qty_pallet) : 0;
                     $row.find('.detail-qty-pallet').val(cleanQty);
 
-                    let j = $row.find('.detail-jenis').val();
-                    let $qtyInput = $row.find('.detail-qty');
-                    if (j === 'P') {
-                        $qtyInput.val(cleanQty > 0 ? cleanQty : '').prop('readonly', true);
-                    } else {
-                        $qtyInput.prop('readonly', false);
-                        if (!$qtyInput.val() || $qtyInput.val() == '0') {
-                            $qtyInput.val(cleanQty > 0 ? cleanQty : '');
-                        }
-                    }
+                    applyRowTipeBarang($row, data.tipe_barang || 'non_liquid', cleanQty, true);
                     setJamMuatIfEmpty();
                     recalculateSummary();
                     triggerAutoSave();
                 });
+            }
+
+            function applyRowTipeBarang($row, tipeBarang, cleanQty, isSelect) {
+                const isLiquid = tipeBarang === 'liquid';
+                $row.find('.detail-tipe-barang').val(isLiquid ? 'liquid' : 'non_liquid');
+                $row.find('.btn-duplicate-row').toggleClass('d-none', isLiquid);
+                const $selJenis = $row.find('.detail-jenis');
+                const $hidLiquid = $row.find('.detail-jenis-liquid');
+                const $badgeLiquid = $row.find('.detail-liquid-badge');
+                const $qtyInput = $row.find('.detail-qty');
+
+                if (isLiquid) {
+                    $selJenis.addClass('d-none').prop('disabled', true);
+                    $hidLiquid.prop('disabled', false);
+                    $badgeLiquid.removeClass('d-none');
+                    $qtyInput.prop('readonly', false);
+                    if (isSelect && (!$qtyInput.val() || $qtyInput.val() == '0')) {
+                        $qtyInput.val('');
+                    }
+                } else {
+                    $selJenis.removeClass('d-none').prop('disabled', false);
+                    $hidLiquid.prop('disabled', true);
+                    $badgeLiquid.addClass('d-none');
+                    let j = $selJenis.val() || 'P';
+                    if (j === 'P') {
+                        $qtyInput.val(cleanQty > 0 ? cleanQty : '').prop('readonly', true);
+                    } else {
+                        $qtyInput.prop('readonly', false);
+                        if (isSelect && (!$qtyInput.val() || $qtyInput.val() == '0')) {
+                            $qtyInput.val(cleanQty > 0 ? cleanQty : '');
+                        }
+                    }
+                }
             }
 
             $('.material-select').each(function() {
@@ -923,16 +969,19 @@
                             <input type="hidden" name="details[${rowCounter}][mid]" class="detail-mid">
                             <input type="hidden" name="details[${rowCounter}][nama_barang]" class="detail-nama">
                             <input type="hidden" class="detail-qty-pallet" value="0">
+                            <input type="hidden" class="detail-tipe-barang" value="non_liquid">
                             <select class="form-select form-select-sm material-select" style="width: 100%;"></select>
                         </td>
                         <td>
                             <input type="text" name="details[${rowCounter}][batch_number]" class="form-control form-control-sm table-input text-center" placeholder="Batch...">
                         </td>
-                        <td>
+                        <td class="text-center">
                             <select name="details[${rowCounter}][jenis]" class="form-select form-select-sm fw-bold text-center detail-jenis">
                                 <option value="P" selected>P</option>
                                 <option value="R">R</option>
                             </select>
+                            <input type="hidden" name="details[${rowCounter}][jenis]" class="detail-jenis-liquid" value="Liquid" disabled>
+                            <span class="badge bg-info-subtle text-info detail-liquid-badge d-none">Liquid</span>
                         </td>
                         <td>
                             <input type="text" name="details[${rowCounter}][uom]" class="form-control form-control-sm table-input detail-uom text-center" value="KG" placeholder="KG">
@@ -965,6 +1014,8 @@
                 let mid = $currentRow.find('.detail-mid').val() || '';
                 let nama = $currentRow.find('.detail-nama').val() || '';
                 let qtyPallet = $currentRow.find('.detail-qty-pallet').val() || 0;
+                let tipeBarang = $currentRow.find('.detail-tipe-barang').val() || 'non_liquid';
+                let isLiquid = tipeBarang === 'liquid';
                 let batch = $currentRow.find('input[name*="[batch_number]"]').val() || '';
                 let jenis = $currentRow.find('.detail-jenis').val() || 'P';
                 let uom = $currentRow.find('.detail-uom').val() || 'KG';
@@ -974,7 +1025,7 @@
                 let optionHtml = '';
                 if (materialId || mid) {
                     optionHtml =
-                        `<option value="${materialId}" data-mid="${mid}" data-nama="${nama}" data-uom="${uom}" data-qty-pallet="${qtyPallet}" selected>[${mid}] ${nama}</option>`;
+                        `<option value="${materialId}" data-mid="${mid}" data-nama="${nama}" data-uom="${uom}" data-tipe-barang="${tipeBarang}" data-qty-pallet="${qtyPallet}" selected>[${mid}] ${nama}</option>`;
                 }
 
                 let newRow = `
@@ -985,6 +1036,7 @@
                             <input type="hidden" name="details[${rowCounter}][mid]" class="detail-mid" value="${mid}">
                             <input type="hidden" name="details[${rowCounter}][nama_barang]" class="detail-nama" value="${nama}">
                             <input type="hidden" class="detail-qty-pallet" value="${qtyPallet}">
+                            <input type="hidden" class="detail-tipe-barang" value="${tipeBarang}">
                             <select class="form-select form-select-sm material-select" style="width: 100%;">
                                 ${optionHtml}
                             </select>
@@ -992,23 +1044,25 @@
                         <td>
                             <input type="text" name="details[${rowCounter}][batch_number]" class="form-control form-control-sm table-input text-center" value="${batch}" placeholder="Batch...">
                         </td>
-                        <td>
-                            <select name="details[${rowCounter}][jenis]" class="form-select form-select-sm fw-bold text-center detail-jenis">
+                        <td class="text-center">
+                            <select name="details[${rowCounter}][jenis]" class="form-select form-select-sm fw-bold text-center detail-jenis ${isLiquid ? 'd-none' : ''}" ${isLiquid ? 'disabled' : ''}>
                                 <option value="P" ${jenis === 'P' ? 'selected' : ''}>P</option>
                                 <option value="R" ${jenis === 'R' ? 'selected' : ''}>R</option>
                             </select>
+                            <input type="hidden" name="details[${rowCounter}][jenis]" class="detail-jenis-liquid" value="Liquid" ${isLiquid ? '' : 'disabled'}>
+                            <span class="badge bg-info-subtle text-info detail-liquid-badge ${isLiquid ? '' : 'd-none'}">Liquid</span>
                         </td>
                         <td>
                             <input type="text" name="details[${rowCounter}][uom]" class="form-control form-control-sm table-input detail-uom text-center" value="${uom}" placeholder="KG">
                         </td>
                         <td>
-                            <input type="number" step="any" name="details[${rowCounter}][qty]" class="form-control form-control-sm table-input detail-qty text-end fw-bold" value="${qty}" ${jenis === 'P' ? 'readonly' : ''} placeholder="0" required>
+                            <input type="number" step="any" name="details[${rowCounter}][qty]" class="form-control form-control-sm table-input detail-qty text-end fw-bold" value="${qty}" ${!isLiquid && jenis === 'P' ? 'readonly' : ''} placeholder="0" required>
                         </td>
                         <td>
                             <input type="text" name="details[${rowCounter}][keterangan]" class="form-control form-control-sm table-input detail-keterangan" value="${keterangan}" placeholder="Contoh: 20 zak, sample, dsb">
                         </td>
                         <td class="text-center text-nowrap">
-                            <button type="button" class="btn btn-sm btn-soft-primary btn-duplicate-row me-1" title="Duplikat Baris (Row Below)"><i class="ri-file-copy-line"></i></button>
+                            <button type="button" class="btn btn-sm btn-soft-primary btn-duplicate-row me-1 ${isLiquid ? 'd-none' : ''}" title="Duplikat Baris (Row Below)"><i class="ri-file-copy-line"></i></button>
                             <button type="button" class="btn btn-sm btn-soft-danger btn-delete-row" title="Hapus Baris"><i class="ri-delete-bin-line"></i></button>
                         </td>
                     </tr>
@@ -1055,11 +1109,12 @@
 
             $(document).on('input change', '.detail-qty', function() {
                 let $row = $(this).closest('tr');
+                let tipeBarang = $row.find('.detail-tipe-barang').val() || 'non_liquid';
                 let j = $row.find('.detail-jenis').val();
                 let maxQty = parseFloat($row.find('.detail-qty-pallet').val()) || 0;
                 let val = parseFloat($(this).val()) || 0;
 
-                if (j === 'R' && maxQty > 0 && val > maxQty) {
+                if (tipeBarang !== 'liquid' && j === 'R' && maxQty > 0 && val > maxQty) {
                     Swal.fire({
                         icon: 'warning',
                         title: 'Qty Melebihi Full Pallet!',
@@ -1183,6 +1238,7 @@
                                     mid: item.mid,
                                     nama: item.nama,
                                     uom: item.uom,
+                                    tipe_barang: item.tipe_barang || 'non_liquid',
                                     qty_pallet: item.qty_pallet
                                 };
                             })
@@ -1196,11 +1252,25 @@
                 $('#modal-uom').val(d.uom || 'KG');
                 let cleanModalQty = (d.qty_pallet !== undefined && d.qty_pallet !== null && d.qty_pallet !==
                     '') ? parseFloat(d.qty_pallet) : '';
-                $('#modal-qty-pallet').val(!isNaN(cleanModalQty) && cleanModalQty > 0 ? cleanModalQty : '');
-                if ($('#modal-jenis').val() === 'P') {
-                    $('#modal-qty-pallet').prop('readonly', true);
+                const isLiquid = (d.tipe_barang === 'liquid');
+                if (isLiquid) {
+                    $('#modal-jenis-wrap').addClass('d-none');
+                    $('#modal-liquid-info').removeClass('d-none');
+                    $('#modal-qty-label').html(
+                        'Total Qty (Gelondongan) <span class="text-danger">*</span>');
+                    $('#modal-pallet-count').val(1);
+                    $('#modal-qty-pallet').val('').prop('readonly', false);
                 } else {
-                    $('#modal-qty-pallet').prop('readonly', false);
+                    $('#modal-jenis-wrap').removeClass('d-none');
+                    $('#modal-liquid-info').addClass('d-none');
+                    $('#modal-qty-label').html('Qty per Pallet (KG) <span class="text-danger">*</span>');
+                    $('#modal-qty-pallet').val(!isNaN(cleanModalQty) && cleanModalQty > 0 ? cleanModalQty :
+                        '');
+                    if ($('#modal-jenis').val() === 'P') {
+                        $('#modal-qty-pallet').prop('readonly', true);
+                    } else {
+                        $('#modal-qty-pallet').prop('readonly', false);
+                    }
                 }
             });
 
@@ -1219,6 +1289,7 @@
             $('#modal-qty-pallet').on('input change', function() {
                 let j = $('#modal-jenis').val();
                 let selData = $('#modal-material-select').select2('data')[0];
+                if (selData && selData.tipe_barang === 'liquid') return;
                 let maxQty = selData ? (parseFloat(selData.qty_pallet) || 0) : 0;
                 let val = parseFloat($(this).val()) || 0;
                 if (j === 'R' && maxQty > 0 && val > maxQty) {
@@ -1240,14 +1311,15 @@
                     });
                     return;
                 }
+                const isLiquid = selData.tipe_barang === 'liquid';
                 let palletCount = parseInt($('#modal-pallet-count').val()) || 1;
-                let jenisVal = $('#modal-jenis').val() || 'P';
+                let jenisVal = isLiquid ? 'Liquid' : ($('#modal-jenis').val() || 'P');
                 let maxPalletQty = parseFloat(selData.qty_pallet) || 0;
-                let qtyVal = parseFloat($('#modal-qty-pallet').val()) || (maxPalletQty > 0 ? maxPalletQty :
-                    0);
-                if (jenisVal === 'P' && maxPalletQty > 0) {
+                let qtyVal = parseFloat($('#modal-qty-pallet').val()) || ((!isLiquid && maxPalletQty > 0) ?
+                    maxPalletQty : 0);
+                if (!isLiquid && jenisVal === 'P' && maxPalletQty > 0) {
                     qtyVal = maxPalletQty;
-                } else if (jenisVal === 'R' && maxPalletQty > 0 && qtyVal > maxPalletQty) {
+                } else if (!isLiquid && jenisVal === 'R' && maxPalletQty > 0 && qtyVal > maxPalletQty) {
                     Swal.fire({
                         icon: 'warning',
                         title: 'Qty Melebihi Full Pallet!',
@@ -1268,6 +1340,7 @@
                                 <input type="hidden" name="details[${rowCounter}][mid]" class="detail-mid" value="${selData.mid}">
                                 <input type="hidden" name="details[${rowCounter}][nama_barang]" class="detail-nama" value="${selData.nama}">
                                 <input type="hidden" class="detail-qty-pallet" value="${maxPalletQty}">
+                                <input type="hidden" class="detail-tipe-barang" value="${isLiquid ? 'liquid' : 'non_liquid'}">
                                 <select class="form-select form-select-sm material-select" style="width: 100%;">
                                     <option value="${selData.id}" selected>[${selData.mid}] ${selData.nama}</option>
                                 </select>
@@ -1275,23 +1348,25 @@
                             <td>
                                 <input type="text" name="details[${rowCounter}][batch_number]" class="form-control form-control-sm table-input text-center" value="${batchVal}">
                             </td>
-                            <td>
-                                <select name="details[${rowCounter}][jenis]" class="form-select form-select-sm fw-bold text-center detail-jenis">
+                            <td class="text-center">
+                                <select name="details[${rowCounter}][jenis]" class="form-select form-select-sm fw-bold text-center detail-jenis ${isLiquid ? 'd-none' : ''}" ${isLiquid ? 'disabled' : ''}>
                                     <option value="P" ${jenisVal === 'P' ? 'selected' : ''}>P</option>
                                     <option value="R" ${jenisVal === 'R' ? 'selected' : ''}>R</option>
                                 </select>
+                                <input type="hidden" name="details[${rowCounter}][jenis]" class="detail-jenis-liquid" value="Liquid" ${isLiquid ? '' : 'disabled'}>
+                                <span class="badge bg-info-subtle text-info detail-liquid-badge ${isLiquid ? '' : 'd-none'}">Liquid</span>
                             </td>
                             <td>
                                 <input type="text" name="details[${rowCounter}][uom]" class="form-control form-control-sm table-input detail-uom text-center" value="${selData.uom || 'KG'}">
                             </td>
                             <td>
-                                <input type="number" step="any" name="details[${rowCounter}][qty]" class="form-control form-control-sm table-input detail-qty text-end fw-bold" value="${qtyVal}" ${jenisVal === 'P' ? 'readonly' : ''} required>
+                                <input type="number" step="any" name="details[${rowCounter}][qty]" class="form-control form-control-sm table-input detail-qty text-end fw-bold" value="${qtyVal}" ${!isLiquid && jenisVal === 'P' ? 'readonly' : ''} required>
                             </td>
                             <td>
                                 <input type="text" name="details[${rowCounter}][keterangan]" class="form-control form-control-sm table-input detail-keterangan" value="${ketVal}">
                             </td>
                             <td class="text-center text-nowrap">
-                                <button type="button" class="btn btn-sm btn-soft-primary btn-duplicate-row me-1" title="Duplikat Baris (Row Below)"><i class="ri-file-copy-line"></i></button>
+                                <button type="button" class="btn btn-sm btn-soft-primary btn-duplicate-row me-1 ${isLiquid ? 'd-none' : ''}" title="Duplikat Baris (Row Below)"><i class="ri-file-copy-line"></i></button>
                                 <button type="button" class="btn btn-sm btn-soft-danger btn-delete-row" title="Hapus Baris"><i class="ri-delete-bin-line"></i></button>
                             </td>
                         </tr>
@@ -1515,7 +1590,8 @@
                     hasPendingAutoSave = false;
                     const formEl = document.getElementById('form-bongkar-wrm');
                     if (formEl) {
-                        navigator.sendBeacon('{{ route('wrm.bongkar_muat.save_draft') }}', new FormData(formEl));
+                        navigator.sendBeacon('{{ route('wrm.bongkar_muat.save_draft') }}', new FormData(
+                            formEl));
                     }
                 }
             });

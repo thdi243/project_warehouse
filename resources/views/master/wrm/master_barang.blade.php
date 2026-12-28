@@ -33,6 +33,7 @@
                                     <th>MID</th>
                                     <th>Nama Barang</th>
                                     <th>UOM</th>
+                                    <th class="text-center">Tipe Barang</th>
                                     {{-- <th>Loc</th> --}}
                                     <th class="text-end">Qty KG/Pallet</th>
                                     <th>Dibuat</th>
@@ -74,6 +75,14 @@
                         <div class="mb-2">
                             <label>UOM <span class="text-danger">*</span></label>
                             <input type="text" class="form-control" id="uom" required>
+                        </div>
+
+                        <div class="mb-2">
+                            <label>Tipe Barang <span class="text-danger">*</span></label>
+                            <select class="form-select" id="tipe_barang" required>
+                                <option value="non_liquid">Non Liquid</option>
+                                <option value="liquid">Liquid</option>
+                            </select>
                         </div>
 
                         {{-- <div class="mb-2">
@@ -170,12 +179,17 @@
                             `;
                         }
 
+                        let tipeBadge = (v.tipe_barang === 'liquid') ?
+                            '<span class="badge badge-soft-info">Liquid</span>' :
+                            '<span class="badge badge-soft-secondary">Non Liquid</span>';
+
                         html += `
                             <tr>
                                 <td class="text-center">${i + 1}</td>
                                 <td>${v.mid}</td>
                                 <td>${v.nama_barang}</td>
                                 <td>${v.uom}</td>
+                                <td class="text-center">${tipeBadge}</td>
                                 <td class="text-end">${v.qty_kg ? formNum.format(v.qty_kg) : '-'}</td>
                                 <td>${v.created_by?.nama_lengkap ?? '-'}</td>
                                 <td class="text-center">${btnAction}</td>
@@ -189,6 +203,7 @@
             $('#btnTambah').click(function() {
                 $('#formBarang')[0].reset();
                 $('#id').val('');
+                $('#tipe_barang').val('non_liquid');
                 $('#modalBarang').modal('show');
             });
 
@@ -199,6 +214,7 @@
                 $('#mid').val(data.mid);
                 $('#nama_barang').val(data.nama_barang);
                 $('#uom').val(data.uom);
+                $('#tipe_barang').val(data.tipe_barang || 'non_liquid');
                 // $('#loc_id').val(data.loc_id);
                 $('#qty_kg').val(data.qty_kg);
 
@@ -227,6 +243,7 @@
                         mid: $('#mid').val(),
                         nama_barang: $('#nama_barang').val(),
                         uom: $('#uom').val(),
+                        tipe_barang: $('#tipe_barang').val(),
                         // loc_id: $('#loc_id').val(),
                         qty_kg: $('#qty_kg').val(),
                     },

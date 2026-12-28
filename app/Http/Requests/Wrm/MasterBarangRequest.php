@@ -30,6 +30,7 @@ class MasterBarangRequest extends FormRequest
             ],
             'nama_barang'  => 'required|string|max:255',
             'uom'          => 'required|string|max:50',
+            'tipe_barang'  => 'nullable|in:non_liquid,liquid',
             // 'loc_id'        => 'required',
             'qty_kg'        => 'required',
         ];

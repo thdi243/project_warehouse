@@ -33,6 +33,7 @@ class MasterBarangController extends Controller
     {
         $barang = MasterBarangModel::create([
             ...$request->validated(),
+            'tipe_barang' => $request->input('tipe_barang') ?: 'non_liquid',
             'created_by' => Auth::id(),
         ]);
 
@@ -72,6 +73,7 @@ class MasterBarangController extends Controller
 
         $barang->update([
             ...$request->validated(),
+            'tipe_barang' => $request->input('tipe_barang') ?: 'non_liquid',
             'updated_by' => Auth::id(),
         ]);
 

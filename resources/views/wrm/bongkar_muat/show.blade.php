@@ -175,7 +175,13 @@
                                                 <td class="fw-bold text-center">{{ $d->mid ?: ($d->material->mid ?? '-') }}</td>
                                                 <td>{{ $d->nama_barang ?: ($d->material->nama_barang ?? '-') }}</td>
                                                 <td class="text-center fw-bold">
-                                                    <span class="badge {{ ($d->jenis ?? 'P') === 'P' ? 'bg-soft-primary text-primary' : 'bg-soft-warning text-warning' }}">{{ $d->jenis ?? 'P' }}</span>
+                                                    @php
+                                                        $jVal = $d->jenis ?? 'P';
+                                                        $jBadge = $jVal === 'Liquid'
+                                                            ? 'bg-soft-info text-info'
+                                                            : ($jVal === 'P' ? 'bg-soft-primary text-primary' : 'bg-soft-warning text-warning');
+                                                    @endphp
+                                                    <span class="badge {{ $jBadge }}">{{ $jVal }}</span>
                                                 </td>
                                                 <td class="text-center">{{ $d->uom }}</td>
                                                 <td class="text-end fw-bold">{{ number_format($d->qty, 0, ',', '.') }}</td>

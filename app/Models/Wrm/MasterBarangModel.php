@@ -53,6 +53,7 @@ class MasterBarangModel extends Model
         'mid',
         'nama_barang',
         'uom',
+        'tipe_barang',
         // 'loc_id',
         'qty_kg',
         'created_by',

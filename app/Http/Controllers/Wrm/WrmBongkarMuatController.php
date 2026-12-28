@@ -418,14 +418,13 @@ class WrmBongkarMuatController extends Controller
                     $namaBarang = $this->cleanNull($detail['nama_barang'] ?? null);
                     $uomVal = $this->cleanNull($detail['uom'] ?? null);
 
-                    if ($matId && (empty($namaBarang) || empty($mid))) {
-                        $mat = MasterBarangModel::find($matId);
-                        if ($mat) {
-                            $mid = $mid ?: $mat->mid;
-                            $namaBarang = $namaBarang ?: $mat->nama_barang;
-                            $uomVal = $uomVal ?: ($mat->uom ?? 'KG');
-                        }
+                    $mat = $matId ? MasterBarangModel::find($matId) : null;
+                    if ($mat && (empty($namaBarang) || empty($mid))) {
+                        $mid = $mid ?: $mat->mid;
+                        $namaBarang = $namaBarang ?: $mat->nama_barang;
+                        $uomVal = $uomVal ?: ($mat->uom ?? 'KG');
                     }
+                    $isLiquid = $mat && ($mat->tipe_barang === 'liquid');
 
                     WrmBongkarMuatDetail::create([
                         'wrm_bongkar_muat_id' => $order->id,
@@ -435,7 +434,7 @@ class WrmBongkarMuatController extends Controller
                         'uom' => $uomVal ?: 'KG',
                         'qty' => $detail['qty'] ?? 0,
                         'batch_number' => $this->cleanNull($detail['batch_number'] ?? null),
-                        'jenis' => $this->cleanNull($detail['jenis'] ?? null) ?: 'P',
+                        'jenis' => $isLiquid ? 'Liquid' : ($this->cleanNull($detail['jenis'] ?? null) ?: 'P'),
                         'keterangan' => $this->cleanNull($detail['keterangan'] ?? null),
                     ]);
                 }
@@ -544,14 +543,13 @@ class WrmBongkarMuatController extends Controller
                 $namaBarang = $this->cleanNull($detail['nama_barang'] ?? null);
                 $uomVal = $this->cleanNull($detail['uom'] ?? null);
 
-                if ($matId && (empty($namaBarang) || empty($mid))) {
-                    $mat = MasterBarangModel::find($matId);
-                    if ($mat) {
-                        $mid = $mid ?: $mat->mid;
-                        $namaBarang = $namaBarang ?: $mat->nama_barang;
-                        $uomVal = $uomVal ?: ($mat->uom ?? 'KG');
-                    }
+                $mat = $matId ? MasterBarangModel::find($matId) : null;
+                if ($mat && (empty($namaBarang) || empty($mid))) {
+                    $mid = $mid ?: $mat->mid;
+                    $namaBarang = $namaBarang ?: $mat->nama_barang;
+                    $uomVal = $uomVal ?: ($mat->uom ?? 'KG');
                 }
+                $isLiquid = $mat && ($mat->tipe_barang === 'liquid');
 
                 WrmBongkarMuatDetail::create([
                     'wrm_bongkar_muat_id' => $order->id,
@@ -561,7 +559,7 @@ class WrmBongkarMuatController extends Controller
                     'uom' => $uomVal ?: 'KG',
                     'qty' => $detail['qty'] ?? 0,
                     'batch_number' => $this->cleanNull($detail['batch_number'] ?? null),
-                    'jenis' => $this->cleanNull($detail['jenis'] ?? null) ?: 'P',
+                    'jenis' => $isLiquid ? 'Liquid' : ($this->cleanNull($detail['jenis'] ?? null) ?: 'P'),
                     'keterangan' => $this->cleanNull($detail['keterangan'] ?? null),
                 ]);
             }
@@ -820,6 +818,7 @@ class WrmBongkarMuatController extends Controller
                 'mid' => $m->mid,
                 'nama' => $m->nama_barang,
                 'uom' => $m->uom ?? 'KG',
+                'tipe_barang' => $m->tipe_barang ?: 'non_liquid',
                 'qty_pallet' => $m->qty_kg !== null ? (float) $m->qty_kg : 0,
             ];
         });
