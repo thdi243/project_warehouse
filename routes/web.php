@@ -131,9 +131,12 @@ Route::middleware('auth')->group(function () {
         Route::middleware(['permission:mtc-sipil-data'])->group(function () {
             Route::get('/data', [MtcSipilController::class, 'dataIndex'])->name('data.index');
             Route::get('/data/list', [MtcSipilController::class, 'getData'])->name('data.list');
+            Route::get('/download/{id}', [MtcSipilController::class, 'downloadPdf'])->name('download');
+        });
+
+        Route::middleware(['permission:mtc-sipil-data-plus'])->group(function () {
             Route::post('/update/{id}', [MtcSipilController::class, 'update'])->name('update');
             Route::delete('/delete/{id}', [MtcSipilController::class, 'destroy'])->name('delete');
-            Route::get('/download/{id}', [MtcSipilController::class, 'downloadPdf'])->name('download');
         });
 
         Route::get('/detail/{id}', [MtcSipilController::class, 'detail'])->name('detail');
