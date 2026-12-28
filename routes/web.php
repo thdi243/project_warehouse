@@ -1416,10 +1416,14 @@ Route::middleware('auth')->group(function () {
             Route::get('/history/{id}', [KempuTraceabilityController::class, 'history'])->name('history');
         });
 
-        // Edit Data Kempu (Master, Siklus Reused / PO, Status) - Otorisasi Khusus
+        // Edit Data Kempu (Master, Siklus Reused / PO, Status) & Edit Transaksi Scan - Otorisasi Khusus
         Route::prefix('edit-data')->name('edit_data.')->middleware(['permission:kempu-edit-data'])->group(function () {
             Route::get('/{id}', [KempuEditDataController::class, 'show'])->name('show');
             Route::post('/{id}', [KempuEditDataController::class, 'update'])->name('update');
+        });
+        Route::prefix('edit-scan')->name('edit_scan.')->middleware(['permission:kempu-edit-data'])->group(function () {
+            Route::get('/{historyId}', [KempuEditDataController::class, 'showScan'])->name('show');
+            Route::post('/{historyId}', [KempuEditDataController::class, 'updateScan'])->name('update');
         });
 
         // QC Kempu (QC PM & QC Proses)

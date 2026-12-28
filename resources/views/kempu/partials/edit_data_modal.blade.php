@@ -1,6 +1,6 @@
 @can('permission', 'kempu-edit-data')
 <style>
-    #modalKempuEditData { z-index: 1065; }
+    #modalKempuEditData, #modalKempuEditScan { z-index: 1065; }
     #modalKempuEditData .nav-pills .nav-link.active {
         background-color: #f59e0b;
         color: #111827;
@@ -232,6 +232,7 @@
     window.__kempuEditModalInitialized = true;
 
     const EDIT_BASE_URL = "{{ url('/kempu/edit-data') }}";
+    const EDIT_SCAN_URL = "{{ url('/kempu/edit-scan') }}";
     const CSRF_TOKEN = "{{ csrf_token() }}";
 
     const editState = {
@@ -239,6 +240,8 @@
         cycles: [],
         activeMainReused: 0,
         onSaved: null,
+        scanHistoryId: null,
+        onScanSaved: null,
     };
 
     function populateSelect($el, optionsObj, selectedVal) {
@@ -461,6 +464,166 @@
                 $btn.prop('disabled', false).html(origHtml);
             });
     });
+
+    window.openKempuEditScanModal = function(historyId, onSavedCallback) {
+        if (!historyId) return;
+
+        editState.scanHistoryId = historyId;
+        editState.onScanSaved = typeof onSavedCallback === 'function' ? onSavedCallback : null;
+
+        $('#editScanKempuBadge').text('-');
+        $('#editScanError').addClass('d-none').text('');
+        $('#editScanLoading').removeClass('d-none');
+        $('#editScanFormBody').addClass('d-none');
+        $('#btnSaveKempuEditScan').prop('disabled', true);
+        $('#editScanReason').val('');
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKempuEditScan')).show();
+
+        $.get(EDIT_SCAN_URL + '/' + encodeURIComponent(historyId))
+            .done(function(res) {
+                if (!res.status || !res.scan) {
+                    $('#editScanError').removeClass('d-none').text(res.message || 'Gagal memuat transaksi scan.');
+                    return;
+                }
+                const s = res.scan;
+                $('#editScanKempuBadge').text(s.id_kempu || '-');
+                $('#editScanActionLabel').text(s.action || '-');
+                $('#editScanRouteLabel').text(`${s.from_location} → ${s.to_location}`);
+                $('#editScanOperatorLabel').text(s.operator_display_name || '-');
+                $('#editScanCreatedAt').val(s.created_at || '');
+                $('#editScanNoPo').val(s.no_po || '');
+                $('#editScanNotes').val(s.notes || '');
+
+                $('#editScanFormBody').removeClass('d-none');
+                $('#btnSaveKempuEditScan').prop('disabled', false);
+            })
+            .fail(function(xhr) {
+                $('#editScanError').removeClass('d-none').text(xhr.responseJSON?.message || 'Gagal memuat transaksi scan.');
+            })
+            .always(function() {
+                $('#editScanLoading').addClass('d-none');
+            });
+    };
+
+    $('#formKempuEditScan').on('submit', function(e) {
+        e.preventDefault();
+        if (!editState.scanHistoryId) return;
+
+        const reason = ($('#editScanReason').val() || '').trim();
+        if (reason.length < 3) {
+            $('#editScanError').removeClass('d-none').text('Alasan perubahan wajib diisi minimal 3 karakter.');
+            $('#editScanReason').focus();
+            return;
+        }
+
+        const payload = {
+            _token: CSRF_TOKEN,
+            reason: reason,
+            created_at: $('#editScanCreatedAt').val(),
+            no_po: $('#editScanNoPo').val(),
+            notes: $('#editScanNotes').val(),
+        };
+
+        $('#editScanError').addClass('d-none').text('');
+        const $btn = $('#btnSaveKempuEditScan');
+        const origHtml = $btn.html();
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Menyimpan...');
+
+        $.post(EDIT_SCAN_URL + '/' + encodeURIComponent(editState.scanHistoryId), payload)
+            .done(function(res) {
+                if (!res.status) {
+                    $('#editScanError').removeClass('d-none').text(res.message || 'Gagal menyimpan transaksi.');
+                    return;
+                }
+                bootstrap.Modal.getOrCreateInstance(document.getElementById('modalKempuEditScan')).hide();
+                if (typeof Swal !== 'undefined') {
+                    Swal.fire({ icon: 'success', title: 'Berhasil Diperbarui', text: res.message, timer: 2000, showConfirmButton: false });
+                }
+                if (editState.onScanSaved) editState.onScanSaved(res);
+            })
+            .fail(function(xhr) {
+                const json = xhr.responseJSON || {};
+                let msg = json.message || 'Terjadi kesalahan saat menyimpan transaksi.';
+                if (json.errors) {
+                    const k = Object.keys(json.errors)[0];
+                    if (k && json.errors[k]?.length) msg = json.errors[k][0];
+                }
+                $('#editScanError').removeClass('d-none').text(msg);
+            })
+            .always(function() {
+                $btn.prop('disabled', false).html(origHtml);
+            });
+    });
 })();
 </script>
+
+{{-- ===================== MODAL 2: EDIT TRANSAKSI SCAN ===================== --}}
+<div class="modal fade km-modal" id="modalKempuEditScan" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content shadow-lg border-0">
+            <div class="modal-header bg-warning text-dark py-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="rounded-3 d-inline-flex align-items-center justify-content-center"
+                        style="width:34px; height:34px; background:rgba(0,0,0,.1)">
+                        <i class="ri-time-line fs-18"></i>
+                    </span>
+                    <div>
+                        <h5 class="modal-title fw-bold text-dark mb-0">Edit Transaksi Scan</h5>
+                        <span class="fs-12 text-dark opacity-75">ID Kempu: <strong class="font-monospace" id="editScanKempuBadge">-</strong></span>
+                    </div>
+                </div>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <form id="formKempuEditScan" autocomplete="off">
+                <div class="modal-body p-3 p-lg-4">
+                    <div id="editScanLoading" class="text-center py-4 d-none">
+                        <div class="spinner-border text-warning mb-2" role="status"></div>
+                        <div class="fs-13 text-muted">Memuat detail transaksi scan...</div>
+                    </div>
+
+                    <div id="editScanError" class="alert alert-danger d-none fs-12 mb-3"></div>
+
+                    <div id="editScanFormBody">
+                        <div class="p-2 rounded border km-surface-soft mb-3 fs-12">
+                            <div><strong>Aksi:</strong> <span id="editScanActionLabel">-</span></div>
+                            <div><strong>Rute:</strong> <span id="editScanRouteLabel">-</span> &bull; <strong>Operator:</strong> <span id="editScanOperatorLabel">-</span></div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fs-12 fw-semibold">Tanggal &amp; Jam Scan <span class="text-danger">*</span></label>
+                            <input type="datetime-local" class="form-control form-control-sm" id="editScanCreatedAt" required>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fs-12 fw-semibold">No. PO</label>
+                            <input type="text" class="form-control form-control-sm font-monospace" id="editScanNoPo" maxlength="100" placeholder="Opsional">
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label fs-12 fw-semibold">Catatan Transaksi</label>
+                            <textarea class="form-control form-control-sm" id="editScanNotes" rows="2" maxlength="1000"></textarea>
+                        </div>
+
+                        <div>
+                            <label class="form-label fs-12 fw-bold text-danger">
+                                Alasan Perubahan <span class="text-danger">*</span>
+                            </label>
+                            <textarea class="form-control form-control-sm" id="editScanReason" rows="2" maxlength="500"
+                                placeholder="Contoh: Koreksi jam scan karena penyesuaian shift..." required></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Batal</button>
+                    <button type="submit" class="btn btn-sm btn-warning fw-semibold" id="btnSaveKempuEditScan">
+                        <i class="ri-save-3-line me-1"></i>Simpan Transaksi
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endcan

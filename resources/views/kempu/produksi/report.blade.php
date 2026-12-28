@@ -421,14 +421,7 @@
                         <!-- Populated by JS -->
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 d-flex justify-content-between align-items-center">
-                    <div>
-                        @can('permission', 'kempu-edit-data')
-                        <button type="button" class="btn btn-sm btn-warning fw-semibold d-none" id="btnOpenEditFromProdDetail">
-                            <i class="ri-edit-box-line me-1"></i>Edit Data
-                        </button>
-                        @endcan
-                    </div>
+                <div class="modal-footer bg-light py-2">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
@@ -440,6 +433,7 @@
 @section('scripts')
     <script>
         $(document).ready(function() {
+            const CAN_EDIT_KEMPU_DATA = @can('permission', 'kempu-edit-data') true @else false @endcan;
             let currentViewMode = 'history';
             let currentPage = 1;
             let currentPerPage = 20;
@@ -630,10 +624,11 @@
                                 </td>
                                 <td><small class="fw-medium">${operator}</small></td>
                                 <td><small class="text-muted text-wrap d-inline-block" style="max-width: 200px;">${item.notes ?? '-'}</small></td>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap">
                                     <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-1" onclick="viewTimeline('${item.id_kempu}')" title="Lihat Riwayat Lengkap">
                                         <i class="ri-history-line"></i> Riwayat
                                     </button>
+                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning rounded-pill px-2 py-1 ms-1" onclick="openKempuEditScanModal(${item.id}, function(){ loadTableData(currentPage); })" title="Edit Transaksi Scan"><i class="ri-edit-line"></i> Edit</button>` : ''}
                                 </td>
                             </tr>
                         `);
@@ -658,10 +653,11 @@
                                 </td>
                                 <td><span class="badge ${main.condition === 'NOT_OK' ? 'bg-danger' : 'bg-success'}">${main.condition ?? 'OK'}</span></td>
                                 <td>${waktuStr}</td>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap">
                                     <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-1" onclick="viewTimeline('${item.id_kempu}')" title="Lihat Riwayat">
                                         <i class="ri-history-line"></i> Riwayat
                                     </button>
+                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning rounded-pill px-2 py-1 ms-1" onclick="openKempuEditModal('${item.id_kempu}', function(){ loadTableData(currentPage); })" title="Edit Data Kempu"><i class="ri-edit-box-line"></i> Edit</button>` : ''}
                                 </td>
                             </tr>
                         `);
@@ -786,17 +782,7 @@
             });
 
             // Timeline Modal Handler
-            let currentProdDetailId = null;
-            $(document).on('click', '#btnOpenEditFromProdDetail', function() {
-                if (!currentProdDetailId || typeof window.openKempuEditModal !== 'function') return;
-                window.openKempuEditModal(currentProdDetailId, function() {
-                    window.viewTimeline(currentProdDetailId);
-                });
-            });
-
             window.viewTimeline = function(idKempu) {
-                currentProdDetailId = idKempu;
-                $('#btnOpenEditFromProdDetail').addClass('d-none');
                 $('#modalTimelineId').text(idKempu);
                 $('#timelineList').html(`
                     <div class="text-center py-4 text-muted">
@@ -818,8 +804,6 @@
 
                         const kempu = res.kempu;
                         const main = kempu.main || {};
-                        currentProdDetailId = kempu.id_kempu || idKempu;
-                        $('#btnOpenEditFromProdDetail').removeClass('d-none');
 
                         $('#kempuDetailLoc').text(main.current_location || '-');
                         $('#kempuDetailStatus').text(normalizeKempuStatus(main.current_status));

@@ -262,14 +262,7 @@
                 </div>
             </div>
 
-            <div class="modal-footer py-2 d-flex justify-content-between align-items-center">
-                <div>
-                    @can('permission', 'kempu-edit-data')
-                    <button type="button" class="btn btn-sm btn-warning fw-semibold d-none" id="btnOpenEditFromDetail">
-                        <i class="ri-edit-box-line me-1"></i>Edit Data
-                    </button>
-                    @endcan
-                </div>
+            <div class="modal-footer py-2">
                 <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
             </div>
         </div>
@@ -320,7 +313,6 @@
         photoGalleryRegistry: {},
         lightboxList: [],
         lightboxIndex: 0,
-        currentKempuId: null,
     };
 
     const LOCATION_LABELS = {
@@ -489,9 +481,6 @@
     window.openKempuTraceabilityModal = function(idKempu) {
         if (!idKempu) return;
 
-        modalState.currentKempuId = null;
-        $('#btnOpenEditFromDetail').addClass('d-none');
-
         $('#modalHistorySubtitle').text('Memuat ID / RFID / PO: ' + idKempu);
         $('#modalCyclesContainer').html('<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat dokumentasi foto siklus...</div>');
         $('#modalTimelineContainer').html('<div class="text-center py-4 km-text-muted"><i class="ri-loader-4-line ri-spin fs-22 d-block mb-1"></i>Memuat riwayat jejak kempu...</div>');
@@ -504,9 +493,6 @@
                 const k = res.kempu;
                 const cycles = res.cycle_fillings || [];
                 const histories = res.histories || [];
-
-                modalState.currentKempuId = k.id_kempu;
-                $('#btnOpenEditFromDetail').removeClass('d-none');
 
                 $('#modalHistorySubtitle').text('ID Kempu: ' + k.id_kempu + ' • Update terakhir: ' + k.last_scanned_at);
                 $('#modalKempuId').text(k.id_kempu);
@@ -688,13 +674,6 @@
 
     $(document).on('click', '.btn-view-history', function() {
         window.openKempuTraceabilityModal($(this).data('id'));
-    });
-
-    $(document).on('click', '#btnOpenEditFromDetail', function() {
-        if (!modalState.currentKempuId || typeof window.openKempuEditModal !== 'function') return;
-        window.openKempuEditModal(modalState.currentKempuId, function() {
-            window.openKempuTraceabilityModal(modalState.currentKempuId);
-        });
     });
 
     $(document).on('click', '.btn-open-lightbox', function(e) {

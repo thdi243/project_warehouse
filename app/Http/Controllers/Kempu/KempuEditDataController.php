@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Kempu;
 
 use App\Http\Controllers\Controller;
 use App\Models\Kempu\KempuCycleFillingModel;
+use App\Models\Kempu\KempuTrackingHistoryModel;
 use App\Models\Kempu\MasterKempuModel;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -92,6 +93,7 @@ class KempuEditDataController extends Controller
                 'has_nti'      => (bool) ($c->has_nti ?? true),
                 'is_draft'     => (bool) ($c->is_draft ?? false),
                 'filled_at'    => $c->filled_at ? Carbon::parse($c->filled_at)->format('Y-m-d\TH:i') : '',
+                'photo_urls'   => $c->photo_urls,
             ];
         })->values();
 
@@ -154,29 +156,22 @@ class KempuEditDataController extends Controller
             $request->merge(['master' => $masterInput]);
         }
 
-        $validated = $request->validate([
+        $scope = $request->input('scope', 'all');
+        $isProdScope = ($scope === 'production_filling');
+
+        $rules = [
+            'scope'                 => 'nullable|in:all,production_filling',
             'reason'                => 'required|string|min:3|max:500',
-            'master'                => 'required|array',
-            'master.rfid'           => ['nullable', 'string', 'max:100', Rule::unique('kempu_master', 'rfid')->ignore($kempu->id)],
-            'master.no_spb'         => 'nullable|string|max:100',
-            'master.gr_date'        => 'nullable|date',
-            'master.keterangan'     => 'nullable|string|max:500',
-            'master.status'         => 'required|in:aktif,nonaktif',
-
-            'main'                  => 'required|array',
-            'main.current_location' => 'required|string|max:50',
-            'main.current_status'   => 'required|string|max:50',
-            'main.reused_count'     => 'required|integer|min:0|max:50',
-            'main.max_reused'       => 'required|integer|min:1|max:100',
-            'main.condition'        => 'required|in:OK,NOT_OK',
-            'main.no_po'            => 'nullable|string|max:100',
-            'main.has_barcode'      => 'boolean',
-            'main.has_rfid'         => 'boolean',
-            'main.has_nti'          => 'boolean',
-
-            'cycle'                 => 'nullable|array',
+            'operator_name'         => 'nullable|string|max:150',
+            'operator_email'        => 'nullable|string|max:150',
+            'source_portal'         => 'nullable|string|max:50',
+            'photo_paths'           => 'nullable|array',
+            'photo_paths.*'         => 'nullable|string|max:255',
+            'clear_photos'          => 'nullable|array',
+            'clear_photos.*'        => 'nullable|string|max:50',
+            'cycle'                 => $isProdScope ? 'required|array' : 'nullable|array',
             'cycle.enabled'         => 'boolean',
-            'cycle.reused_count'    => 'nullable|required_if:cycle.enabled,1,true|integer|min:0|max:50',
+            'cycle.reused_count'    => $isProdScope ? 'required|integer|min:0|max:50' : 'nullable|required_if:cycle.enabled,1,true|integer|min:0|max:50',
             'cycle.no_po'           => 'nullable|string|max:100',
             'cycle.has_barcode'     => 'boolean',
             'cycle.has_rfid'        => 'boolean',
@@ -184,10 +179,31 @@ class KempuEditDataController extends Controller
             'cycle.is_draft'        => 'boolean',
             'cycle.filled_at'       => 'nullable|date',
             'cycle.sync_to_main'    => 'boolean',
-            'operator_name'         => 'nullable|string|max:150',
-            'operator_email'        => 'nullable|string|max:150',
-            'source_portal'         => 'nullable|string|max:50',
-        ], [
+        ];
+
+        if (!$isProdScope) {
+            $rules = array_merge($rules, [
+                'master'                => 'required|array',
+                'master.rfid'           => ['nullable', 'string', 'max:100', Rule::unique('kempu_master', 'rfid')->ignore($kempu->id)],
+                'master.no_spb'         => 'nullable|string|max:100',
+                'master.gr_date'        => 'nullable|date',
+                'master.keterangan'     => 'nullable|string|max:500',
+                'master.status'         => 'required|in:aktif,nonaktif',
+
+                'main'                  => 'required|array',
+                'main.current_location' => 'required|string|max:50',
+                'main.current_status'   => 'required|string|max:50',
+                'main.reused_count'     => 'required|integer|min:0|max:50',
+                'main.max_reused'       => 'required|integer|min:1|max:100',
+                'main.condition'        => 'required|in:OK,NOT_OK',
+                'main.no_po'            => 'nullable|string|max:100',
+                'main.has_barcode'      => 'boolean',
+                'main.has_rfid'         => 'boolean',
+                'main.has_nti'          => 'boolean',
+            ]);
+        }
+
+        $validated = $request->validate($rules, [
             'reason.required'            => 'Alasan perubahan data wajib diisi.',
             'reason.min'                 => 'Alasan perubahan minimal 3 karakter.',
             'master.rfid.unique'         => 'RFID tersebut sudah digunakan oleh Kempu lain.',
@@ -218,58 +234,73 @@ class KempuEditDataController extends Controller
         $dispBool = static fn(bool $v): string => $v ? 'Ya' : 'Tidak';
 
         // ---------------------------------------------------------------------
-        // 1. Diff Master (kempu_master)
+        // 1. Diff Master (kempu_master) - dilewati jika scope production_filling
         // ---------------------------------------------------------------------
-        $mIn = $validated['master'];
-        $newMaster = [
-            'rfid'       => $mIn['rfid'] ?? null,
-            'no_spb'     => $normStr($mIn['no_spb'] ?? '') ?: null,
-            'gr_date'    => !empty($mIn['gr_date']) ? Carbon::parse($mIn['gr_date'])->format('Y-m-d') : null,
-            'keterangan' => $normStr($mIn['keterangan'] ?? '') ?: null,
-            'status'     => $mIn['status'],
-        ];
-
-        $oldMaster = [
-            'rfid'       => $normStr($kempu->rfid) ?: null,
-            'no_spb'     => $normStr($kempu->no_spb) ?: null,
-            'gr_date'    => $kempu->gr_date ? Carbon::parse($kempu->gr_date)->format('Y-m-d') : null,
-            'keterangan' => $normStr($kempu->keterangan) ?: null,
-            'status'     => (string) ($kempu->status ?? 'aktif'),
-        ];
-
-        $masterLabels = [
-            'rfid'       => 'RFID',
-            'no_spb'     => 'No. SPB',
-            'gr_date'    => 'Tanggal GR',
-            'keterangan' => 'Keterangan',
-            'status'     => 'Status Master',
-        ];
-
+        $newMaster = [];
         $masterDirty = false;
-        foreach ($masterLabels as $field => $label) {
-            $oldVal = $oldMaster[$field];
-            $newVal = $newMaster[$field];
-            if ((string) ($oldVal ?? '') !== (string) ($newVal ?? '')) {
-                $masterDirty = true;
-                $changes[] = [
-                    'section' => 'Master',
-                    'field'   => $field,
-                    'label'   => $label,
-                    'old'     => $dispStr((string) ($oldVal ?? '')),
-                    'new'     => $dispStr((string) ($newVal ?? '')),
-                ];
+        if (!$isProdScope) {
+            $mIn = $validated['master'];
+            $newMaster = [
+                'rfid'       => $mIn['rfid'] ?? null,
+                'no_spb'     => $normStr($mIn['no_spb'] ?? '') ?: null,
+                'gr_date'    => !empty($mIn['gr_date']) ? Carbon::parse($mIn['gr_date'])->format('Y-m-d') : null,
+                'keterangan' => $normStr($mIn['keterangan'] ?? '') ?: null,
+                'status'     => $mIn['status'],
+            ];
+
+            $oldMaster = [
+                'rfid'       => $normStr($kempu->rfid) ?: null,
+                'no_spb'     => $normStr($kempu->no_spb) ?: null,
+                'gr_date'    => $kempu->gr_date ? Carbon::parse($kempu->gr_date)->format('Y-m-d') : null,
+                'keterangan' => $normStr($kempu->keterangan) ?: null,
+                'status'     => (string) ($kempu->status ?? 'aktif'),
+            ];
+
+            $masterLabels = [
+                'rfid'       => 'RFID',
+                'no_spb'     => 'No. SPB',
+                'gr_date'    => 'Tanggal GR',
+                'keterangan' => 'Keterangan',
+                'status'     => 'Status Master',
+            ];
+
+            foreach ($masterLabels as $field => $label) {
+                $oldVal = $oldMaster[$field];
+                $newVal = $newMaster[$field];
+                if ((string) ($oldVal ?? '') !== (string) ($newVal ?? '')) {
+                    $masterDirty = true;
+                    $changes[] = [
+                        'section' => 'Master',
+                        'field'   => $field,
+                        'label'   => $label,
+                        'old'     => $dispStr((string) ($oldVal ?? '')),
+                        'new'     => $dispStr((string) ($newVal ?? '')),
+                    ];
+                }
             }
         }
 
         // ---------------------------------------------------------------------
-        // 2. Diff Cycle Filling (kempu_cycle_fillings) - opsional
+        // 2. Diff Cycle Filling (kempu_cycle_fillings) & Foto Before/After
         // ---------------------------------------------------------------------
         $cIn = $validated['cycle'] ?? [];
-        $cycleEnabled = filter_var($cIn['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $cycleEnabled = $isProdScope ? true : filter_var($cIn['enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $cycleReused = $cycleEnabled ? (int) $cIn['reused_count'] : null;
         $existingCycle = null;
         $cyclePayload = [];
         $cycleDirty = false;
+        $uploadedPhotosMeta = [];
+        $photoSlots = [
+            'foto_before_1' => 'Foto Before 1',
+            'foto_before_2' => 'Foto Before 2',
+            'foto_before_3' => 'Foto Before 3',
+            'foto_before_4' => 'Foto Before 4',
+            'foto_after_1'  => 'Foto After 1',
+            'foto_after_2'  => 'Foto After 2',
+            'foto_after_3'  => 'Foto After 3',
+            'foto_after_4'  => 'Foto After 4',
+        ];
+        $newPhotoValues = [];
 
         if ($cycleEnabled) {
             $existingCycle = KempuCycleFillingModel::where('kempu_master_id', $kempu->id)
@@ -342,7 +373,41 @@ class KempuEditDataController extends Controller
                 }
             }
 
-            $cyclePayload = [
+            $incomingPhotos = $validated['photo_paths'] ?? [];
+            $clearPhotos = array_map('strval', $validated['clear_photos'] ?? []);
+            foreach ($photoSlots as $slot => $slotLabel) {
+                $oldPath = $existingCycle?->{$slot} ?: null;
+                if (!$oldPath && str_starts_with($slot, 'foto_before_')) {
+                    $legacyCol = 'foto_' . substr($slot, strlen('foto_before_'));
+                    $oldPath = $existingCycle?->{$legacyCol} ?: null;
+                }
+                $newPath = $oldPath;
+                if (!empty($incomingPhotos[$slot])) {
+                    $newPath = trim((string) $incomingPhotos[$slot]);
+                    $cycleDirty = true;
+                    $uploadedPhotosMeta[$slot] = $newPath;
+                    $changes[] = [
+                        'section' => "Siklus #{$cycleReused}x",
+                        'field'   => $slot,
+                        'label'   => "{$slotLabel} (#{$cycleReused}x)",
+                        'old'     => $oldPath ? 'Foto Lama' : 'Kosong',
+                        'new'     => 'Foto Baru',
+                    ];
+                } elseif (in_array($slot, $clearPhotos, true) && $oldPath) {
+                    $newPath = null;
+                    $cycleDirty = true;
+                    $changes[] = [
+                        'section' => "Siklus #{$cycleReused}x",
+                        'field'   => $slot,
+                        'label'   => "{$slotLabel} (#{$cycleReused}x)",
+                        'old'     => 'Ada',
+                        'new'     => 'Dihapus',
+                    ];
+                }
+                $newPhotoValues[$slot] = $newPath;
+            }
+
+            $cyclePayload = array_merge([
                 'id_kempu'    => $kempu->id_kempu,
                 'no_po'       => $newCycle['no_po'],
                 'has_barcode' => $newCycle['has_barcode'],
@@ -351,13 +416,17 @@ class KempuEditDataController extends Controller
                 'is_draft'    => $newCycle['is_draft'],
                 'filled_at'   => $newCycle['filled_at'] ? Carbon::parse($newCycle['filled_at']) : null,
                 'created_by'  => $existingCycle?->created_by ?? $userId,
-            ];
+            ], $newPhotoValues, [
+                'foto_1' => $newPhotoValues['foto_before_1'] ?? null,
+                'foto_2' => $newPhotoValues['foto_before_2'] ?? null,
+                'foto_3' => $newPhotoValues['foto_before_3'] ?? null,
+                'foto_4' => $newPhotoValues['foto_before_4'] ?? null,
+            ]);
         }
 
         // ---------------------------------------------------------------------
         // 3. Diff Status Terkini (kempu_main) + optional sync dari Siklus
         // ---------------------------------------------------------------------
-        $mnIn = $validated['main'];
         $oldMain = [
             'current_location' => (string) ($main?->current_location ?? MasterKempuModel::LOC_WPM),
             'current_status'   => (string) ($main?->current_status ?? MasterKempuModel::STATUS_QC_PM_PENDING),
@@ -370,19 +439,25 @@ class KempuEditDataController extends Controller
             'has_nti'          => (bool) ($main?->has_nti ?? true),
         ];
 
-        $newMain = [
-            'current_location' => trim((string) $mnIn['current_location']),
-            'current_status'   => trim((string) $mnIn['current_status']),
-            'reused_count'     => (int) $mnIn['reused_count'],
-            'max_reused'       => (int) $mnIn['max_reused'],
-            'condition'        => $mnIn['condition'],
-            'no_po'            => $normStr($mnIn['no_po'] ?? '') ?: null,
-            'has_barcode'      => filter_var($mnIn['has_barcode'] ?? true, FILTER_VALIDATE_BOOLEAN),
-            'has_rfid'         => filter_var($mnIn['has_rfid'] ?? true, FILTER_VALIDATE_BOOLEAN),
-            'has_nti'          => filter_var($mnIn['has_nti'] ?? true, FILTER_VALIDATE_BOOLEAN),
-        ];
+        if ($isProdScope) {
+            $newMain = $oldMain;
+        } else {
+            $mnIn = $validated['main'];
+            $newMain = [
+                'current_location' => trim((string) $mnIn['current_location']),
+                'current_status'   => trim((string) $mnIn['current_status']),
+                'reused_count'     => (int) $mnIn['reused_count'],
+                'max_reused'       => (int) $mnIn['max_reused'],
+                'condition'        => $mnIn['condition'],
+                'no_po'            => $normStr($mnIn['no_po'] ?? '') ?: null,
+                'has_barcode'      => filter_var($mnIn['has_barcode'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                'has_rfid'         => filter_var($mnIn['has_rfid'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                'has_nti'          => filter_var($mnIn['has_nti'] ?? true, FILTER_VALIDATE_BOOLEAN),
+            ];
+        }
 
         // Sinkronisasi dari tab Siklus ke kempu_main jika diminta atau jika siklus aktif & main.no_po tidak diubah manual
+        $syncPhotosToMain = false;
         if ($cycleEnabled) {
             $syncRequested = filter_var($cIn['sync_to_main'] ?? false, FILTER_VALIDATE_BOOLEAN);
             $isActiveCycle = ($cycleReused === $newMain['reused_count']);
@@ -393,6 +468,7 @@ class KempuEditDataController extends Controller
                 $newMain['has_barcode'] = $cyclePayload['has_barcode'];
                 $newMain['has_rfid'] = $cyclePayload['has_rfid'];
                 $newMain['has_nti'] = $cyclePayload['has_nti'];
+                $syncPhotosToMain = true;
             }
         }
 
@@ -465,6 +541,9 @@ class KempuEditDataController extends Controller
             $cycleDirty,
             $cycleReused,
             $cyclePayload,
+            $syncPhotosToMain,
+            $newPhotoValues,
+            $uploadedPhotosMeta,
             $changes,
             $reason,
             $userId,
@@ -478,15 +557,26 @@ class KempuEditDataController extends Controller
                 ]));
             }
 
-            if ($mainDirty) {
+            $mainPhotoSyncPayload = [];
+            if ($cycleEnabled && $syncPhotosToMain && !empty($newPhotoValues)) {
+                $mainPhotoSyncPayload = array_merge($newPhotoValues, [
+                    'foto_1' => $newPhotoValues['foto_before_1'] ?? null,
+                    'foto_2' => $newPhotoValues['foto_before_2'] ?? null,
+                    'foto_3' => $newPhotoValues['foto_before_3'] ?? null,
+                    'foto_4' => $newPhotoValues['foto_before_4'] ?? null,
+                ]);
+            }
+
+            if ($mainDirty || !empty($mainPhotoSyncPayload)) {
+                $mergedMain = array_merge($newMain, $mainPhotoSyncPayload);
                 if (!$main) {
                     $kempu->main()->create(array_merge([
                         'id_kempu'        => $kempu->id_kempu,
                         'last_scanned_at' => now(),
                         'last_action'     => 'Edit Data Manual',
-                    ], $newMain));
+                    ], $mergedMain));
                 } else {
-                    $main->update($newMain);
+                    $main->update($mergedMain);
                 }
             }
 
@@ -527,11 +617,12 @@ class KempuEditDataController extends Controller
                 notes: "Edit Data ({$userName}) | Alasan: {$reason} | Perubahan: {$humanDiffs}",
                 userId: $userId,
                 metadata: [
-                    'is_data_edit'  => true,
-                    'reason'        => $reason,
-                    'cycle_reused'  => $cycleEnabled ? $cycleReused : null,
-                    'changes'       => $changes,
+                    'is_data_edit'   => true,
+                    'reason'         => $reason,
+                    'cycle_reused'   => $cycleEnabled ? $cycleReused : null,
+                    'changes'        => $changes,
                     'no_po'          => $effectiveNoPo,
+                    'photos'         => !empty($uploadedPhotosMeta) ? $uploadedPhotosMeta : null,
                     'operator_name'  => $userName,
                     'operator_email' => $extOperatorEmail,
                     'source_portal'  => $sourcePortal,
@@ -542,6 +633,194 @@ class KempuEditDataController extends Controller
         return response()->json([
             'status'        => true,
             'message'       => 'Data Kempu berhasil diperbarui dan tercatat di riwayat audit.',
+            'changes_count' => count($changes),
+            'changes'       => $changes,
+        ]);
+    }
+
+    /**
+     * Ambil detail 1 transaksi scan (kempu_tracking_history) untuk modal Edit Transaksi Scan.
+     */
+    public function showScan(Request $request, int $historyId)
+    {
+        $h = KempuTrackingHistoryModel::with('createdBy:id,username,nama_lengkap')->find($historyId);
+
+        if (!$h) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Transaksi scan #{$historyId} tidak ditemukan.",
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => true,
+            'scan'   => [
+                'id'                    => $h->id,
+                'id_kempu'              => $h->id_kempu,
+                'stage'                 => $h->stage,
+                'action'                => $h->action,
+                'action_result'         => $h->action_result ?: 'OK',
+                'from_location'         => $h->from_location ?: '-',
+                'to_location'           => $h->to_location ?: '-',
+                'reused_count'          => (int) ($h->reused_count ?? 0),
+                'condition'             => $h->condition ?: 'OK',
+                'created_at'            => $h->created_at ? $h->created_at->format('Y-m-d\TH:i') : '',
+                'created_at_display'    => $h->created_at ? $h->created_at->format('d/m/Y H:i:s') : '-',
+                'no_po'                 => (string) ($h->no_po ?? ''),
+                'notes'                 => (string) ($h->notes ?? ''),
+                'operator_display_name' => $h->operator_display_name,
+            ],
+        ]);
+    }
+
+    /**
+     * Edit 1 transaksi scan (tanggal/jam scan, No. PO, catatan) + append log DATA_EDIT di timeline.
+     */
+    public function updateScan(Request $request, int $historyId)
+    {
+        $h = KempuTrackingHistoryModel::with('masterKempu.main')->find($historyId);
+
+        if (!$h || !$h->masterKempu) {
+            return response()->json([
+                'status'  => false,
+                'message' => "Transaksi scan #{$historyId} tidak ditemukan.",
+            ], 404);
+        }
+
+        $validated = $request->validate([
+            'reason'         => 'required|string|min:3|max:500',
+            'created_at'     => 'required|date',
+            'no_po'          => 'nullable|string|max:100',
+            'notes'          => 'nullable|string|max:1000',
+            'operator_name'  => 'nullable|string|max:150',
+            'operator_email' => 'nullable|string|max:150',
+            'source_portal'  => 'nullable|string|max:50',
+        ], [
+            'reason.required'     => 'Alasan perubahan data wajib diisi.',
+            'reason.min'          => 'Alasan perubahan minimal 3 karakter.',
+            'created_at.required' => 'Tanggal & jam scan wajib diisi.',
+        ]);
+
+        $user = Auth::user();
+        $userId = $user?->id;
+        $extOperatorName = trim((string) ($validated['operator_name'] ?? ''));
+        $extOperatorEmail = trim((string) ($validated['operator_email'] ?? '')) ?: null;
+        $sourcePortal = trim((string) ($validated['source_portal'] ?? '')) ?: null;
+
+        if ($user) {
+            $userName = $user->nama_lengkap ?? $user->username ?? $user->name ?? 'User';
+        } elseif ($extOperatorName !== '') {
+            $userName = $sourcePortal ? "{$extOperatorName} ({$sourcePortal})" : $extOperatorName;
+        } else {
+            $userName = $extOperatorEmail ?? 'System';
+        }
+
+        $reason = trim((string) $validated['reason']);
+        $changes = [];
+
+        $oldDt = $h->created_at ? Carbon::parse($h->created_at) : null;
+        $newDt = Carbon::parse($validated['created_at']);
+        $oldDtKey = $oldDt ? $oldDt->format('Y-m-d H:i') : '';
+        $newDtKey = $newDt->format('Y-m-d H:i');
+
+        if ($oldDtKey !== $newDtKey) {
+            $changes[] = [
+                'section' => "Transaksi #{$h->id}",
+                'field'   => 'created_at',
+                'label'   => "Tgl & Jam Scan (#{$h->id})",
+                'old'     => $oldDt ? $oldDt->format('d/m/Y H:i') : '-',
+                'new'     => $newDt->format('d/m/Y H:i'),
+            ];
+        }
+
+        $meta = is_array($h->metadata) ? $h->metadata : [];
+        $oldPo = trim((string) ($meta['no_po'] ?? ''));
+        $newPo = trim((string) ($validated['no_po'] ?? ''));
+        if ($oldPo !== $newPo) {
+            $changes[] = [
+                'section' => "Transaksi #{$h->id}",
+                'field'   => 'no_po',
+                'label'   => "No. PO Scan (#{$h->id})",
+                'old'     => $oldPo === '' ? '-' : $oldPo,
+                'new'     => $newPo === '' ? '-' : $newPo,
+            ];
+        }
+
+        $oldNotes = trim((string) ($h->notes ?? ''));
+        $newNotes = trim((string) ($validated['notes'] ?? ''));
+        if ($oldNotes !== $newNotes) {
+            $changes[] = [
+                'section' => "Transaksi #{$h->id}",
+                'field'   => 'notes',
+                'label'   => "Catatan Scan (#{$h->id})",
+                'old'     => $oldNotes === '' ? '-' : $oldNotes,
+                'new'     => $newNotes === '' ? '-' : $newNotes,
+            ];
+        }
+
+        if (empty($changes)) {
+            return response()->json([
+                'status'  => false,
+                'message' => 'Tidak ada perubahan data yang terdeteksi.',
+            ], 422);
+        }
+
+        DB::transaction(function () use (
+            $h,
+            $newDt,
+            $newPo,
+            $newNotes,
+            $meta,
+            $changes,
+            $reason,
+            $userId,
+            $userName,
+            $extOperatorEmail,
+            $sourcePortal
+        ) {
+            if ($newPo !== '') {
+                $meta['no_po'] = $newPo;
+            } else {
+                unset($meta['no_po']);
+            }
+            $meta['last_edited_at'] = now()->toDateTimeString();
+            $meta['last_edited_by'] = $userName;
+
+            $h->created_at = $newDt;
+            $h->notes = $newNotes === '' ? null : $newNotes;
+            $h->metadata = $meta;
+            $h->save();
+
+            $kempu = $h->masterKempu;
+            $shortLabels = collect($changes)->pluck('label')->unique()->take(2)->implode(', ');
+            $actionText = mb_substr('[EDIT SCAN] ' . $shortLabels, 0, 50);
+            $humanDiffs = collect($changes)->map(fn($c) => "{$c['label']}: {$c['old']} → {$c['new']}")->implode('; ');
+
+            $kempu->recordTracking(
+                stage: 'DATA_EDIT',
+                action: $actionText,
+                actionResult: 'UPDATED',
+                fromLocation: $h->from_location,
+                toLocation: $h->to_location,
+                condition: $h->condition ?? 'OK',
+                notes: "Edit Transaksi Scan #{$h->id} ({$userName}) | Alasan: {$reason} | Perubahan: {$humanDiffs}",
+                userId: $userId,
+                metadata: [
+                    'is_data_edit'      => true,
+                    'edited_history_id' => $h->id,
+                    'reason'            => $reason,
+                    'changes'           => $changes,
+                    'no_po'             => $newPo !== '' ? $newPo : null,
+                    'operator_name'     => $userName,
+                    'operator_email'    => $extOperatorEmail,
+                    'source_portal'     => $sourcePortal,
+                ]
+            );
+        });
+
+        return response()->json([
+            'status'        => true,
+            'message'       => 'Transaksi scan berhasil diperbarui dan tercatat di riwayat audit.',
             'changes_count' => count($changes),
             'changes'       => $changes,
         ]);

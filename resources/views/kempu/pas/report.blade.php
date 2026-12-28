@@ -507,14 +507,7 @@
                         <div class="text-center py-4 text-muted">Memuat riwayat...</div>
                     </div>
                 </div>
-                <div class="modal-footer bg-light py-2 d-flex justify-content-between align-items-center">
-                    <div>
-                        @can('permission', 'kempu-edit-data')
-                        <button type="button" class="btn btn-sm btn-warning fw-semibold d-none" id="btnOpenEditFromPasDetail">
-                            <i class="ri-edit-box-line me-1"></i>Edit Data
-                        </button>
-                        @endcan
-                    </div>
+                <div class="modal-footer bg-light py-2">
                     <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Tutup</button>
                 </div>
             </div>
@@ -525,6 +518,7 @@
 
 @section('scripts')
     <script>
+        const CAN_EDIT_KEMPU_DATA = @can('permission', 'kempu-edit-data') true @else false @endcan;
         $(document).ready(function() {
             let activeTab = 'history'; // 'history' | 'current'
             let historyPage = 1;
@@ -752,10 +746,11 @@
                                     <td>
                                         <div class="fs-12 text-dark">${row.created_by ? (row.created_by.nama_lengkap || row.created_by.username) : '-'}</div>
                                     </td>
-                                    <td class="text-center">
+                                    <td class="text-center text-nowrap">
                                         <button type="button" class="btn btn-sm btn-ghost-primary btn-view-history" data-id="${row.id_kempu}" title="Lihat Riwayat Lifecycle">
                                             <i class="ri-eye-line fs-14"></i>
                                         </button>
+                                        ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditScanModal(${row.id}, function(){ loadHistory(historyPage); })" title="Edit Transaksi Scan"><i class="ri-edit-line"></i> Edit</button>` : ''}
                                     </td>
                                 </tr>
                             `;
@@ -851,10 +846,11 @@
                                             ${main.last_action || '-'}
                                         </span>
                                     </td>
-                                    <td class="text-center">
+                                    <td class="text-center text-nowrap">
                                         <button type="button" class="btn btn-sm btn-outline-primary btn-view-history" data-id="${row.id_kempu}">
                                             <i class="ri-history-line me-1"></i> Detail
                                         </button>
+                                        ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditModal('${row.id_kempu}', function(){ loadCurrent(currentPage); })" title="Edit Data Kempu"><i class="ri-edit-box-line"></i> Edit</button>` : ''}
                                     </td>
                                 </tr>
                             `;
@@ -926,20 +922,9 @@
             }
 
             // Lifecycle Timeline Modal Handler
-            let currentPasDetailId = null;
-            $(document).on('click', '#btnOpenEditFromPasDetail', function() {
-                if (!currentPasDetailId || typeof window.openKempuEditModal !== 'function') return;
-                window.openKempuEditModal(currentPasDetailId, function() {
-                    $(`.btn-view-history[data-id="${currentPasDetailId}"]`).first().trigger('click');
-                });
-            });
-
             $(document).on('click', '.btn-view-history', function() {
                 const idKempu = $(this).data('id');
                 if (!idKempu) return;
-
-                currentPasDetailId = idKempu;
-                $('#btnOpenEditFromPasDetail').addClass('d-none');
 
                 $('#modalTitle').text('Riwayat Perjalanan Kempu ' + idKempu);
                 $('#modalSubtitle').text('ID: ' + idKempu);
@@ -966,8 +951,6 @@
 
                         const k = res.kempu;
                         const main = k.main || {};
-                        currentPasDetailId = k.id_kempu || idKempu;
-                        $('#btnOpenEditFromPasDetail').removeClass('d-none');
                         $('#modalInfoRfid').text(k.rfid || '-');
                         $('#modalInfoLocation').html(
                             `<span class="badge bg-primary-subtle text-primary border px-2 py-1">${main.current_location || '-'}</span>`

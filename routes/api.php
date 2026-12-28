@@ -321,6 +321,10 @@ Route::prefix('kempu')->name('api.kempu.')->group(function () {
         Route::get('/{id}', [\App\Http\Controllers\Kempu\KempuEditDataController::class, 'show'])->name('show');
         Route::post('/{id}', [\App\Http\Controllers\Kempu\KempuEditDataController::class, 'update'])->name('update');
     });
+    Route::prefix('edit-scan')->name('edit_scan.')->group(function () {
+        Route::get('/{historyId}', [\App\Http\Controllers\Kempu\KempuEditDataController::class, 'showScan'])->name('show');
+        Route::post('/{historyId}', [\App\Http\Controllers\Kempu\KempuEditDataController::class, 'updateScan'])->name('update');
+    });
 });
 
 /*
