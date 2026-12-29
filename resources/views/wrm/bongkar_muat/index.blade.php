@@ -31,7 +31,7 @@
                                     <label class="form-label text-muted small fw-bold text-uppercase">Search</label>
                                     <div class="search-box">
                                         <input type="text" id="searchInput" class="form-control"
-                                            placeholder="No Dokumen, No SPKB, ECP, No Mobil, Vendor...">
+                                            placeholder="No Dokumen, No SPB, ECP, No Mobil, Vendor...">
                                         <i class="ri-search-line search-icon"></i>
                                     </div>
                                 </div>
@@ -107,17 +107,20 @@
         <div class="modal-dialog modal-xl modal-dialog-scrollable">
             <div class="modal-content">
                 <div class="modal-header bg-light">
-                    <h5 class="modal-title"><i class="ri-file-list-3-line me-1 text-primary"></i> Detail Bongkar Muat WRM</h5>
+                    <h5 class="modal-title"><i class="ri-file-list-3-line me-1 text-primary"></i> Detail Bongkar Muat WRM
+                    </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <div class="modal-body">
-                    <div class="d-flex justify-content-between align-items-center mb-3 p-2 bg-light rounded flex-wrap gap-2">
+                    <div
+                        class="d-flex justify-content-between align-items-center mb-3 p-2 bg-light rounded flex-wrap gap-2">
                         <div>
                             <span class="text-muted small">Tipe:</span> <span id="detail-tipe-badge"></span>
                             <span class="ms-3 text-muted small">Status:</span> <span id="detail-status"></span>
                         </div>
                         <div class="d-flex gap-2">
-                            <a id="detail-full-page-btn" href="#" target="_blank" class="btn btn-sm btn-outline-primary">
+                            <a id="detail-full-page-btn" href="#" target="_blank"
+                                class="btn btn-sm btn-outline-primary">
                                 <i class="ri-external-link-line me-1"></i> Buka Halaman Penuh
                             </a>
                             <a id="detail-pdf-btn" href="#" target="_blank" class="btn btn-sm btn-soft-danger">
@@ -130,7 +133,8 @@
                         <div class="col-md-6">
                             <div class="card border border-light-subtle shadow-none mb-0">
                                 <div class="card-body p-3">
-                                    <h6 class="card-title text-muted text-uppercase fs-12 mb-2"><i class="ri-file-info-line me-1"></i> Dokumen & Partner</h6>
+                                    <h6 class="card-title text-muted text-uppercase fs-12 mb-2"><i
+                                            class="ri-file-info-line me-1"></i> Dokumen & Partner</h6>
                                     <table class="table table-sm table-borderless mb-0">
                                         <tr>
                                             <td width="140" class="text-muted">No. Dokumen</td>
@@ -141,7 +145,7 @@
                                             <td class="fw-bold">: <span id="detail-tanggal"></span></td>
                                         </tr>
                                         <tr>
-                                            <td class="text-muted">No. SPKB</td>
+                                            <td class="text-muted">No. SPB</td>
                                             <td class="fw-bold">: <span id="detail-no-spkb"></span></td>
                                         </tr>
                                         <tr>
@@ -176,7 +180,8 @@
                         <div class="col-md-6">
                             <div class="card border border-light-subtle shadow-none mb-0">
                                 <div class="card-body p-3">
-                                    <h6 class="card-title text-muted text-uppercase fs-12 mb-2"><i class="ri-truck-line me-1"></i> Kendaraan & Waktu</h6>
+                                    <h6 class="card-title text-muted text-uppercase fs-12 mb-2"><i
+                                            class="ri-truck-line me-1"></i> Kendaraan & Waktu</h6>
                                     <table class="table table-sm table-borderless mb-0">
                                         <tr>
                                             <td width="140" class="text-muted">No. Mobil</td>
@@ -221,7 +226,8 @@
                     </div>
 
                     <div class="d-flex justify-content-between align-items-center mb-2 mt-4">
-                        <h6 class="mb-0 fw-bold"><i class="ri-shopping-basket-2-line me-1 text-primary"></i> Detail Item Material</h6>
+                        <h6 class="mb-0 fw-bold"><i class="ri-shopping-basket-2-line me-1 text-primary"></i> Detail Item
+                            Material</h6>
                         <span class="badge bg-soft-info text-info" id="detail-item-count">0 Item</span>
                     </div>
                     <div class="table-responsive">
@@ -267,7 +273,8 @@
         <div class="modal-dialog modal-lg modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="ri-edit-line me-1 text-primary"></i> Edit Header Bongkar Muat WRM</h5>
+                    <h5 class="modal-title"><i class="ri-edit-line me-1 text-primary"></i> Edit Header Bongkar Muat WRM
+                    </h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
                 <form id="form-edit-header">
@@ -278,7 +285,8 @@
                         <div class="row g-3">
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Tanggal <span class="text-danger">*</span></label>
-                                <input type="date" name="tanggal" id="edit-header-tanggal" class="form-control" required>
+                                <input type="date" name="tanggal" id="edit-header-tanggal" class="form-control"
+                                    required>
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">No. Dokumen</label>
@@ -286,18 +294,21 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">No. Mobil</label>
-                                <input type="text" name="no_mobil" id="edit-header-no_mobil" class="form-control text-uppercase" placeholder="Contoh: B 1234 ABC">
+                                <input type="text" name="no_mobil" id="edit-header-no_mobil"
+                                    class="form-control text-uppercase" placeholder="Contoh: B 1234 ABC">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Nama Supir</label>
-                                <input type="text" name="driver_name" id="edit-header-driver_name" class="form-control" placeholder="Nama pengemudi">
+                                <input type="text" name="driver_name" id="edit-header-driver_name"
+                                    class="form-control" placeholder="Nama pengemudi">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Supplier / Vendor</label>
-                                <input type="text" name="supplier_vendor" id="edit-header-supplier_vendor" class="form-control" placeholder="Nama vendor / supplier">
+                                <input type="text" name="supplier_vendor" id="edit-header-supplier_vendor"
+                                    class="form-control" placeholder="Nama vendor / supplier">
                             </div>
                             <div class="col-md-6">
-                                <label class="form-label fw-semibold">No. SPKB / PO</label>
+                                <label class="form-label fw-semibold">No. SPB</label>
                                 <input type="text" name="no_spkb" id="edit-header-no_spkb" class="form-control">
                             </div>
                             <div class="col-md-6">
@@ -306,29 +317,35 @@
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Sloc</label>
-                                <input type="text" name="sloc" id="edit-header-sloc" class="form-control" placeholder="Contoh: 1001">
+                                <input type="text" name="sloc" id="edit-header-sloc" class="form-control"
+                                    placeholder="Contoh: 1001">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">Gate</label>
-                                <input type="text" name="gate" id="edit-header-gate" class="form-control" placeholder="Contoh: Gate 1">
+                                <input type="text" name="gate" id="edit-header-gate" class="form-control"
+                                    placeholder="Contoh: Gate 1">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">No. Kontainer</label>
-                                <input type="text" name="no_kontainer" id="edit-header-no_kontainer" class="form-control">
+                                <input type="text" name="no_kontainer" id="edit-header-no_kontainer"
+                                    class="form-control">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fw-semibold">No. Segel BAS</label>
-                                <input type="text" name="no_segel_bas" id="edit-header-no_segel_bas" class="form-control">
+                                <input type="text" name="no_segel_bas" id="edit-header-no_segel_bas"
+                                    class="form-control">
                             </div>
                             <div class="col-md-12">
                                 <label class="form-label fw-semibold">Catatan</label>
-                                <textarea name="catatan" id="edit-header-catatan" class="form-control" rows="2" placeholder="Catatan tambahan jika ada..."></textarea>
+                                <textarea name="catatan" id="edit-header-catatan" class="form-control" rows="2"
+                                    placeholder="Catatan tambahan jika ada..."></textarea>
                             </div>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary" id="btn-save-header"><i class="ri-save-line me-1"></i> Simpan Perubahan</button>
+                        <button type="submit" class="btn btn-primary" id="btn-save-header"><i
+                                class="ri-save-line me-1"></i> Simpan Perubahan</button>
                     </div>
                 </form>
             </div>
@@ -435,7 +452,7 @@
                                     if (order.details.some(d => d.jenis === 'R')) {
                                         flagBadges.push(
                                             '<span class="badge bg-warning text-dark">Receh</span>'
-                                            );
+                                        );
                                     }
                                 }
                                 const flagsHtml = flagBadges.length > 0 ? flagBadges.join(
@@ -551,21 +568,32 @@
                 const order = JSON.parse(decodeURIComponent($(this).data('order')));
 
                 const isMuat = order.tipe === 'muat';
-                const tipeBadge = isMuat
-                    ? '<span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="ri-upload-2-line me-1"></i>MUAT</span>'
-                    : '<span class="badge bg-warning text-dark"><i class="ri-download-2-line me-1"></i>BONGKAR</span>';
+                const tipeBadge = isMuat ?
+                    '<span class="badge bg-primary-subtle text-primary border border-primary-subtle"><i class="ri-upload-2-line me-1"></i>MUAT</span>' :
+                    '<span class="badge bg-warning text-dark"><i class="ri-download-2-line me-1"></i>BONGKAR</span>';
 
                 let statusClass = 'bg-secondary';
                 switch (order.status) {
-                    case 'draft': statusClass = 'bg-soft-secondary text-secondary'; break;
-                    case 'submitted': statusClass = 'bg-soft-info text-info'; break;
-                    case 'approved': statusClass = 'bg-soft-primary text-primary'; break;
-                    case 'finished': statusClass = 'bg-soft-success text-success'; break;
-                    case 'verified': statusClass = 'bg-success'; break;
+                    case 'draft':
+                        statusClass = 'bg-soft-secondary text-secondary';
+                        break;
+                    case 'submitted':
+                        statusClass = 'bg-soft-info text-info';
+                        break;
+                    case 'approved':
+                        statusClass = 'bg-soft-primary text-primary';
+                        break;
+                    case 'finished':
+                        statusClass = 'bg-soft-success text-success';
+                        break;
+                    case 'verified':
+                        statusClass = 'bg-success';
+                        break;
                 }
 
                 $('#detail-tipe-badge').html(tipeBadge);
-                $('#detail-status').html(`<span class="badge ${statusClass} text-uppercase">${order.status || '-'}</span>`);
+                $('#detail-status').html(
+                    `<span class="badge ${statusClass} text-uppercase">${order.status || '-'}</span>`);
 
                 const showUrl = "{{ url('wrm/bongkar-muat/show') }}/" + order.id;
                 const downloadUrl = "{{ url('wrm/bongkar-muat/download') }}/" + order.id;
@@ -579,7 +607,8 @@
                 $('#detail-supplier-vendor').text(order.supplier_vendor || '-');
                 $('#detail-forklift').text(order.forklift_driver ? order.forklift_driver.username : '-');
                 $('#detail-checker').text(order.checker ? order.checker.username : '-');
-                $('#detail-qc').text(order.qc_user ? order.qc_user.username : (order.qc_signature ? 'QC Approved' : '-'));
+                $('#detail-qc').text(order.qc_user ? order.qc_user.username : (order.qc_signature ?
+                    'QC Approved' : '-'));
                 $('#detail-verificator').text(order.verificator ? order.verificator.username : '-');
 
                 $('#detail-no-mobil').text(order.no_mobil || '-');
@@ -589,8 +618,10 @@
                 $('#detail-no-segel').text(order.no_segel_bas || '-');
                 $('#detail-jam-mulai').text(order.jam_muat ? order.jam_muat.substring(0, 5) : '-');
                 $('#detail-jam-selesai').text(order.jam_selesai ? order.jam_selesai.substring(0, 5) : '-');
-                $('#detail-jam-serah-qc').text(order.jam_serah_terima_qc ? order.jam_serah_terima_qc.substring(0, 5) : '-');
-                $('#detail-jam-release-qc').text(order.jam_release_qc ? order.jam_release_qc.substring(0, 5) : '-');
+                $('#detail-jam-serah-qc').text(order.jam_serah_terima_qc ? order.jam_serah_terima_qc
+                    .substring(0, 5) : '-');
+                $('#detail-jam-release-qc').text(order.jam_release_qc ? order.jam_release_qc.substring(0,
+                    5) : '-');
                 $('#detail-catatan').text(order.catatan || '-');
 
                 // Render detail items
@@ -603,11 +634,12 @@
                     $('#detail-item-count').text(order.details.length + ' Item');
                     $.each(order.details, function(idx, item) {
                         const mid = item.mid || (item.material ? item.material.mid : '-');
-                        const nama = item.nama_barang || (item.material ? item.material.nama_barang : '-');
-                        const jenisBadge = item.jenis === 'P'
-                            ? '<span class="badge bg-soft-primary text-primary">Full Pallet (P)</span>'
-                            : '<span class="badge bg-soft-warning text-warning">Receh (R)</span>';
-                        
+                        const nama = item.nama_barang || (item.material ? item.material
+                            .nama_barang : '-');
+                        const jenisBadge = item.jenis === 'P' ?
+                            '<span class="badge bg-soft-primary text-primary">Full Pallet (P)</span>' :
+                            '<span class="badge bg-soft-warning text-warning">Receh (R)</span>';
+
                         const qtyVal = parseFloat(item.qty) || 0;
                         totalQty += qtyVal;
                         totalPallets += 1;
@@ -627,7 +659,9 @@
                     });
                 } else {
                     $('#detail-item-count').text('0 Item');
-                    tbody.html('<tr><td colspan="7" class="text-center py-3 text-muted">Tidak ada detail item</td></tr>');
+                    tbody.html(
+                        '<tr><td colspan="7" class="text-center py-3 text-muted">Tidak ada detail item</td></tr>'
+                        );
                 }
 
                 $('#detail-total-qty').text(parseFloat(totalQty.toFixed(3)));
@@ -659,7 +693,8 @@
                                 loadData();
                             },
                             error: function(xhr) {
-                                Swal.fire('Error!', xhr.responseJSON ? xhr.responseJSON.message : 'Gagal menghapus data', 'error');
+                                Swal.fire('Error!', xhr.responseJSON ? xhr.responseJSON
+                                    .message : 'Gagal menghapus data', 'error');
                             }
                         });
                     }
@@ -694,7 +729,8 @@
                 const formData = $(this).serialize();
                 const btnSave = $('#btn-save-header');
 
-                btnSave.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1"></i> Menyimpan...');
+                btnSave.prop('disabled', true).html(
+                    '<i class="ri-loader-4-line ri-spin me-1"></i> Menyimpan...');
 
                 $.ajax({
                     url: "{{ url('wrm/bongkar-muat/update') }}/" + id,
@@ -706,14 +742,17 @@
                             Swal.fire('Berhasil', response.message, 'success');
                             loadData();
                         } else {
-                            Swal.fire('Gagal', response.message || 'Gagal memperbarui header', 'error');
+                            Swal.fire('Gagal', response.message || 'Gagal memperbarui header',
+                                'error');
                         }
                     },
                     error: function(xhr) {
-                        Swal.fire('Error', xhr.responseJSON ? xhr.responseJSON.message : 'Gagal memperbarui data', 'error');
+                        Swal.fire('Error', xhr.responseJSON ? xhr.responseJSON.message :
+                            'Gagal memperbarui data', 'error');
                     },
                     complete: function() {
-                        btnSave.prop('disabled', false).html('<i class="ri-save-line me-1"></i> Simpan Perubahan');
+                        btnSave.prop('disabled', false).html(
+                            '<i class="ri-save-line me-1"></i> Simpan Perubahan');
                     }
                 });
             });
@@ -749,7 +788,8 @@
                             Swal.fire('Berhasil', response.message, 'success');
                         },
                         error: function(xhr) {
-                            Swal.fire('Gagal', xhr.responseJSON?.message || 'Follow up gagal dikirim.', 'error');
+                            Swal.fire('Gagal', xhr.responseJSON?.message ||
+                                'Follow up gagal dikirim.', 'error');
                         },
                         complete: function() {
                             button.prop('disabled', false);

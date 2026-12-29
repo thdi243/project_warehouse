@@ -27,7 +27,7 @@
                                     <label class="form-label text-muted small fw-bold text-uppercase">Search</label>
                                     <div class="search-box">
                                         <input type="text" id="searchInput" class="form-control"
-                                            placeholder="No Dokumen, SPKB, ECP, No Polisi...">
+                                            placeholder="No Dokumen, SPB, ECP, No Polisi...">
                                         <i class="ri-search-line search-icon"></i>
                                     </div>
                                 </div>
@@ -59,7 +59,7 @@
                                     <th class="text-center">No</th>
                                     <th>Tanggal</th>
                                     <th>No. Dokumen</th>
-                                    <th>No. SPKB</th>
+                                    <th>No. SPB</th>
                                     <th>No. ECP</th>
                                     <th>No. Polisi</th>
                                     <th>Supplier / Vendor</th>
@@ -124,13 +124,19 @@
 
                         if (res.status && items.length > 0) {
                             $.each(items, function(index, order) {
-                                const noUrut = ((paginatedData.current_page - 1) * paginatedData.per_page) + (index + 1);
+                                const noUrut = ((paginatedData.current_page - 1) *
+                                    paginatedData.per_page) + (index + 1);
 
-                                const checkerName = order.checker ? order.checker.username : '-';
-                                const qcName = order.qc_user ? order.qc_user.username : (order.qc_signature ? 'QC Approved' : '-');
-                                const driverName = order.driver_name ? order.driver_name : '-';
-                                const tanggalStr = order.tanggal ? order.tanggal.substring(0, 10) : '-';
-                                const showUrl = "{{ url('wrm/bongkar-muat/show') }}/" + order.id;
+                                const checkerName = order.checker ? order.checker.username :
+                                    '-';
+                                const qcName = order.qc_user ? order.qc_user.username : (
+                                    order.qc_signature ? 'QC Approved' : '-');
+                                const driverName = order.driver_name ? order.driver_name :
+                                    '-';
+                                const tanggalStr = order.tanggal ? order.tanggal.substring(
+                                    0, 10) : '-';
+                                const showUrl = "{{ url('wrm/bongkar-muat/show') }}/" +
+                                    order.id;
 
                                 const row = `
                                     <tr>
@@ -175,31 +181,41 @@
 
                 let paginationHtml = '<ul class="pagination pagination-separated mb-0">';
                 if (data.prev_page_url) {
-                    paginationHtml += `<li class="page-item"><a href="javascript:void(0);" class="page-link" onclick="loadData(${data.current_page - 1})"><i class="ri-arrow-left-s-line"></i></a></li>`;
+                    paginationHtml +=
+                        `<li class="page-item"><a href="javascript:void(0);" class="page-link" onclick="loadData(${data.current_page - 1})"><i class="ri-arrow-left-s-line"></i></a></li>`;
                 } else {
-                    paginationHtml += `<li class="page-item disabled"><span class="page-link"><i class="ri-arrow-left-s-line"></i></span></li>`;
+                    paginationHtml +=
+                        `<li class="page-item disabled"><span class="page-link"><i class="ri-arrow-left-s-line"></i></span></li>`;
                 }
 
                 for (let i = 1; i <= data.last_page; i++) {
-                    if (i === 1 || i === data.last_page || (i >= data.current_page - 1 && i <= data.current_page + 1)) {
-                        paginationHtml += `<li class="page-item ${i === data.current_page ? 'active' : ''}"><a href="javascript:void(0);" class="page-link" onclick="loadData(${i})">${i}</a></li>`;
+                    if (i === 1 || i === data.last_page || (i >= data.current_page - 1 && i <= data.current_page +
+                            1)) {
+                        paginationHtml +=
+                            `<li class="page-item ${i === data.current_page ? 'active' : ''}"><a href="javascript:void(0);" class="page-link" onclick="loadData(${i})">${i}</a></li>`;
                     } else if (i === data.current_page - 2 || i === data.current_page + 2) {
                         paginationHtml += `<li class="page-item disabled"><span class="page-link">...</span></li>`;
                     }
                 }
 
                 if (data.next_page_url) {
-                    paginationHtml += `<li class="page-item"><a href="javascript:void(0);" class="page-link" onclick="loadData(${data.current_page + 1})"><i class="ri-arrow-right-s-line"></i></a></li>`;
+                    paginationHtml +=
+                        `<li class="page-item"><a href="javascript:void(0);" class="page-link" onclick="loadData(${data.current_page + 1})"><i class="ri-arrow-right-s-line"></i></a></li>`;
                 } else {
-                    paginationHtml += `<li class="page-item disabled"><span class="page-link"><i class="ri-arrow-right-s-line"></i></span></li>`;
+                    paginationHtml +=
+                        `<li class="page-item disabled"><span class="page-link"><i class="ri-arrow-right-s-line"></i></span></li>`;
                 }
                 paginationHtml += '</ul>';
 
                 $('#paginationContainer').html(paginationHtml);
             }
 
-            $('#searchInput').on('keyup', debounce(function() { loadData(1); }, 400));
-            $('#startDate, #endDate').on('change', function() { loadData(1); });
+            $('#searchInput').on('keyup', debounce(function() {
+                loadData(1);
+            }, 400));
+            $('#startDate, #endDate').on('change', function() {
+                loadData(1);
+            });
             $('#btnReset').on('click', function() {
                 $('#searchInput').val('');
                 $('#startDate').val('');

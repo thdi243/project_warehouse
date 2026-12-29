@@ -27,7 +27,7 @@
                                     <label class="form-label text-muted small fw-bold text-uppercase">Search</label>
                                     <div class="search-box">
                                         <input type="text" id="searchInput" class="form-control"
-                                            placeholder="No Dokumen, SPKB, ECP, No Polisi...">
+                                            placeholder="No Dokumen, SPB, ECP, No Polisi...">
                                         <i class="ri-search-line search-icon"></i>
                                     </div>
                                 </div>
@@ -59,7 +59,7 @@
                                     <th class="text-center">No</th>
                                     <th>Tanggal</th>
                                     <th>No. Dokumen</th>
-                                    <th>No. SPKB</th>
+                                    <th>No. SPB</th>
                                     <th>No. ECP</th>
                                     <th>No. Polisi</th>
                                     <th>Supplier / Vendor</th>

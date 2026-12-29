@@ -174,9 +174,9 @@
                                             required>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label">No. SPKB / SPB</label>
+                                        <label class="form-label">No. SPB</label>
                                         <input type="text" name="no_spkb" id="no_spkb" class="form-control"
-                                            placeholder="Masukkan No. SPKB / SPB..." value="{{ $draft->no_spkb ?? '' }}">
+                                            placeholder="Masukkan No. SPB..." value="{{ $draft->no_spkb ?? '' }}">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label">No. ECP <span class="text-danger">*</span></label>

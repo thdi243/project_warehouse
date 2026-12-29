@@ -7,7 +7,8 @@
 @section('content')
     @php
         $insp = is_array($order->inspection_data) ? $order->inspection_data : [];
-        $canVerifyWpm = auth()->user()->can('permission', 'verifikasi-bongkar-muat-wpm') ||
+        $canVerifyWpm =
+            auth()->user()->can('permission', 'verifikasi-bongkar-muat-wpm') ||
             auth()->user()->hasRole('verificator-bongkar-muat-wpm');
         $userSignature = auth()->user()->signature;
         $storedSigPath = null;
@@ -28,7 +29,8 @@
                             <a href="{{ route('wpm.bongkar_muat.index') }}" class="btn btn-soft-secondary btn-sm">
                                 <i class="ri-arrow-left-line me-1"></i> Kembali ke Daftar
                             </a>
-                            <a href="{{ route('wpm.bongkar_muat.download', $order->id) }}" target="_blank" class="btn btn-soft-danger btn-sm">
+                            <a href="{{ route('wpm.bongkar_muat.download', $order->id) }}" target="_blank"
+                                class="btn btn-soft-danger btn-sm">
                                 <i class="ri-file-pdf-line me-1"></i> Cetak PDF
                             </a>
                         </div>
@@ -49,7 +51,8 @@
                                             ? route('wpm.bongkar_muat.form', ['draft_id' => $d->id])
                                             : route('wpm.bongkar_muat.show', $d->id);
 
-                                    $statusBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
+                                    $statusBadge =
+                                        '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
                                     if ($d->status === 'submitted') {
                                         $statusBadge =
                                             '<span class="badge bg-warning-subtle text-warning rounded-pill">Tunggu TTD Pengawas</span>';
@@ -64,7 +67,8 @@
                                         <i class="{{ $d->status === 'draft' ? 'ri-draft-line' : 'ri-quill-pen-line' }}"></i>
                                         <span>{{ $d->status === 'draft' ? 'Draft WPM #' . $d->id : ($d->no_dokumen ?: 'WPM #' . $d->id) }}</span>
                                         @if ($d->no_mobil)
-                                            <span class="badge bg-info-subtle text-info rounded-pill">{{ $d->no_mobil }}</span>
+                                            <span
+                                                class="badge bg-info-subtle text-info rounded-pill">{{ $d->no_mobil }}</span>
                                         @endif
                                         {!! $statusBadge !!}
                                     </a>
@@ -92,61 +96,75 @@
                                 </h5>
                                 <p class="text-muted mb-0">
                                     @if ($order->no_spkb)
-                                        <span class="badge bg-soft-warning text-warning me-1">SPKB: {{ $order->no_spkb }}</span>
+                                        <span class="badge bg-soft-warning text-warning me-1">SPB:
+                                            {{ $order->no_spkb }}</span>
                                     @endif
                                     @if ($order->no_ecp)
                                         <span class="badge bg-soft-info text-info me-1">ECP: {{ $order->no_ecp }}</span>
                                     @endif
                                     @if ($order->supplier_vendor)
-                                        <span class="badge bg-soft-primary text-primary">Vendor: {{ $order->supplier_vendor }}</span>
+                                        <span class="badge bg-soft-primary text-primary">Vendor:
+                                            {{ $order->supplier_vendor }}</span>
                                     @endif
                                 </p>
                             </div>
 
                             <div class="row mb-4 bg-light p-3 rounded mx-2">
                                 <div class="col-md-6 border-end">
-                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Informasi Dokumen & Pengiriman</p>
+                                    <p class="mb-2 text-muted small text-uppercase fw-bold">Informasi Dokumen & Pengiriman
+                                    </p>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>No. SPKB / SPB:</span> <span class="fw-bold">{{ $order->no_spkb ?? '-' }}</span>
+                                        <span>No. SPB:</span> <span class="fw-bold">{{ $order->no_spkb ?? '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>No. ECP:</span> <span class="fw-bold text-primary">{{ $order->no_ecp ?? '-' }}</span>
+                                        <span>No. ECP:</span> <span
+                                            class="fw-bold text-primary">{{ $order->no_ecp ?? '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
                                         <span>Sloc:</span> <span class="fw-bold">{{ $order->sloc ?? 'C001' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>Supplier / Vendor:</span> <span class="fw-bold">{{ $order->supplier_vendor ?? '-' }}</span>
+                                        <span>Supplier / Vendor:</span> <span
+                                            class="fw-bold">{{ $order->supplier_vendor ?? '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>No. Segel:</span> <span class="fw-bold">{{ $order->no_segel_bas ?? '-' }}</span>
+                                        <span>No. Segel:</span> <span
+                                            class="fw-bold">{{ $order->no_segel_bas ?? '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>Jumlah TKBM:</span> <span class="fw-bold text-primary">{{ $order->jumlah_tkbm ? $order->jumlah_tkbm . ' Orang' : '-' }}</span>
+                                        <span>Jumlah TKBM:</span> <span
+                                            class="fw-bold text-primary">{{ $order->jumlah_tkbm ? $order->jumlah_tkbm . ' Orang' : '-' }}</span>
                                     </div>
                                 </div>
                                 <div class="col-md-6 ps-md-4">
                                     <p class="mb-2 text-muted small text-uppercase fw-bold">Kendaraan & Operasional</p>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>No. Polisi (Jenis):</span> <span class="fw-bold">{{ ($order->no_mobil ?? '-') . ' (' . ($order->jenis_pengiriman ?? 'Lokal') . ')' }}</span>
+                                        <span>No. Polisi (Jenis):</span> <span
+                                            class="fw-bold">{{ ($order->no_mobil ?? '-') . ' (' . ($order->jenis_pengiriman ?? 'Lokal') . ')' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>Gate / Dock:</span> <span class="fw-bold">{{ $order->gate ? 'Gate ' . $order->gate : '-' }}</span>
+                                        <span>Gate / Dock:</span> <span
+                                            class="fw-bold">{{ $order->gate ? 'Gate ' . $order->gate : '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>Forklift Driver:</span> <span class="fw-bold">{{ $order->forkliftDriver->username ?? '-' }}</span>
+                                        <span>Forklift Driver:</span> <span
+                                            class="fw-bold">{{ $order->forkliftDriver->username ?? '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>Mulai / Selesai Bongkar:</span> <span class="fw-bold">{{ ($order->jam_muat ?? '-') . ' / ' . ($order->jam_selesai ?? '-') }}</span>
+                                        <span>Mulai / Selesai Bongkar:</span> <span
+                                            class="fw-bold">{{ ($order->jam_muat ?? '-') . ' / ' . ($order->jam_selesai ?? '-') }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>Jam Serah Terima Dokumen ke QC:</span> <span class="fw-bold text-primary">{{ $order->jam_serah_terima_qc ?? '-' }}</span>
+                                        <span>Jam Serah Terima Dokumen ke QC:</span> <span
+                                            class="fw-bold text-primary">{{ $order->jam_serah_terima_qc ?? '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between mb-1">
-                                        <span>Jam Release / Unrelease QC:</span> <span class="fw-bold text-success">{{ $order->jam_release_qc ?? '-' }}</span>
+                                        <span>Jam Release / Unrelease QC:</span> <span
+                                            class="fw-bold text-success">{{ $order->jam_release_qc ?? '-' }}</span>
                                     </div>
                                     <div class="d-flex justify-content-between">
-                                        <span>COA / Kartu Checkpoint:</span> <span class="fw-bold">{{ ($insp['doc_coa'] ?? 'Ada') . ' / ' . ($insp['doc_kartu_checkpoint'] ?? 'Ada') }}</span>
+                                        <span>COA / Kartu Checkpoint:</span> <span
+                                            class="fw-bold">{{ ($insp['doc_coa'] ?? 'Ada') . ' / ' . ($insp['doc_kartu_checkpoint'] ?? 'Ada') }}</span>
                                     </div>
                                 </div>
                             </div>
@@ -172,10 +190,12 @@
                                             @php $totalQty += $d->qty; @endphp
                                             <tr>
                                                 <td class="text-center">{{ $idx + 1 }}</td>
-                                                <td class="fw-bold text-center">{{ $d->mid ?: ($d->material->mid ?? '-') }}</td>
-                                                <td>{{ $d->nama_barang ?: ($d->material->nama_barang ?? '-') }}</td>
+                                                <td class="fw-bold text-center">{{ $d->mid ?: $d->material->mid ?? '-' }}
+                                                </td>
+                                                <td>{{ $d->nama_barang ?: $d->material->nama_barang ?? '-' }}</td>
                                                 <td class="text-center fw-bold">
-                                                    <span class="badge {{ ($d->jenis ?? 'P') === 'P' ? 'bg-soft-primary text-primary' : 'bg-soft-warning text-warning' }}">{{ $d->jenis ?? 'P' }}</span>
+                                                    <span
+                                                        class="badge {{ ($d->jenis ?? 'P') === 'P' ? 'bg-soft-primary text-primary' : 'bg-soft-warning text-warning' }}">{{ $d->jenis ?? 'P' }}</span>
                                                 </td>
                                                 <td class="text-center">{{ $d->uom }}</td>
                                                 <td class="text-end fw-bold">{{ number_format($d->qty, 0, ',', '.') }}</td>
@@ -184,7 +204,8 @@
                                             </tr>
                                         @empty
                                             <tr>
-                                                <td colspan="8" class="text-center py-3 text-muted">Tidak ada rincian item</td>
+                                                <td colspan="8" class="text-center py-3 text-muted">Tidak ada rincian
+                                                    item</td>
                                             </tr>
                                         @endforelse
                                     </tbody>
@@ -201,16 +222,22 @@
                             {{-- Card Status Approval TTD --}}
                             <div class="row g-3 mb-4">
                                 <div class="col-md-3">
-                                    <div class="card border text-center p-3 h-100 {{ $order->checker_signature ? 'border-success bg-soft-success' : 'border-warning bg-soft-warning' }}">
+                                    <div
+                                        class="card border text-center p-3 h-100 {{ $order->checker_signature ? 'border-success bg-soft-success' : 'border-warning bg-soft-warning' }}">
                                         <h6 class="fw-bold mb-1">Pengawas (Checker)</h6>
-                                        <small class="text-muted d-block mb-2">{{ $order->checker->username ?? '-' }}</small>
+                                        <small
+                                            class="text-muted d-block mb-2">{{ $order->checker->username ?? '-' }}</small>
                                         @if ($order->checker_signature)
-                                            <img src="{{ asset($order->checker_signature) }}" style="max-height: 50px;" class="mx-auto my-1">
+                                            <img src="{{ asset($order->checker_signature) }}" style="max-height: 50px;"
+                                                class="mx-auto my-1">
                                             <span class="badge bg-success mt-2">Approved</span>
                                         @else
-                                            <div class="py-2 text-warning"><i class="ri-time-line fs-24"></i><div class="small">Menunggu TTD</div></div>
+                                            <div class="py-2 text-warning"><i class="ri-time-line fs-24"></i>
+                                                <div class="small">Menunggu TTD</div>
+                                            </div>
                                             @if ($order->status === 'submitted')
-                                                <button type="button" class="btn btn-sm btn-primary mt-2" data-bs-toggle="modal" data-bs-target="#modalTtdChecker">
+                                                <button type="button" class="btn btn-sm btn-primary mt-2"
+                                                    data-bs-toggle="modal" data-bs-target="#modalTtdChecker">
                                                     TTD Pengawas
                                                 </button>
                                             @endif
@@ -219,15 +246,21 @@
                                 </div>
 
                                 <div class="col-md-3">
-                                    <div class="card border text-center p-3 h-100 {{ $order->qc_signature ? 'border-success bg-soft-success' : 'border-info bg-soft-info' }}">
+                                    <div
+                                        class="card border text-center p-3 h-100 {{ $order->qc_signature ? 'border-success bg-soft-success' : 'border-info bg-soft-info' }}">
                                         <h6 class="fw-bold mb-1">Quality Control (QC)</h6>
-                                        <small class="text-muted d-block mb-2">{{ $order->qcUser->username ?? '-' }}</small>
+                                        <small
+                                            class="text-muted d-block mb-2">{{ $order->qcUser->username ?? '-' }}</small>
                                         @if ($order->qc_signature)
-                                            <img src="{{ asset($order->qc_signature) }}" style="max-height: 50px;" class="mx-auto my-1">
+                                            <img src="{{ asset($order->qc_signature) }}" style="max-height: 50px;"
+                                                class="mx-auto my-1">
                                             <span class="badge bg-success mt-2">QC Approved</span>
                                         @else
-                                            <div class="py-2 text-info"><i class="ri-shield-check-line fs-24"></i><div class="small">Menunggu QC</div></div>
-                                            <button type="button" class="btn btn-sm btn-info text-white mt-2" data-bs-toggle="modal" data-bs-target="#modalTtdQc">
+                                            <div class="py-2 text-info"><i class="ri-shield-check-line fs-24"></i>
+                                                <div class="small">Menunggu QC</div>
+                                            </div>
+                                            <button type="button" class="btn btn-sm btn-info text-white mt-2"
+                                                data-bs-toggle="modal" data-bs-target="#modalTtdQc">
                                                 TTD Quality Control
                                             </button>
                                         @endif
@@ -235,16 +268,21 @@
                                 </div>
 
                                 <div class="col-md-3">
-                                    <div class="card border text-center p-3 h-100 {{ $order->driver_signature ? 'border-success bg-soft-success' : 'border-secondary bg-soft-secondary' }}">
+                                    <div
+                                        class="card border text-center p-3 h-100 {{ $order->driver_signature ? 'border-success bg-soft-success' : 'border-secondary bg-soft-secondary' }}">
                                         <h6 class="fw-bold mb-1">Sopir (Driver)</h6>
                                         <small class="text-muted d-block mb-2">{{ $order->driver_name ?? '-' }}</small>
                                         @if ($order->driver_signature)
-                                            <img src="{{ asset($order->driver_signature) }}" style="max-height: 50px;" class="mx-auto my-1">
+                                            <img src="{{ asset($order->driver_signature) }}" style="max-height: 50px;"
+                                                class="mx-auto my-1">
                                             <span class="badge bg-success mt-2">Approved</span>
                                         @else
-                                            <div class="py-2 text-muted"><i class="ri-steering-line fs-24"></i><div class="small">Menunggu TTD</div></div>
+                                            <div class="py-2 text-muted"><i class="ri-steering-line fs-24"></i>
+                                                <div class="small">Menunggu TTD</div>
+                                            </div>
                                             @if ($order->status === 'approved' || $order->checker_signature)
-                                                <button type="button" class="btn btn-sm btn-warning text-dark mt-2" data-bs-toggle="modal" data-bs-target="#modalTtdDriver">
+                                                <button type="button" class="btn btn-sm btn-warning text-dark mt-2"
+                                                    data-bs-toggle="modal" data-bs-target="#modalTtdDriver">
                                                     TTD Sopir
                                                 </button>
                                             @endif
@@ -253,21 +291,29 @@
                                 </div>
 
                                 <div class="col-md-3">
-                                    <div class="card border text-center p-3 h-100 {{ $order->verified_signature ? 'border-success bg-soft-success' : 'border-primary bg-soft-primary' }}">
+                                    <div
+                                        class="card border text-center p-3 h-100 {{ $order->verified_signature ? 'border-success bg-soft-success' : 'border-primary bg-soft-primary' }}">
                                         <h6 class="fw-bold mb-1">Foreman / Verifikasi</h6>
-                                        <small class="text-muted d-block mb-2">{{ $order->verificator->username ?? '-' }}</small>
+                                        <small
+                                            class="text-muted d-block mb-2">{{ $order->verificator->username ?? '-' }}</small>
                                         @if ($order->verified_signature)
-                                            <img src="{{ asset($order->verified_signature) }}" style="max-height: 50px;" class="mx-auto my-1">
+                                            <img src="{{ asset($order->verified_signature) }}" style="max-height: 50px;"
+                                                class="mx-auto my-1">
                                             <span class="badge bg-success mt-2">Verified</span>
                                         @else
-                                            <div class="py-2 text-primary"><i class="ri-check-double-line fs-24"></i><div class="small">Menunggu Verifikasi</div></div>
+                                            <div class="py-2 text-primary"><i class="ri-check-double-line fs-24"></i>
+                                                <div class="small">Menunggu Verifikasi</div>
+                                            </div>
                                             @if ($order->status === 'finished')
                                                 @if ($canVerifyWpm)
-                                                    <button type="button" class="btn btn-sm btn-success mt-2" data-bs-toggle="modal" data-bs-target="#modalTtdVerificator">
+                                                    <button type="button" class="btn btn-sm btn-success mt-2"
+                                                        data-bs-toggle="modal" data-bs-target="#modalTtdVerificator">
                                                         Verifikasi Akhir
                                                     </button>
                                                 @else
-                                                    <button type="button" class="btn btn-sm btn-secondary opacity-50 mt-2" style="cursor: not-allowed;" disabled
+                                                    <button type="button"
+                                                        class="btn btn-sm btn-secondary opacity-50 mt-2"
+                                                        style="cursor: not-allowed;" disabled
                                                         title="Akses khusus Verificator (permission: verifikasi-bongkar-muat-wpm)">
                                                         <i class="ri-lock-line me-1"></i>Verifikasi Akhir
                                                     </button>
@@ -307,28 +353,33 @@
                             <div class="mb-3 text-center border-bottom pb-3">
                                 <label class="form-label d-block fw-bold text-muted">TTD Profil Anda Saat Ini:</label>
                                 <div class="p-2 border rounded bg-white d-inline-block shadow-sm mb-2">
-                                    <img src="{{ asset($storedSigPath) }}" alt="TTD Tersimpan" style="max-height: 80px; filter: grayscale(1) contrast(2);">
+                                    <img src="{{ asset($storedSigPath) }}" alt="TTD Tersimpan"
+                                        style="max-height: 80px; filter: grayscale(1) contrast(2);">
                                 </div>
                                 <div class="form-check form-switch justify-content-center d-flex align-items-center">
-                                    <input class="form-check-input me-2" type="checkbox" name="use_stored_signature" id="useStoredSigChecker" value="1" checked>
+                                    <input class="form-check-input me-2" type="checkbox" name="use_stored_signature"
+                                        id="useStoredSigChecker" value="1" checked>
                                     <label class="form-check-label fw-bold text-success" for="useStoredSigChecker">
                                         Gunakan TTD Tersimpan dari Profil
                                     </label>
                                 </div>
                             </div>
                         @endif
-                        <div class="mb-3" id="checker-pad-wrapper" style="{{ $storedSigPath ? 'display: none;' : '' }}">
+                        <div class="mb-3" id="checker-pad-wrapper"
+                            style="{{ $storedSigPath ? 'display: none;' : '' }}">
                             <label class="form-label">Tanda Tangan:</label>
                             <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
                                 <canvas id="pad-checker" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
-                                <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-checker">Clear</button>
+                                <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2"
+                                    id="clear-checker">Clear</button>
                             </div>
                             <input type="hidden" name="signature" id="sig-data-checker">
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-primary" id="btn-submit-checker">Simpan Tanda Tangan</button>
+                        <button type="submit" class="btn btn-primary" id="btn-submit-checker">Simpan Tanda
+                            Tangan</button>
                     </div>
                 </form>
             </div>
@@ -350,14 +401,16 @@
                             <label class="form-label">Tanda Tangan QC:</label>
                             <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
                                 <canvas id="pad-qc" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
-                                <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-qc">Clear</button>
+                                <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2"
+                                    id="clear-qc">Clear</button>
                             </div>
                             <input type="hidden" name="signature" id="sig-data-qc" required>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-info text-white" id="btn-submit-qc">Simpan Tanda Tangan QC</button>
+                        <button type="submit" class="btn btn-info text-white" id="btn-submit-qc">Simpan Tanda Tangan
+                            QC</button>
                     </div>
                 </form>
             </div>
@@ -377,20 +430,23 @@
                     <div class="modal-body">
                         <div class="mb-3">
                             <label class="form-label">Nama Sopir <span class="text-danger">*</span></label>
-                            <input type="text" name="driver_name" class="form-control" value="{{ $order->driver_name ?? '' }}" required>
+                            <input type="text" name="driver_name" class="form-control"
+                                value="{{ $order->driver_name ?? '' }}" required>
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Tanda Tangan:</label>
                             <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
                                 <canvas id="pad-driver" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
-                                <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-driver">Clear</button>
+                                <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2"
+                                    id="clear-driver">Clear</button>
                             </div>
                             <input type="hidden" name="signature" id="sig-data-driver" required>
                         </div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                        <button type="submit" class="btn btn-warning text-dark" id="btn-submit-driver">Simpan TTD Sopir</button>
+                        <button type="submit" class="btn btn-warning text-dark" id="btn-submit-driver">Simpan TTD
+                            Sopir</button>
                     </div>
                 </form>
             </div>
@@ -413,11 +469,14 @@
                                 <div class="mb-3 text-center border-bottom pb-3">
                                     <label class="form-label d-block fw-bold text-muted">TTD Profil Anda Saat Ini:</label>
                                     <div class="p-2 border rounded bg-white d-inline-block shadow-sm mb-2">
-                                        <img src="{{ asset($storedSigPath) }}" alt="TTD Tersimpan" style="max-height: 80px; filter: grayscale(1) contrast(2);">
+                                        <img src="{{ asset($storedSigPath) }}" alt="TTD Tersimpan"
+                                            style="max-height: 80px; filter: grayscale(1) contrast(2);">
                                     </div>
                                     <div class="form-check form-switch justify-content-center d-flex align-items-center">
-                                        <input class="form-check-input me-2" type="checkbox" name="use_stored_signature" id="useStoredSigVerificator" value="1" checked>
-                                        <label class="form-check-label fw-bold text-success" for="useStoredSigVerificator">
+                                        <input class="form-check-input me-2" type="checkbox" name="use_stored_signature"
+                                            id="useStoredSigVerificator" value="1" checked>
+                                        <label class="form-check-label fw-bold text-success"
+                                            for="useStoredSigVerificator">
                                             Gunakan TTD Tersimpan dari Profil
                                         </label>
                                     </div>
@@ -427,18 +486,22 @@
                                 <label class="form-label">Catatan Verifikator (Opsional):</label>
                                 <textarea name="note" class="form-control" rows="2" placeholder="Catatan..."></textarea>
                             </div>
-                            <div class="mb-3" id="verificator-pad-wrapper" style="{{ $storedSigPath ? 'display: none;' : '' }}">
+                            <div class="mb-3" id="verificator-pad-wrapper"
+                                style="{{ $storedSigPath ? 'display: none;' : '' }}">
                                 <label class="form-label">Tanda Tangan Foreman (Verifikator):</label>
                                 <div class="border rounded bg-white shadow-sm position-relative" style="height: 200px;">
-                                    <canvas id="pad-verificator" style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
-                                    <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2" id="clear-verificator">Clear</button>
+                                    <canvas id="pad-verificator"
+                                        style="width: 100%; height: 100%; cursor: crosshair;"></canvas>
+                                    <button type="button" class="btn btn-sm btn-light position-absolute top-0 end-0 m-2"
+                                        id="clear-verificator">Clear</button>
                                 </div>
                                 <input type="hidden" name="signature" id="sig-data-verificator">
                             </div>
                         </div>
                         <div class="modal-footer">
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-                            <button type="submit" class="btn btn-success" id="btn-submit-verificator">Verifikasi Data</button>
+                            <button type="submit" class="btn btn-success" id="btn-submit-verificator">Verifikasi
+                                Data</button>
                         </div>
                     </form>
                 </div>
@@ -451,7 +514,8 @@
     <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.0.0/dist/signature_pad.umd.min.js"></script>
     <script>
         $(document).ready(function() {
-            function setupPad(canvasId, clearBtnId, hiddenInputId, submitBtnId, useStoredCheckboxId = null, padWrapperId = null) {
+            function setupPad(canvasId, clearBtnId, hiddenInputId, submitBtnId, useStoredCheckboxId = null,
+                padWrapperId = null) {
                 let canvas = document.getElementById(canvasId);
                 if (!canvas) return null;
 
@@ -463,9 +527,13 @@
                     canvas.getContext("2d").scale(ratio, ratio);
                 }
 
-                let pad = new SignaturePad(canvas, { backgroundColor: 'rgb(255, 255, 255)' });
+                let pad = new SignaturePad(canvas, {
+                    backgroundColor: 'rgb(255, 255, 255)'
+                });
 
-                $('#' + clearBtnId).on('click', function() { pad.clear(); });
+                $('#' + clearBtnId).on('click', function() {
+                    pad.clear();
+                });
 
                 if (useStoredCheckboxId && padWrapperId) {
                     $('#' + useStoredCheckboxId).on('change', function() {
@@ -496,7 +564,10 @@
                     }
                     if (pad.isEmpty()) {
                         e.preventDefault();
-                        Swal.fire({ icon: 'warning', title: 'Tanda tangan kosong!' });
+                        Swal.fire({
+                            icon: 'warning',
+                            title: 'Tanda tangan kosong!'
+                        });
                         return false;
                     }
                     $('#' + hiddenInputId).val(pad.toDataURL());
@@ -505,10 +576,12 @@
                 return pad;
             }
 
-            setupPad('pad-checker', 'clear-checker', 'sig-data-checker', '#btn-submit-checker', 'useStoredSigChecker', 'checker-pad-wrapper');
+            setupPad('pad-checker', 'clear-checker', 'sig-data-checker', '#btn-submit-checker',
+                'useStoredSigChecker', 'checker-pad-wrapper');
             setupPad('pad-qc', 'clear-qc', 'sig-data-qc', '#btn-submit-qc');
             setupPad('pad-driver', 'clear-driver', 'sig-data-driver', '#btn-submit-driver');
-            setupPad('pad-verificator', 'clear-verificator', 'sig-data-verificator', '#btn-submit-verificator', 'useStoredSigVerificator', 'verificator-pad-wrapper');
+            setupPad('pad-verificator', 'clear-verificator', 'sig-data-verificator', '#btn-submit-verificator',
+                'useStoredSigVerificator', 'verificator-pad-wrapper');
         });
     </script>
 @endsection

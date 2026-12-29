@@ -119,7 +119,8 @@
                                         ? route('wpm.bongkar_muat.form', ['draft_id' => $d->id])
                                         : route('wpm.bongkar_muat.show', $d->id);
 
-                                $statusBadge = '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
+                                $statusBadge =
+                                    '<span class="badge bg-secondary-subtle text-secondary rounded-pill">Draft</span>';
                                 if ($d->status === 'submitted') {
                                     $statusBadge =
                                         '<span class="badge bg-warning-subtle text-warning rounded-pill">Tunggu TTD Pengawas</span>';
@@ -173,9 +174,9 @@
                                             required>
                                     </div>
                                     <div class="col-md-6">
-                                        <label class="form-label">No. SPKB / SPB</label>
+                                        <label class="form-label">No. SPB</label>
                                         <input type="text" name="no_spkb" id="no_spkb" class="form-control"
-                                            placeholder="Masukkan No. SPKB / SPB..." value="{{ $draft->no_spkb ?? '' }}">
+                                            placeholder="Masukkan No. SPB..." value="{{ $draft->no_spkb ?? '' }}">
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label">No. ECP <span class="text-danger">*</span></label>
