@@ -158,6 +158,19 @@ class KempuForceStepController extends Controller
                 'stage'       => 'PRODUKSI',
                 'description' => 'Selesai Cuci Kempu di Produksi, siap Filling.',
             ],
+            'PROD_CUCI_KEMPU_EXPIRED' => [
+                'code'            => 'PROD_CUCI_KEMPU_EXPIRED',
+                'target_status'   => MasterKempuModel::STATUS_QC_PRE_CUCI_PENDING,
+                'group'           => 'Produksi (PRD)',
+                'label'           => 'Expired Cuci Kempu (> H+3) - Menunggu QC Pre Cuci',
+                'location'        => MasterKempuModel::LOC_PRODUKSI,
+                'to_location'     => MasterKempuModel::LOC_QC_PROSES,
+                'result'          => 'EXPIRED_CUCI',
+                'condition'       => 'OK',
+                'stage'           => 'PRODUKSI',
+                'is_expired_cuci' => true,
+                'description'     => 'Force status Expired Cuci Kempu (> H+3) ke QC Pre Cuci Pending (cuci ulang tidak menambah Reused).',
+            ],
             MasterKempuModel::STATUS_PROD_FILLING_KEMPU => [
                 'code'        => MasterKempuModel::STATUS_PROD_FILLING_KEMPU,
                 'group'       => 'Produksi (PRD)',
@@ -893,17 +906,25 @@ class KempuForceStepController extends Controller
         $newReused = self::computeCorrectedReused($oldReused, $reusedMode, $reusedVal, $maxReused);
 
         $isKeepStatus = ($targetStep === 'KEEP_CURRENT');
-        $newStatus = $isKeepStatus ? $oldStatus : $stepDef['code'];
+        $isExpiredCuciForce = !empty($stepDef['is_expired_cuci']) || ($targetStep === 'PROD_CUCI_KEMPU_EXPIRED');
+        $resolvedTargetStatus = $stepDef['target_status'] ?? $stepDef['code'];
+
+        $newStatus = $isKeepStatus ? $oldStatus : $resolvedTargetStatus;
         $newLocation = $isKeepStatus ? $oldLocation : ($stepDef['location'] ?? $oldLocation);
+        $trackingToLocation = $isKeepStatus ? $oldLocation : ($stepDef['to_location'] ?? $newLocation);
         $newCondition = $isKeepStatus ? $oldCondition : ($stepDef['condition'] ?? 'OK');
 
         $noPo = trim((string) ($payload['no_po'] ?? ''));
         $customNotes = trim((string) ($payload['notes'] ?? ''));
         $now = Carbon::now();
 
-        $actionLabel = $isKeepStatus
-            ? "[FORCE ADMIN] Koreksi Reused ({$oldReused}x -> {$newReused}x)"
-            : "[FORCE ADMIN] " . MasterKempuModel::formatStatusLabel($stepDef['code']);
+        if ($isExpiredCuciForce) {
+            $actionLabel = '[FORCE ADMIN] Expired Cuci Kempu - QC Pre Cuci';
+        } else {
+            $actionLabel = $isKeepStatus
+                ? "[FORCE ADMIN] Koreksi Reused ({$oldReused}x -> {$newReused}x)"
+                : "[FORCE ADMIN] " . MasterKempuModel::formatStatusLabel($resolvedTargetStatus);
+        }
         $actionLabel = mb_substr($actionLabel, 0, 50);
 
         $mainUpdate = [
@@ -939,30 +960,35 @@ class KempuForceStepController extends Controller
             . ($noPo !== '' ? " | PO: {$noPo}" : '')
             . ($customNotes !== '' ? " | Catatan: {$customNotes}" : '');
 
+        $metadata = [
+            'is_admin_force' => true,
+            'is_force_scan'  => true,
+            'skip_photo'     => true,
+            'mode'           => $mode,
+            'target_step'    => $targetStep,
+            'old_status'     => $oldStatus,
+            'new_status'     => $newStatus,
+            'old_location'   => $oldLocation,
+            'new_location'   => $trackingToLocation,
+            'old_reused'     => $oldReused,
+            'new_reused'     => $newReused,
+            'no_po'          => $noPo !== '' ? $noPo : ($main?->no_po ?? null),
+            'operator_name'  => $userName,
+        ];
+        if ($isExpiredCuciForce) {
+            $metadata['is_expired_cuci_rewash'] = true;
+        }
+
         $kempu->recordTracking(
-            stage: 'ADMIN_FORCE',
+            stage: $isExpiredCuciForce ? 'PRODUKSI' : 'ADMIN_FORCE',
             action: $actionLabel,
             actionResult: $stepDef['result'] ?? 'OK',
             fromLocation: $oldLocation,
-            toLocation: $newLocation,
+            toLocation: $trackingToLocation,
             condition: $newCondition,
             notes: $notesText,
             userId: $userId,
-            metadata: [
-                'is_admin_force' => true,
-                'is_force_scan'  => true,
-                'skip_photo'     => true,
-                'mode'           => $mode,
-                'target_step'    => $targetStep,
-                'old_status'     => $oldStatus,
-                'new_status'     => $newStatus,
-                'old_location'   => $oldLocation,
-                'new_location'   => $newLocation,
-                'old_reused'     => $oldReused,
-                'new_reused'     => $newReused,
-                'no_po'          => $noPo !== '' ? $noPo : ($main?->no_po ?? null),
-                'operator_name'  => $userName,
-            ]
+            metadata: $metadata
         );
 
         return [

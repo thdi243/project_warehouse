@@ -41,7 +41,7 @@ class KempuEditDataController extends Controller
         $options = [];
 
         foreach ($steps as $code => $step) {
-            if ($code === 'KEEP_CURRENT') {
+            if (in_array($code, ['KEEP_CURRENT', 'PROD_CUCI_KEMPU_EXPIRED'], true)) {
                 continue;
             }
             $options[$code] = ($step['group'] ? "[{$step['group']}] " : '') . ($step['label'] ?? $code);
