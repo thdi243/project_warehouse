@@ -13,7 +13,7 @@
 
 <div class="modal fade km-modal" id="modalKempuEditData" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
-        <div class="modal-content shadow-lg border-0">
+        <form id="formKempuEditData" class="modal-content shadow-lg border-0" autocomplete="off">
             <div class="modal-header bg-warning text-dark py-3">
                 <div class="d-flex align-items-center gap-2">
                     <span class="rounded-3 d-inline-flex align-items-center justify-content-center"
@@ -28,8 +28,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
 
-            <form id="formKempuEditData" autocomplete="off">
-                <div class="modal-body p-3 p-lg-4">
+            <div class="modal-body p-3 p-lg-4">
                     <div id="editModalLoading" class="text-center py-5 d-none">
                         <div class="spinner-border text-warning mb-2" role="status"></div>
                         <div class="fs-13 text-muted">Memuat data Kempu...</div>
@@ -221,8 +220,7 @@
                         <i class="ri-save-3-line me-1"></i>Simpan Perubahan
                     </button>
                 </div>
-            </form>
-        </div>
+        </form>
     </div>
 </div>
 
