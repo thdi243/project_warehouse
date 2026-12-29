@@ -23,6 +23,7 @@ use App\Http\Controllers\Wsp\TkbmController;
 use App\Http\Controllers\Wsp\WspBarangController;
 use App\Http\Controllers\Wsp\WspRakController;
 use App\Http\Controllers\Api\ApiWpmContoller;
+use App\Http\Controllers\Api\ApiWrmController;
 use App\Http\Controllers\Api\ApiVehicleController;
 use App\Http\Controllers\Api\ApiP2HController;
 use App\Http\Controllers\Vehicle\VehicleTrackingController;
@@ -208,6 +209,10 @@ Route::prefix('purchase-requesition')->middleware('web')->group(function () {
 });
 
 Route::get('/data/summary-stock/item', [MonitoringController::class, 'getSummaryStockItemData'])->name('wrm.inventory.monitoring.summary-stock.item-data');
+
+Route::prefix('wrm')->group(function () {
+    Route::get('/stock-on-hand', [ApiWrmController::class, 'getStockOnHand'])->name('api.wrm.stock_on_hand');
+});
 Route::get('/data/summary-stock/spb', [MonitoringController::class, 'getSummaryStockSpbData'])->name('wrm.inventory.monitoring.summary-stock.spb-data');
 Route::get('/data/summary-stock/group', [MonitoringController::class, 'getSummaryStockGroupData'])->name('wrm.inventory.monitoring.summary-stock.group-data');
 Route::get('/data/summary-stock/group-meta', [MonitoringController::class, 'getSummaryStockGroupMeta'])->name('wrm.inventory.monitoring.summary-stock.group-meta');
