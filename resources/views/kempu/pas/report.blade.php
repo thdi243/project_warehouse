@@ -646,6 +646,11 @@
             });
 
             // Load Data: Tab 1 (Log History PAS)
+            window.reloadKempuReportTable = function() {
+                if (activeTab === 'history') loadHistory(historyPage);
+                else loadCurrent(currentPage);
+            };
+
             function loadHistory(page = 1) {
                 historyPage = page;
                 const tbody = $('#tbodyHistory');
@@ -750,7 +755,7 @@
                                         <button type="button" class="btn btn-sm btn-ghost-primary btn-view-history" data-id="${row.id_kempu}" title="Lihat Riwayat Lifecycle">
                                             <i class="ri-eye-line fs-14"></i>
                                         </button>
-                                        ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditScanModal(${row.id}, function(){ loadHistory(historyPage); })" title="Edit Transaksi Scan"><i class="ri-edit-line"></i> Edit</button>` : ''}
+                                        ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditScanModal(${row.id}, window.reloadKempuReportTable)" title="Edit Transaksi Scan"><i class="ri-edit-line"></i> Edit</button>` : ''}
                                     </td>
                                 </tr>
                             `;
@@ -850,7 +855,7 @@
                                         <button type="button" class="btn btn-sm btn-outline-primary btn-view-history" data-id="${row.id_kempu}">
                                             <i class="ri-history-line me-1"></i> Detail
                                         </button>
-                                        ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditModal('${row.id_kempu}', function(){ loadCurrent(currentPage); })" title="Edit Data Kempu"><i class="ri-edit-box-line"></i> Edit</button>` : ''}
+                                        ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditModal('${row.id_kempu}', window.reloadKempuReportTable)" title="Edit Data Kempu"><i class="ri-edit-box-line"></i> Edit</button>` : ''}
                                     </td>
                                 </tr>
                             `;

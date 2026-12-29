@@ -515,6 +515,10 @@
             }
 
             // Load Table Data
+            window.reloadKempuReportTable = function() {
+                loadTableData(currentPage);
+            };
+
             function loadTableData(page = 1) {
                 currentPage = page;
                 const tbody = $('#tableProduksiBody');
@@ -628,7 +632,7 @@
                                     <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-1" onclick="viewTimeline('${item.id_kempu}')" title="Lihat Riwayat Lengkap">
                                         <i class="ri-history-line"></i> Riwayat
                                     </button>
-                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning rounded-pill px-2 py-1 ms-1" onclick="openKempuEditScanModal(${item.id}, function(){ loadTableData(currentPage); })" title="Edit Transaksi Scan"><i class="ri-edit-line"></i> Edit</button>` : ''}
+                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning rounded-pill px-2 py-1 ms-1" onclick="openKempuEditScanModal(${item.id}, window.reloadKempuReportTable)" title="Edit Transaksi Scan"><i class="ri-edit-line"></i> Edit</button>` : ''}
                                 </td>
                             </tr>
                         `);
@@ -657,7 +661,7 @@
                                     <button class="btn btn-sm btn-outline-info rounded-pill px-2 py-1" onclick="viewTimeline('${item.id_kempu}')" title="Lihat Riwayat">
                                         <i class="ri-history-line"></i> Riwayat
                                     </button>
-                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning rounded-pill px-2 py-1 ms-1" onclick="openKempuEditModal('${item.id_kempu}', function(){ loadTableData(currentPage); })" title="Edit Data Kempu"><i class="ri-edit-box-line"></i> Edit</button>` : ''}
+                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning rounded-pill px-2 py-1 ms-1" onclick="openKempuEditModal('${item.id_kempu}', window.reloadKempuReportTable)" title="Edit Data Kempu"><i class="ri-edit-box-line"></i> Edit</button>` : ''}
                                 </td>
                             </tr>
                         `);
