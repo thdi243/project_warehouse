@@ -1625,6 +1625,85 @@
                 line-height: 1.6;
             }
 
+            /* Slide Manager Modal (Hide / Show Slides) */
+            .slide-mgr-backdrop {
+                position: fixed;
+                inset: 0;
+                background: rgba(15, 23, 42, 0.72);
+                z-index: 9998;
+                display: none;
+                align-items: center;
+                justify-content: center;
+                padding: 20px;
+            }
+
+            .slide-mgr-backdrop.show {
+                display: flex;
+            }
+
+            .slide-mgr-modal {
+                width: 100%;
+                max-width: 560px;
+                max-height: 85vh;
+                background: #ffffff;
+                color: #0f172a;
+                border-radius: 12px;
+                box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+                display: flex;
+                flex-direction: column;
+                overflow: hidden;
+            }
+
+            .slide-mgr-head {
+                padding: 14px 18px;
+                border-bottom: 1px solid #e2e8f0;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                background: #f8fafc;
+            }
+
+            .slide-mgr-list {
+                padding: 10px 14px;
+                overflow-y: auto;
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .slide-mgr-item {
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 8px 12px;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                background: #ffffff;
+                transition: all 0.12s ease;
+            }
+
+            .slide-mgr-item.is-current {
+                border-color: #990000;
+                background: #fef2f2;
+            }
+
+            .slide-mgr-item.is-hidden {
+                opacity: 0.55;
+                background: #f1f5f9;
+            }
+
+            .slide-mgr-item-title {
+                flex: 1;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
             .s16-soh-cell {
                 background: #ffff00;
                 font-weight: 700;
@@ -1665,6 +1744,15 @@
                 <span class="badge bg-danger px-3 py-2 fs-12" id="slideIndicator">Slide 1 / 22</span>
                 <button type="button" id="btnNext" class="btn btn-sm btn-secondary">
                     Next <i class="ri-arrow-right-s-line"></i>
+                </button>
+                <button type="button" id="btnToggleHideSlide" class="btn btn-sm btn-outline-light"
+                    title="Sembunyikan slide ini dari presentasi">
+                    <i class="ri-eye-off-line"></i> Hide
+                </button>
+                <button type="button" id="btnSlideManager" class="btn btn-sm btn-outline-info"
+                    title="Atur daftar slide yang tampil / disembunyikan">
+                    <i class="ri-list-check-2 me-1"></i> Atur Slide
+                    <span id="hiddenCountBadge" class="badge bg-warning text-dark ms-1 d-none">0</span>
                 </button>
                 <button type="button" id="btnFullscreen" class="btn btn-sm btn-outline-warning"
                     title="Fullscreen (Tekan F)">
@@ -2814,11 +2902,41 @@
             <img id="s18LightboxImg" src="" alt="Dokumentasi SAP">
         </div>
 
+        <div class="slide-mgr-backdrop" id="slideMgrBackdrop">
+            <div class="slide-mgr-modal">
+                <div class="slide-mgr-head">
+                    <div>
+                        <div class="fw-bold fs-14">Atur Slide Presentasi</div>
+                        <div class="text-muted fs-11">Klik judul untuk pindah slide, atau toggle Hide / Show.</div>
+                    </div>
+                    <div class="d-flex align-items-center gap-2">
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="btnShowAllSlides">
+                            <i class="ri-eye-line me-1"></i> Tampilkan Semua
+                        </button>
+                        <button type="button" class="btn-close" id="btnCloseSlideMgr" aria-label="Close"></button>
+                    </div>
+                </div>
+                <div class="slide-mgr-list" id="slideMgrList"></div>
+            </div>
+        </div>
+
         <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
         <script src="{{ asset('material/assets/libs/apexcharts/apexcharts.min.js') }}"></script>
         <script>
             $(document).ready(function() {
                 const totalSlides = 22;
+                const HIDDEN_STORAGE_KEY = 'wh_slideshow_hidden_slides_v1';
+                let hiddenSlides = new Set();
+                try {
+                    const savedHidden = JSON.parse(localStorage.getItem(HIDDEN_STORAGE_KEY) || '[]');
+                    if (Array.isArray(savedHidden)) {
+                        savedHidden.forEach(n => {
+                            const num = Number(n);
+                            if (num >= 1 && num <= totalSlides) hiddenSlides.add(num);
+                        });
+                    }
+                } catch (e) {}
+
                 let currentSlide = 1;
                 let s18Items = [];
                 let s18ActiveIdx = 0;
@@ -2852,15 +2970,91 @@
                     return Number(val || 0).toFixed(decimals).replace('.', ',') + '%';
                 }
 
+                function getVisibleSlides() {
+                    const list = [];
+                    for (let i = 1; i <= totalSlides; i++) {
+                        if (!hiddenSlides.has(i)) list.push(i);
+                    }
+                    return list.length ? list : [1];
+                }
+
+                function saveHiddenSlides() {
+                    try {
+                        localStorage.setItem(HIDDEN_STORAGE_KEY, JSON.stringify(Array.from(hiddenSlides).sort((a, b) => a - b)));
+                    } catch (e) {}
+                    const count = hiddenSlides.size;
+                    if (count > 0) {
+                        $('#hiddenCountBadge').text(count).removeClass('d-none');
+                    } else {
+                        $('#hiddenCountBadge').addClass('d-none');
+                    }
+                }
+
+                function getSlideTitle(num) {
+                    if (num === 1) return 'Cover — WAREHOUSE DEPT';
+                    if (num === 22) return 'THE END (Slide Penutup)';
+                    const h2 = $('#slide' + num + ' .slide-red-banner h2').first().text().trim();
+                    return h2 || ('Slide ' + num);
+                }
+
+                function renderSlideManagerList() {
+                    let html = '';
+                    for (let i = 1; i <= totalSlides; i++) {
+                        const isHidden = hiddenSlides.has(i);
+                        const isCurr = (i === currentSlide);
+                        const title = getSlideTitle(i);
+                        html += `
+                            <div class="slide-mgr-item ${isCurr ? 'is-current' : ''} ${isHidden ? 'is-hidden' : ''}">
+                                <span class="badge ${isCurr ? 'bg-danger' : 'bg-secondary'}">${String(i).padStart(2, '0')}</span>
+                                <div class="slide-mgr-item-title" data-jump-slide="${i}" title="${title}">${title}</div>
+                                <button type="button" class="btn btn-sm ${isHidden ? 'btn-outline-success' : 'btn-outline-secondary'} btn-mgr-toggle" data-toggle-slide="${i}">
+                                    <i class="${isHidden ? 'ri-eye-line' : 'ri-eye-off-line'} me-1"></i>${isHidden ? 'Tampilkan' : 'Hide'}
+                                </button>
+                            </div>
+                        `;
+                    }
+                    $('#slideMgrList').html(html);
+                }
+
+                function toggleHideSlideNumber(num) {
+                    if (!hiddenSlides.has(num)) {
+                        const visible = getVisibleSlides();
+                        if (visible.length <= 1) {
+                            alert('Minimal harus ada 1 slide yang tampil.');
+                            return;
+                        }
+                        const pos = visible.indexOf(num);
+                        hiddenSlides.add(num);
+                        saveHiddenSlides();
+                        if (currentSlide === num) {
+                            const nextVisible = getVisibleSlides();
+                            const target = nextVisible[Math.min(pos, nextVisible.length - 1)] || nextVisible[0];
+                            showSlide(target);
+                        } else {
+                            updateNavButtons();
+                        }
+                    } else {
+                        hiddenSlides.delete(num);
+                        saveHiddenSlides();
+                        updateNavButtons();
+                    }
+                    if ($('#slideMgrBackdrop').hasClass('show')) {
+                        renderSlideManagerList();
+                    }
+                }
+
                 function updateNavButtons() {
-                    const canPrev = currentSlide > 1 || (currentSlide === 18 && s18ActiveIdx > 0);
-                    const canNext = currentSlide < totalSlides || (currentSlide === 18 && s18ActiveIdx < s18Items.length - 1);
+                    const visible = getVisibleSlides();
+                    const pos = visible.indexOf(currentSlide);
+                    const safePos = pos >= 0 ? pos : 0;
+                    const canPrev = safePos > 0 || (currentSlide === 18 && s18ActiveIdx > 0);
+                    const canNext = safePos < (visible.length - 1) || (currentSlide === 18 && s18ActiveIdx < s18Items.length - 1);
                     $('#btnPrev').prop('disabled', !canPrev);
                     $('#btnNext').prop('disabled', !canNext);
                     if (currentSlide === 18 && s18Items.length > 1) {
-                        $('#slideIndicator').text(`Slide ${currentSlide} / ${totalSlides} (${s18ActiveIdx + 1}/${s18Items.length})`);
+                        $('#slideIndicator').text(`Slide ${safePos + 1} / ${visible.length} (${s18ActiveIdx + 1}/${s18Items.length})`);
                     } else {
-                        $('#slideIndicator').text(`Slide ${currentSlide} / ${totalSlides}`);
+                        $('#slideIndicator').text(`Slide ${safePos + 1} / ${visible.length}`);
                     }
                 }
 
@@ -2875,16 +3069,25 @@
                             return;
                         }
                     }
-                    const target = currentSlide + delta;
-                    if (target >= 1 && target <= totalSlides) {
-                        showSlide(target);
+                    const visible = getVisibleSlides();
+                    const pos = visible.indexOf(currentSlide);
+                    const nextPos = pos + delta;
+                    if (nextPos >= 0 && nextPos < visible.length) {
+                        showSlide(visible[nextPos]);
                     }
                 }
 
                 function showSlide(n) {
                     if (n < 1) n = 1;
                     if (n > totalSlides) n = totalSlides;
-                    if (n === currentSlide) return;
+                    if (hiddenSlides.has(n)) {
+                        const visible = getVisibleSlides();
+                        n = visible[0];
+                    }
+                    if (n === currentSlide) {
+                        updateNavButtons();
+                        return;
+                    }
                     currentSlide = n;
                     $('.slide-frame').removeClass('active');
                     $('#slide' + currentSlide).addClass('active');
@@ -2912,8 +3115,36 @@
 
                 $('#btnPrev').on('click', () => handleSlideStep(-1));
                 $('#btnNext').on('click', () => handleSlideStep(1));
+                $('#btnToggleHideSlide').on('click', () => toggleHideSlideNumber(currentSlide));
+                $('#btnSlideManager').on('click', () => {
+                    renderSlideManagerList();
+                    $('#slideMgrBackdrop').addClass('show');
+                });
+                $('#btnCloseSlideMgr').on('click', () => $('#slideMgrBackdrop').removeClass('show'));
+                $('#slideMgrBackdrop').on('click', function(e) {
+                    if (e.target === this) $(this).removeClass('show');
+                });
+                $('#btnShowAllSlides').on('click', () => {
+                    hiddenSlides.clear();
+                    saveHiddenSlides();
+                    updateNavButtons();
+                    renderSlideManagerList();
+                });
+                $(document).on('click', '.btn-mgr-toggle', function() {
+                    toggleHideSlideNumber(Number($(this).data('toggle-slide')));
+                });
+                $(document).on('click', '.slide-mgr-item-title', function() {
+                    const num = Number($(this).data('jump-slide'));
+                    if (hiddenSlides.has(num)) return;
+                    showSlide(num);
+                    $('#slideMgrBackdrop').removeClass('show');
+                });
 
                 $(document).on('keydown', function(e) {
+                    if ($('#slideMgrBackdrop').hasClass('show')) {
+                        if (e.key === 'Escape') $('#slideMgrBackdrop').removeClass('show');
+                        return;
+                    }
                     if ($(e.target).is('input, select, textarea')) return;
                     if (e.key === 'ArrowRight' || e.key === ' ') {
                         e.preventDefault();
@@ -5201,7 +5432,12 @@
                 $('#selUpdateDate').on('change', () => loadSlideshowData(true));
                 $('#btnRefreshSlide').on('click', () => loadSlideshowData(true));
 
-                updateNavButtons();
+                saveHiddenSlides();
+                if (hiddenSlides.has(currentSlide)) {
+                    showSlide(getVisibleSlides()[0]);
+                } else {
+                    updateNavButtons();
+                }
                 loadSlideshowData(false);
             });
         </script>
