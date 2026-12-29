@@ -11,6 +11,7 @@ class WeeklyReportTarget extends Model
     protected $fillable = [
         'year',
         'target_outbound_box',
+        'actual_ytd_prev_box',
         'target_box_per_mp_bas',
         'mp_bas',
         'mp_smu',
@@ -27,6 +28,7 @@ class WeeklyReportTarget extends Model
     protected $casts = [
         'year'                  => 'integer',
         'target_outbound_box'   => 'float',
+        'actual_ytd_prev_box'   => 'float',
         'target_box_per_mp_bas' => 'float',
         'mp_bas'                => 'integer',
         'mp_smu'                => 'integer',

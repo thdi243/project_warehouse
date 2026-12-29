@@ -442,6 +442,7 @@
                                             <th class="text-center" style="width: 50px;">No</th>
                                             <th>Tahun</th>
                                             <th class="text-end">Target YTD (Box)</th>
+                                            <th class="text-end">Actual YTD Thn Lalu (Box)</th>
                                             <th>Catatan Target</th>
                                             <th>Cover Title</th>
                                             <th class="text-center" style="width: 75px;">Edit</th>
@@ -647,6 +648,13 @@
                                         class="text-danger">*</span></label>
                                 <input type="number" step="0.01" min="0" name="target_outbound_box"
                                     id="tTargetBox" class="form-control form-control-sm" value="10800000" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fs-12 fw-semibold">Actual YTD Tahun Lalu (Box) <span
+                                        class="text-muted fw-normal">(Opsional — Override langsung tanpa input daily tahun lalu)</span></label>
+                                <input type="number" step="0.01" min="0" name="actual_ytd_prev_box"
+                                    id="tActualYtdPrev" class="form-control form-control-sm"
+                                    placeholder="Kosongkan jika ingin auto-hitung dari data tahun lalu">
                             </div>
                             <div class="col-12">
                                 <label class="form-label fs-12 fw-semibold">Catatan Target (Slide 2)</label>
@@ -902,6 +910,13 @@
                                         class="text-danger">*</span></label>
                                 <input type="number" step="0.01" min="0" name="target_outbound_box"
                                     id="editTTargetBox" class="form-control form-control-sm" required>
+                            </div>
+                            <div class="col-12">
+                                <label class="form-label fs-12 fw-semibold">Actual YTD Tahun Lalu (Box) <span
+                                        class="text-muted fw-normal">(Opsional — Override langsung tanpa input daily tahun lalu)</span></label>
+                                <input type="number" step="0.01" min="0" name="actual_ytd_prev_box"
+                                    id="editTActualYtdPrev" class="form-control form-control-sm"
+                                    placeholder="Kosongkan jika ingin auto-hitung dari data tahun lalu">
                             </div>
                             <div class="col-12">
                                 <label class="form-label fs-12 fw-semibold">Catatan Target (Slide 2)</label>
@@ -1728,6 +1743,7 @@
                                 <td class="text-center text-muted">${idx + 1}</td>
                                 <td class="fw-bold">${t.year}</td>
                                 <td class="text-end fw-semibold">${fmt(t.target_outbound_box)} Box</td>
+                                <td class="text-end">${t.actual_ytd_prev_box !== null && t.actual_ytd_prev_box !== undefined ? fmt(t.actual_ytd_prev_box) + ' Box' : '<span class="text-muted">Auto</span>'}</td>
                                 <td>${esc(t.target_note || '-')}</td>
                                 <td>${esc(t.cover_title)}</td>
                                 <td class="text-center">
@@ -1747,6 +1763,7 @@
                 $('#editTargetId').val(t.id);
                 $('#editTYear').val(t.year);
                 $('#editTTargetBox').val(t.target_outbound_box);
+                $('#editTActualYtdPrev').val(t.actual_ytd_prev_box !== null && t.actual_ytd_prev_box !== undefined ? t.actual_ytd_prev_box : '');
                 $('#editTTargetNote').val(t.target_note || '');
                 $('#editTCoverTitle').val(t.cover_title || 'WAREHOUSE DEPT');
                 $('#editTCoverSubtitle').val(t.cover_subtitle || '');

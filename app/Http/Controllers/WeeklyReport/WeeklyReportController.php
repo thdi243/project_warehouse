@@ -122,7 +122,9 @@ class WeeklyReportController extends Controller
         $monthlyPrev = WfgThroughputMonthly::where('year', $year - 1)->get();
 
         $actualYtd     = (float) $monthlyCurrent->sum('qty_outbound_box');
-        $actualYtdPrev = (float) $monthlyPrev->sum('qty_outbound_box');
+        $actualYtdPrev = ($target && $target->actual_ytd_prev_box !== null)
+            ? (float) $target->actual_ytd_prev_box
+            : (float) $monthlyPrev->sum('qty_outbound_box');
         $gapVsTarget   = $actualYtd - $targetOutboundBox;
         $versusPrev    = $actualYtd - $actualYtdPrev;
         $versusPrevPct = $actualYtdPrev > 0
@@ -1483,6 +1485,7 @@ class WeeklyReportController extends Controller
         $validated = $request->validate([
             'year'                  => 'required|integer|min:2020|max:2100',
             'target_outbound_box'   => 'required|numeric|min:0',
+            'actual_ytd_prev_box'   => 'nullable|numeric|min:0',
             'target_box_per_mp_bas' => 'nullable|numeric|min:0',
             'mp_bas'                => 'nullable|integer|min:1',
             'mp_smu'                => 'nullable|integer|min:0',
@@ -1497,6 +1500,7 @@ class WeeklyReportController extends Controller
             ['year' => (int) $validated['year']],
             [
                 'target_outbound_box'   => (float) $validated['target_outbound_box'],
+                'actual_ytd_prev_box'   => $request->filled('actual_ytd_prev_box') ? (float) $validated['actual_ytd_prev_box'] : null,
                 'target_box_per_mp_bas' => (float) ($validated['target_box_per_mp_bas'] ?? 3600),
                 'mp_bas'                => (int) ($validated['mp_bas'] ?? 19),
                 'mp_smu'                => (int) ($validated['mp_smu'] ?? 8),
@@ -1522,6 +1526,7 @@ class WeeklyReportController extends Controller
         $validated = $request->validate([
             'year'                  => 'required|integer|min:2020|max:2100',
             'target_outbound_box'   => 'required|numeric|min:0',
+            'actual_ytd_prev_box'   => 'nullable|numeric|min:0',
             'target_box_per_mp_bas' => 'nullable|numeric|min:0',
             'mp_bas'                => 'nullable|integer|min:1',
             'mp_smu'                => 'nullable|integer|min:0',
@@ -1546,6 +1551,7 @@ class WeeklyReportController extends Controller
         $row->update([
             'year'                  => $yr,
             'target_outbound_box'   => (float) $validated['target_outbound_box'],
+            'actual_ytd_prev_box'   => $request->filled('actual_ytd_prev_box') ? (float) $validated['actual_ytd_prev_box'] : null,
             'target_box_per_mp_bas' => (float) ($validated['target_box_per_mp_bas'] ?? $row->target_box_per_mp_bas ?? 3600),
             'mp_bas'                => (int) ($validated['mp_bas'] ?? $row->mp_bas ?? 19),
             'mp_smu'                => (int) ($validated['mp_smu'] ?? $row->mp_smu ?? 8),
