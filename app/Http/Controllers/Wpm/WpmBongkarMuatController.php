@@ -730,7 +730,7 @@ class WpmBongkarMuatController extends Controller
             ]);
         }
 
-        return back()->with('success', 'Tanda tangan Sopir berhasil disimpan.');
+        return redirect()->route('wpm.bongkar_muat.index')->with('success', 'Tanda tangan Sopir berhasil disimpan.');
     }
 
     public function validateOrder(Request $request, $id)
@@ -779,7 +779,7 @@ class WpmBongkarMuatController extends Controller
             'verified_signature' => $signaturePath,
         ]);
 
-        return back()->with('success', 'Bongkar WPM berhasil diverifikasi.');
+        return redirect()->route('wpm.bongkar_muat.approval')->with('success', 'Bongkar WPM berhasil diverifikasi.');
     }
 
     public function searchMaterials(Request $request)

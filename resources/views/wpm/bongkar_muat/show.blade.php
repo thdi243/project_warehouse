@@ -152,9 +152,9 @@
                             </div>
 
                             {{-- Tabel Rincian Item --}}
-                            <div class="table-responsive mb-4">
-                                <table class="table table-bordered table-hover align-middle">
-                                    <thead class="table-light">
+                            <div class="table-responsive mb-4" style="max-height: 400px; overflow-y: auto;">
+                                <table class="table table-bordered table-hover align-middle mb-0">
+                                    <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
                                         <tr>
                                             <th class="text-center" style="width: 50px;">No</th>
                                             <th>MID</th>
@@ -188,7 +188,7 @@
                                             </tr>
                                         @endforelse
                                     </tbody>
-                                    <tfoot class="table-light fw-bold">
+                                    <tfoot class="table-light fw-bold" style="position: sticky; bottom: 0; z-index: 2;">
                                         <tr>
                                             <td colspan="5" class="text-end">Total (Jumlah Keseluruhan):</td>
                                             <td class="text-end">{{ number_format($totalQty, 0, ',', '.') }}</td>

@@ -1398,7 +1398,7 @@ class BongkarMuatController extends Controller
         }
 
         // Selesai muat fisik mobil diselesaikan secara manual oleh admin/pengawas di Vehicle Monitoring WFG/SMU.
-        return back()->with('success', 'Driver approved successfully.');
+        return redirect()->route('wfg.bongkar_muat.index')->with('success', 'Driver approved successfully.');
     }
 
     private function saveSignature($base64Data, $prefix)
@@ -1509,7 +1509,7 @@ class BongkarMuatController extends Controller
                 'verified_signature' => $signaturePath,
                 'verified_note' => $request->verified_note ?? null
             ]);
-            return back()->with('success', 'Order verified successfully.');
+            return redirect()->route('wfg.bongkar_muat.approval')->with('success', 'Order verified successfully.');
         } else {
             $order->update([
                 'status' => 'rejected',
