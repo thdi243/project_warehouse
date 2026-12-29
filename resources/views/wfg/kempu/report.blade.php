@@ -560,6 +560,7 @@
 
 @section('scripts')
     <script>
+        const CAN_EDIT_KEMPU_DATA = @can('permission', 'kempu-edit-data') true @else false @endcan;
         $(document).ready(function() {
             let activeTab = 'history';
             let historyPage = 1;
@@ -944,10 +945,11 @@
                                     <div class="fs-12 fw-semibold text-dark">${esc(opName)}</div>
                                     <div class="fs-11 text-muted text-truncate" style="max-width: 170px;" title="${esc(row.notes || '-')}">${esc(row.notes || '-')}</div>
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap">
                                     <button type="button" class="btn btn-sm btn-outline-teal btn-view-history" data-id="${esc(row.id_kempu)}">
                                         <i class="ri-history-line me-1"></i>Detail
                                     </button>
+                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditScanModal(${row.id}, function(){ loadHistory(historyPage); })" title="Edit Transaksi Scan"><i class="ri-edit-line"></i> Edit</button>` : ''}
                                 </td>
                             </tr>
                         `;
@@ -1024,10 +1026,11 @@
                                     <div class="fs-12 fw-semibold">${formatDateTime(main.last_scanned_at || row.updated_at)}</div>
                                     <div class="fs-11 text-muted text-truncate" style="max-width: 160px;" title="${esc(main.last_action || '-')}">${esc(main.last_action || '-')}</div>
                                 </td>
-                                <td class="text-center">
+                                <td class="text-center text-nowrap">
                                     <button type="button" class="btn btn-sm btn-outline-teal btn-view-history" data-id="${esc(row.id_kempu)}">
                                         <i class="ri-history-line me-1"></i>Detail
                                     </button>
+                                    ${CAN_EDIT_KEMPU_DATA ? `<button type="button" class="btn btn-sm btn-warning ms-1" onclick="openKempuEditModal('${esc(row.id_kempu)}', function(){ loadCurrent(currentPage); })" title="Edit Data Kempu"><i class="ri-edit-box-line"></i> Edit</button>` : ''}
                                 </td>
                             </tr>
                         `;

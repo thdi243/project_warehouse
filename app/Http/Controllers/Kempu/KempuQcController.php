@@ -2369,10 +2369,10 @@ class KempuQcController extends Controller
             if ($request->filled('search')) {
                 $s = trim($request->search);
                 $query->where(function ($q) use ($s) {
-                    $q->where('id_kempu', 'like', "%{$s}%")
-                        ->orWhere('rfid', 'like', "%{$s}%")
-                        ->orWhere('no_spb', 'like', "%{$s}%")
-                        ->orWhere('keterangan', 'like', "%{$s}%");
+                    $q->where('kempu_master.id_kempu', 'like', "%{$s}%")
+                        ->orWhere('kempu_master.rfid', 'like', "%{$s}%")
+                        ->orWhere('kempu_master.no_spb', 'like', "%{$s}%")
+                        ->orWhere('kempu_master.keterangan', 'like', "%{$s}%");
                 });
             }
 
