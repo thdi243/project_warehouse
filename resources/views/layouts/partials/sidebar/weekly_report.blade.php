@@ -15,13 +15,13 @@
                             <i class="bx bx-git-commit fs-12"></i> Slideshow Presentasi
                         </a>
                     </li>
-                    <li class="nav-item">
+                    {{-- <li class="nav-item">
                         <a href="{{ route('weekly-report.studio') }}"
                             class="nav-link menu-link {{ request()->routeIs('weekly-report.studio') ? 'active' : '' }}"
                             data-key="t-weekly-studio">
                             <i class="bx bx-git-commit fs-12"></i> Studio Presentasi
                         </a>
-                    </li>
+                    </li> --}}
                 @endcan
 
                 @can('permission', 'weekly-report-manage')
