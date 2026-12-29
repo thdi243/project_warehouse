@@ -246,6 +246,7 @@ class WpmBongkarMuatController extends Controller
             if (!empty($updateDraft)) {
                 $draft->update($updateDraft);
             }
+            $this->applyVehicleQcSignature($draft);
         }
 
         return view('wpm.bongkar_muat.form', compact(
@@ -378,6 +379,8 @@ class WpmBongkarMuatController extends Controller
                 'checker_id' => Auth::id(),
             ]);
 
+            $this->applyVehicleQcSignature($order);
+
             $hasMaterialDetails = collect($request->details ?? [])->contains(fn($d) => !empty($d['material_id']) || !empty($d['mid']));
 
             if ($hasMaterialDetails) {
@@ -423,6 +426,8 @@ class WpmBongkarMuatController extends Controller
             }
 
             DB::commit();
+
+            $this->applyVehicleQcSignature($order);
 
             if (!empty($order->no_mobil)) {
                 $this->syncVehicleDraftLoading($order->no_mobil, 'WPM');
@@ -549,6 +554,8 @@ class WpmBongkarMuatController extends Controller
 
             DB::commit();
 
+            $this->applyVehicleQcSignature($order);
+
             if (!empty($order->no_mobil)) {
                 $this->syncVehicleDraftLoading($order->no_mobil, 'WPM');
             }
@@ -575,6 +582,8 @@ class WpmBongkarMuatController extends Controller
                 $order->saveQuietly();
             }
         }
+
+        $this->applyVehicleQcSignature($order);
 
         if ($request->ajax() || $request->wantsJson()) {
             return response()->json(['status' => true, 'order' => $order]);
@@ -661,6 +670,7 @@ class WpmBongkarMuatController extends Controller
         $order->update([
             'qc_signature' => $signaturePath,
             'qc_user_id' => Auth::id(),
+            'qc_signer_name' => Auth::user()?->nama_lengkap ?? Auth::user()?->username,
             'qc_approved_at' => Carbon::now(),
         ]);
 
@@ -890,6 +900,88 @@ class WpmBongkarMuatController extends Controller
         }
 
         return [$resolvedNoMobil, $resolvedDriver, $resolvedVendor, $jamDocQc, $jamReleaseQc];
+    }
+
+    /**
+     * Salin TTD QC & metadata penanda tangan dari VehicleTransaction (hasil sync Digimon RMPM)
+     * ke record WpmBongkarMuat bila qc_signature masih kosong.
+     */
+    private function applyVehicleQcSignature(WpmBongkarMuat $order, ?VehicleTransaction $matchedTx = null): void
+    {
+        if (!empty($order->qc_signature)) {
+            return;
+        }
+
+        if (!$matchedTx) {
+            $cleanSpkb = trim((string) ($order->no_spkb ?? ''));
+            if ($cleanSpkb === '-') {
+                $cleanSpkb = '';
+            }
+            $cleanNoMobil = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) ($order->no_mobil ?? '')));
+
+            if ($cleanSpkb === '' && $cleanNoMobil === '') {
+                return;
+            }
+
+            $baseQuery = VehicleTransaction::query()
+                ->where(function ($q) {
+                    $q->whereNotNull('qc_signature_path')
+                        ->orWhereNotNull('qc_signer_name');
+                })
+                ->where('created_at', '>=', Carbon::now()->subDays(7));
+
+            if ($cleanSpkb !== '') {
+                $matchedTx = (clone $baseQuery)
+                    ->whereRaw('LOWER(TRIM(no_spb)) = LOWER(?)', [$cleanSpkb])
+                    ->orderBy('id', 'desc')
+                    ->first();
+            }
+
+            if (!$matchedTx && $cleanNoMobil !== '') {
+                $matchedTx = (clone $baseQuery)
+                    ->whereHas('vehicle', function ($q) use ($cleanNoMobil) {
+                        $q->whereRaw("REPLACE(REPLACE(REPLACE(REPLACE(UPPER(no_pol), ' ', ''), '-', ''), '.', ''), '_', '') = ?", [$cleanNoMobil]);
+                    })
+                    ->orderBy('id', 'desc')
+                    ->first();
+            }
+        }
+
+        if (!$matchedTx || (empty($matchedTx->qc_signature_path) && empty($matchedTx->qc_signer_name))) {
+            return;
+        }
+
+        $localQcUserId = null;
+        if (!empty($matchedTx->qc_signer_nik)) {
+            $localQcUserId = User::where('nik', $matchedTx->qc_signer_nik)->value('id');
+        }
+        if (!$localQcUserId && !empty($matchedTx->qc_signer_name)) {
+            $cleanName = strtolower(trim($matchedTx->qc_signer_name));
+            $localQcUserId = User::whereRaw('LOWER(TRIM(nama_lengkap)) = ?', [$cleanName])
+                ->orWhereRaw('LOWER(TRIM(username)) = ?', [$cleanName])
+                ->value('id');
+        }
+
+        $updates = [];
+        if (!empty($matchedTx->qc_signature_path)) {
+            $updates['qc_signature'] = $matchedTx->qc_signature_path;
+        }
+        if (empty($order->qc_signer_name) && !empty($matchedTx->qc_signer_name)) {
+            $updates['qc_signer_name'] = $matchedTx->qc_signer_name;
+        }
+        if (empty($order->qc_user_id) && $localQcUserId) {
+            $updates['qc_user_id'] = $localQcUserId;
+        }
+        if (empty($order->qc_approved_at) && !empty($matchedTx->qc_signed_at)) {
+            $updates['qc_approved_at'] = $matchedTx->qc_signed_at;
+        }
+        if (empty($order->jam_release_qc) && !empty($matchedTx->finish_sampling_time)) {
+            $updates['jam_release_qc'] = $matchedTx->finish_sampling_time->format('H:i');
+        }
+
+        if (!empty($updates)) {
+            $order->forceFill($updates)->saveQuietly();
+        }
     }
 
     private function generateNoDokumen()

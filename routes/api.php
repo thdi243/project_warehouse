@@ -232,6 +232,8 @@ Route::prefix('vehicle')->group(function () {
     Route::post('/checkout-pos1', [ApiVehicleController::class, 'updateCheckoutPos1'])->name('api.vehicle.checkout_pos1');
     Route::get('/by-spb', [ApiVehicleController::class, 'getBySpb'])->name('api.vehicle.by_spb');
     Route::get('/spb/{spb?}', [ApiVehicleController::class, 'getBySpb'])->name('api.vehicle.spb');
+    Route::post('/qc/start-sampling', [ApiVehicleController::class, 'syncQcStartSampling'])->name('api.vehicle.qc.start_sampling');
+    Route::post('/qc/disposition', [ApiVehicleController::class, 'syncQcDisposition'])->name('api.vehicle.qc.disposition');
 
     // Display Antrian Layar TV & Supir (Stateless API, tanpa session / login)
     Route::get('/dashboard-antrian', [VehicleTrackingController::class, 'queueDisplayIndex'])->name('api.vehicle.dashboard_antrian');

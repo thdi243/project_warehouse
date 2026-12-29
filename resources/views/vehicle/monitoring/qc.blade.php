@@ -243,6 +243,8 @@
                             const overnightTag = tx.is_overnight ? '<span class="badge bg-danger ms-1" title="Truk antrian dari hari sebelumnya (Prioritas)"><i class="ri-history-line me-1"></i>Kemarin</span>' : '';
                             antrianBadge =
                                 `<span class="badge bg-soft-success text-success fs-13 px-3 py-2">#${tx.no_antrian}</span>${overnightTag}`;
+                        } else if (isSampling) {
+                            antrianBadge = `<span class="badge bg-soft-info text-info fs-12 px-2 py-1"><i class="ri-links-line me-1"></i>Auto Sampling</span>`;
                         } else {
                             antrianBadge = `<button type="button" class="btn btn-sm btn-outline-warning btn-get-queue" data-id="${tx.id}" data-nopol="${tx.no_pol}">
                                 <i class="ri-ticket-2-line me-1 align-middle"></i>Ambil Antrian
@@ -250,19 +252,27 @@
                         }
 
                         let statusBadge = '';
-                        if (!hasQueue) {
-                            statusBadge =
-                                `<span class="badge bg-soft-secondary text-secondary"><i class="ri-pause-circle-line me-1 align-middle"></i>Menunggu Antrian</span>`;
-                        } else if (!isSampling) {
-                            statusBadge =
-                                `<span class="badge bg-soft-warning text-warning"><i class="ri-time-line me-1 align-middle"></i>Antrian #${tx.no_antrian}</span>`;
-                        } else {
+                        if (isSampling) {
                             statusBadge =
                                 `<span class="badge bg-soft-info text-info"><i class="ri-loader-4-line ri-spin me-1 align-middle"></i>Proses Sampling</span>`;
+                        } else if (!hasQueue) {
+                            statusBadge =
+                                `<span class="badge bg-soft-secondary text-secondary"><i class="ri-pause-circle-line me-1 align-middle"></i>Menunggu Antrian</span>`;
+                        } else {
+                            statusBadge =
+                                `<span class="badge bg-soft-warning text-warning"><i class="ri-time-line me-1 align-middle"></i>Antrian #${tx.no_antrian}</span>`;
                         }
 
                         let actionBtn = '';
-                        if (!hasQueue) {
+                        if (isSampling) {
+                            // Sedang proses sampling: Tampilkan Update QC
+                            actionBtn = `<button type="button" class="btn btn-sm btn-success btn-qc-update" 
+                                data-id="${tx.id}" 
+                                data-nopol="${tx.no_pol}"
+                                data-vendor="${tx.vendor || '-'}">
+                                <i class="ri-edit-box-line me-1 align-middle"></i> Update QC
+                            </button>`;
+                        } else if (!hasQueue) {
                             // Belum ambil antrian: Berikan opsi Langsung Release / Reject (Skip Antrian)
                             actionBtn = `<button type="button" class="btn btn-sm btn-soft-success btn-qc-update" 
                                 data-id="${tx.id}" 
@@ -271,7 +281,7 @@
                                 title="Keputusan Langsung (Skip Antrian)">
                                 <i class="ri-scales-3-line me-1 align-middle"></i> Release / Reject
                             </button>`;
-                        } else if (!isSampling) {
+                        } else {
                             // Sudah ambil antrian, belum mulai sampling: Keputusan langsung hide, tampilkan Mulai Sampling & Batal
                             actionBtn = `<div class="d-flex gap-1 justify-content-center">
                                 <button type="button" class="btn btn-sm btn-primary btn-start-sampling" 
@@ -287,14 +297,6 @@
                                     <i class="ri-close-circle-line me-1 align-middle"></i> Batal Antrian
                                 </button>
                             </div>`;
-                        } else {
-                            // Sedang proses sampling: Tampilkan Update QC
-                            actionBtn = `<button type="button" class="btn btn-sm btn-success btn-qc-update" 
-                                data-id="${tx.id}" 
-                                data-nopol="${tx.no_pol}"
-                                data-vendor="${tx.vendor || '-'}">
-                                <i class="ri-edit-box-line me-1 align-middle"></i> Update QC
-                            </button>`;
                         }
 
                         // Vehicle physical location / status indicator (Antri, Mulai / Proses, Selesai, Checkout di WRM/WPM)
@@ -349,29 +351,7 @@
 
                         // Phase Duration breakdown
                         let durasiHtml = '';
-                        if (!hasQueue) {
-                            durasiHtml = `
-                                <div>
-                                    <span class="timer badge bg-soft-secondary text-secondary fs-12 px-2 py-1" data-start="${tx.arrival_timestamp}">
-                                        0m 0d
-                                    </span>
-                                    <div style="font-size: 10.5px;" class="text-muted mt-1"><i class="ri-hourglass-line me-1"></i>Tunggu Antri</div>
-                                </div>
-                            `;
-                        } else if (!isSampling) {
-                            const waitToQueueSec = tx.queue_taken_timestamp ? Math.max(0, tx
-                                .queue_taken_timestamp - tx.arrival_timestamp) : 0;
-                            const startTimerFrom = tx.queue_taken_timestamp || tx.arrival_timestamp;
-                            durasiHtml = `
-                                <div>
-                                    <span class="timer badge bg-soft-warning text-warning fs-12 px-2 py-1" data-start="${startTimerFrom}">
-                                        0m 0d
-                                    </span>
-                                    <div style="font-size: 10.5px;" class="text-warning fw-medium mt-1"><i class="ri-time-line me-1"></i>Durasi Antri</div>
-                                    ${waitToQueueSec > 0 ? `<div style="font-size: 10px;" class="text-muted">Tunggu Antri: ${formatDuration(waitToQueueSec)}</div>` : ''}
-                                </div>
-                            `;
-                        } else {
+                        if (isSampling) {
                             const antriDurationSec = (tx.start_sampling_timestamp && tx
                                     .queue_taken_timestamp) ?
                                 Math.max(0, tx.start_sampling_timestamp - tx.queue_taken_timestamp) :
@@ -385,6 +365,28 @@
                                     </span>
                                     <div style="font-size: 10.5px;" class="text-info fw-medium mt-1"><i class="ri-loader-4-line ri-spin me-1"></i>Durasi Sampling</div>
                                     ${antriDurationSec > 0 ? `<div style="font-size: 10px;" class="text-muted">Durasi Antri: ${formatDuration(antriDurationSec)}</div>` : ''}
+                                </div>
+                            `;
+                        } else if (!hasQueue) {
+                            durasiHtml = `
+                                <div>
+                                    <span class="timer badge bg-soft-secondary text-secondary fs-12 px-2 py-1" data-start="${tx.arrival_timestamp}">
+                                        0m 0d
+                                    </span>
+                                    <div style="font-size: 10.5px;" class="text-muted mt-1"><i class="ri-hourglass-line me-1"></i>Tunggu Antri</div>
+                                </div>
+                            `;
+                        } else {
+                            const waitToQueueSec = tx.queue_taken_timestamp ? Math.max(0, tx
+                                .queue_taken_timestamp - tx.arrival_timestamp) : 0;
+                            const startTimerFrom = tx.queue_taken_timestamp || tx.arrival_timestamp;
+                            durasiHtml = `
+                                <div>
+                                    <span class="timer badge bg-soft-warning text-warning fs-12 px-2 py-1" data-start="${startTimerFrom}">
+                                        0m 0d
+                                    </span>
+                                    <div style="font-size: 10.5px;" class="text-warning fw-medium mt-1"><i class="ri-time-line me-1"></i>Durasi Antri</div>
+                                    ${waitToQueueSec > 0 ? `<div style="font-size: 10px;" class="text-muted">Tunggu Antri: ${formatDuration(waitToQueueSec)}</div>` : ''}
                                 </div>
                             `;
                         }

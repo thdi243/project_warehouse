@@ -576,7 +576,7 @@ class VehicleTrackingController extends Controller
     /**
      * Internal helper to release vehicle from external Kantong Parkir slot in MyBAS.
      */
-    private function releaseKantongParkirSlot($noPol, $keterangan = null)
+    public function releaseKantongParkirSlot($noPol, $keterangan = null)
     {
         try {
             if (!$noPol) return;

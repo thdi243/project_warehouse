@@ -250,6 +250,46 @@
                                                     class="ri-checkbox-circle-line"></i></span>
                                         </div>
                                     </div>
+                                    <div class="col-12">
+                                        @php
+                                            $draftQcSigned = !empty($draft->qc_signature) || !empty($draft->qc_signer_name);
+                                            $draftQcSigner = $draft->qc_signer_name ?: ($draft->qcUser->username ?? ($draft->qcUser->nama_lengkap ?? ''));
+                                            $draftQcSignedAt = $draft->qc_approved_at ? \Carbon\Carbon::parse($draft->qc_approved_at)->format('d/m/Y H:i') : '';
+                                            $draftQcSigUrl = !empty($draft->qc_signature) ? asset($draft->qc_signature) : '';
+                                        @endphp
+                                        <div id="qc-signature-indicator"
+                                            class="alert {{ $draftQcSigned ? 'alert-success' : 'alert-light border' }} py-2 px-3 mb-0 d-flex align-items-center justify-content-between gap-2"
+                                            data-draft-signed="{{ $draftQcSigned ? '1' : '0' }}"
+                                            data-draft-signer="{{ $draftQcSigner }}"
+                                            data-draft-signed-at="{{ $draftQcSignedAt }}"
+                                            data-draft-sig-url="{{ $draftQcSigUrl }}">
+                                            <div class="d-flex align-items-center gap-2">
+                                                <i id="qc-sig-icon"
+                                                    class="{{ $draftQcSigned ? 'ri-checkbox-circle-fill text-success' : 'ri-shield-check-line text-muted' }} fs-18"></i>
+                                                <div>
+                                                    <div class="fw-semibold small" id="qc-sig-title">
+                                                        @if ($draftQcSigned)
+                                                            QC Sudah TTD (Digimon){{ $draftQcSigner ? ' — ' . $draftQcSigner : '' }}
+                                                        @else
+                                                            Status TTD QC: Menunggu TTD / Disposisi QC
+                                                        @endif
+                                                    </div>
+                                                    <div class="text-muted" style="font-size: 11px;" id="qc-sig-subtitle">
+                                                        @if ($draftQcSigned && $draftQcSignedAt)
+                                                            Ditandatangani pada {{ $draftQcSignedAt }} WIB
+                                                        @else
+                                                            TTD QC akan otomatis tersinkron saat disposisi selesai di RMPM Digimon.
+                                                        @endif
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <img id="qc-sig-preview"
+                                                src="{{ $draftQcSigUrl }}"
+                                                alt="TTD QC"
+                                                class="border rounded bg-white p-1 {{ $draftQcSigUrl ? '' : 'd-none' }}"
+                                                style="max-height: 36px;">
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -312,12 +352,22 @@
                                                         : ($vTx->notif_qc_release_at
                                                             ? $vTx->notif_qc_release_at->format('H:i')
                                                             : '');
+                                                    $qcSigned = !empty($vTx->qc_signature_path) || !empty($vTx->qc_signer_name) ? '1' : '0';
+                                                    $qcSigner = $vTx->qc_signer_name ?? '';
+                                                    $qcStatus = $vTx->qc_status ?? '';
+                                                    $qcSignedAt = $vTx->qc_signed_at ? $vTx->qc_signed_at->format('d/m/Y H:i') : '';
+                                                    $qcSigUrl = !empty($vTx->qc_signature_path) ? asset($vTx->qc_signature_path) : '';
                                                     $isSelected = $matchVehicle($vNoPol);
                                                 @endphp
                                                 <option value="{{ $vNoPol }}" data-driver="{{ $vDriver }}"
                                                     data-vendor="{{ $vVendor }}" data-spb="{{ $vSpb }}"
                                                     data-jam-doc-qc="{{ $jamDoc }}"
                                                     data-jam-release-qc="{{ $jamRel }}"
+                                                    data-qc-signed="{{ $qcSigned }}"
+                                                    data-qc-signer="{{ $qcSigner }}"
+                                                    data-qc-status="{{ $qcStatus }}"
+                                                    data-qc-signed-at="{{ $qcSignedAt }}"
+                                                    data-qc-signature-url="{{ $qcSigUrl }}"
                                                     @selected($isSelected)>
                                                     {{ $vNoPol }}{{ !empty($vDriver) ? ' - ' . $vDriver : '' }}{{ !empty($vVendor) ? ' [' . $vVendor . ']' : '' }}
                                                     (WRM)
@@ -1417,6 +1467,41 @@
                 }
             });
 
+            function updateQcSignatureIndicator($opt) {
+                const $box = $('#qc-signature-indicator');
+                if (!$box.length) return;
+
+                const draftSigned = String($box.data('draft-signed')) === '1';
+                const optSigned = $opt && $opt.length && String($opt.data('qc-signed')) === '1';
+
+                const isSigned = optSigned || draftSigned;
+                const signer = (optSigned ? $opt.data('qc-signer') : '') || $box.data('draft-signer') || '';
+                const signedAt = (optSigned ? $opt.data('qc-signed-at') : '') || $box.data('draft-signed-at') || '';
+                const sigUrl = (optSigned ? $opt.data('qc-signature-url') : '') || $box.data('draft-sig-url') || '';
+                const qcStatus = $opt && $opt.length ? ($opt.data('qc-status') || '') : '';
+
+                if (isSigned) {
+                    $box.removeClass('alert-light border').addClass('alert-success');
+                    $('#qc-sig-icon').attr('class', 'ri-checkbox-circle-fill text-success fs-18');
+                    let titleText = 'QC Sudah TTD (Digimon)';
+                    if (signer) titleText += ' — ' + signer;
+                    if (qcStatus) titleText += ' [' + String(qcStatus).toUpperCase() + ']';
+                    $('#qc-sig-title').text(titleText);
+                    $('#qc-sig-subtitle').text(signedAt ? ('Ditandatangani pada ' + signedAt + ' WIB') : 'Tanda tangan QC sudah tersinkron otomatis.');
+                    if (sigUrl) {
+                        $('#qc-sig-preview').attr('src', sigUrl).removeClass('d-none');
+                    } else {
+                        $('#qc-sig-preview').addClass('d-none');
+                    }
+                } else {
+                    $box.removeClass('alert-success').addClass('alert-light border');
+                    $('#qc-sig-icon').attr('class', 'ri-shield-check-line text-muted fs-18');
+                    $('#qc-sig-title').text('Status TTD QC: Menunggu TTD / Disposisi QC');
+                    $('#qc-sig-subtitle').text('TTD QC akan otomatis tersinkron saat disposisi selesai di RMPM Digimon.');
+                    $('#qc-sig-preview').addClass('d-none');
+                }
+            }
+
             // Vehicle on change
             $('#no_mobil').on('change select2:select', function() {
                 let $opt = $(this).find('option:selected');
@@ -1449,6 +1534,7 @@
                         $('#jam_release_qc')[0]._flatpickr.setDate(jamReleaseQc, false);
                     }
                 }
+                updateQcSignatureIndicator($opt);
                 triggerAutoSave();
             });
 
@@ -1761,6 +1847,7 @@
                         $('#jam_release_qc')[0]._flatpickr.setDate(initJamRel, false);
                     }
                 }
+                updateQcSignatureIndicator($selectedMobilOpt);
             }
         });
     </script>

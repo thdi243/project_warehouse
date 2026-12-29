@@ -127,7 +127,7 @@
                                 const noUrut = ((paginatedData.current_page - 1) * paginatedData.per_page) + (index + 1);
 
                                 const checkerName = order.checker ? order.checker.username : '-';
-                                const qcName = order.qc_user ? order.qc_user.username : (order.qc_signature ? 'QC Approved' : '-');
+                                const qcName = order.qc_signer_name || (order.qc_user ? order.qc_user.username : (order.qc_signature ? 'QC Approved' : '-'));
                                 const driverName = order.driver_name ? order.driver_name : '-';
                                 const tanggalStr = order.tanggal ? order.tanggal.substring(0, 10) : '-';
                                 const showUrl = "{{ url('wpm/bongkar-muat/show') }}/" + order.id;

@@ -2,12 +2,20 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Events\VehicleStatusUpdated;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Vehicle\VehicleTrackingController;
+use App\Models\User;
 use App\Models\Vehicle\Vehicle;
+use App\Models\Vehicle\VehicleTracking;
 use App\Models\Vehicle\VehicleTransaction;
+use App\Models\Wpm\WpmBongkarMuat;
+use App\Models\Wrm\WrmBongkarMuat;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 
 class ApiVehicleController extends Controller
@@ -422,6 +430,514 @@ class ApiVehicleController extends Controller
     }
 
     /**
+     * Auto-start QC sampling from Digimon RMPM (after Konfirmasi Jam Sampling 1).
+     */
+    public function syncQcStartSampling(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'no_spb'              => 'nullable|string|max:100',
+            'no_pol'              => 'nullable|string|max:30',
+            'no_plat'             => 'nullable|string|max:30',
+            'start_sampling_time' => 'nullable|date',
+            'actor_name'          => 'nullable|string|max:120',
+            'identitas_id'        => 'nullable|integer',
+            'jenis_bahan'         => 'nullable|string|max:150',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $noSpb = trim((string) $request->input('no_spb', ''));
+        $rawNopol = trim((string) ($request->input('no_pol') ?? $request->input('no_plat') ?? ''));
+
+        if (($noSpb === '' || $noSpb === '-') && $rawNopol === '') {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Harap sertakan no_spb atau no_pol.',
+            ], 422);
+        }
+
+        try {
+            $samplingTime = $request->filled('start_sampling_time')
+                ? Carbon::parse($request->input('start_sampling_time'), 'Asia/Jakarta')
+                : Carbon::now('Asia/Jakarta');
+
+            $transaction = $this->findVehicleTransactionForQcSync($noSpb, $rawNopol);
+
+            if (!$transaction) {
+                return response()->json([
+                    'status'  => 'not_found',
+                    'found'   => false,
+                    'message' => 'Transaksi kendaraan tidak ditemukan untuk sinkronisasi mulai sampling QC.',
+                ], 404);
+            }
+
+            $actorName = trim((string) $request->input('actor_name', ''));
+            $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : ($rawNopol ?: 'N/A');
+
+            DB::beginTransaction();
+
+            $currentQcStatus = strtolower(trim((string) ($transaction->qc_status ?? '')));
+            if (in_array($currentQcStatus, ['released', 'rejected'], true)) {
+                if (empty($transaction->start_sampling_time)) {
+                    $transaction->start_sampling_time = $samplingTime;
+                    $transaction->save();
+                }
+
+                DB::commit();
+
+                return response()->json([
+                    'status'                => 'success',
+                    'found'                 => true,
+                    'skipped_status_update' => true,
+                    'message'               => "QC status kendaraan {$noPol} sudah final ({$currentQcStatus}); jam mulai sampling dilengkapi.",
+                    'data'                  => $this->formatTransaction($transaction->fresh(['vehicle', 'targetLocation', 'currentLocation', 'item'])),
+                ]);
+            }
+
+            $transaction->update([
+                'qc_status'           => 'on_check',
+                'start_sampling_time' => $transaction->start_sampling_time ?? $samplingTime,
+            ]);
+
+            $activeTrack = VehicleTracking::where('vehicle_transaction_id', $transaction->id)
+                ->where('location_id', $transaction->current_location_id)
+                ->whereNull('departure_time')
+                ->latest()
+                ->first();
+
+            if ($activeTrack) {
+                $activeTrack->update([
+                    'status_notes' => 'Mulai Proses Sampling QC (Auto dari Digimon RMPM' . ($actorName !== '' ? " - {$actorName}" : '') . ').',
+                ]);
+            }
+
+            app(VehicleTrackingController::class)->releaseKantongParkirSlot($noPol, 'Mulai proses sampling QC (Auto Digimon RMPM)');
+
+            $targetLoc = $transaction->targetLocation;
+            $sLoc = $targetLoc ? $targetLoc->s_loc : 'QC';
+
+            DB::commit();
+
+            try {
+                event(new VehicleStatusUpdated([
+                    'transaction_id'   => $transaction->id,
+                    'no_pol'           => $noPol,
+                    'current_location' => $sLoc,
+                    'status'           => $transaction->status,
+                    'qc_status'        => 'on_check',
+                    'message'          => "Truk {$noPol} mulai proses sampling QC (Auto Digimon RMPM).",
+                    'time'             => $samplingTime->format('H:i:s'),
+                ]));
+            } catch (\Throwable $broadcastEx) {
+                Log::warning("ApiVehicleController::syncQcStartSampling broadcast error for {$noPol}: " . $broadcastEx->getMessage());
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'found'   => true,
+                'message' => "Proses sampling QC untuk truk {$noPol} berhasil disinkronkan.",
+                'data'    => $this->formatTransaction($transaction->fresh(['vehicle', 'targetLocation', 'currentLocation', 'item'])),
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('ApiVehicleController::syncQcStartSampling error: ' . $e->getMessage());
+
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Gagal menyinkronkan mulai sampling QC.',
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Auto-update QC disposition (released/rejected) from Digimon RMPM (after final analisa/disposisi).
+     */
+    public function syncQcDisposition(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'no_spb'               => 'nullable|string|max:100',
+            'no_pol'               => 'nullable|string|max:30',
+            'no_plat'              => 'nullable|string|max:30',
+            'disposisi'            => 'nullable|string|max:100',
+            'qc_status'            => 'nullable|in:released,rejected',
+            'finish_sampling_time' => 'nullable|date',
+            'notes'                => 'nullable|string|max:500',
+            'actor_name'           => 'nullable|string|max:120',
+            'actor_nik'            => 'nullable|string|max:50',
+            'qc_signature_base64'  => 'nullable|string',
+            'kategori'             => 'nullable|string|max:50',
+            'identitas_id'         => 'nullable|integer',
+            'jenis_bahan'          => 'nullable|string|max:150',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => $validator->errors()->first(),
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $noSpb = trim((string) $request->input('no_spb', ''));
+        $rawNopol = trim((string) ($request->input('no_pol') ?? $request->input('no_plat') ?? ''));
+
+        if (($noSpb === '' || $noSpb === '-') && $rawNopol === '') {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Harap sertakan no_spb atau no_pol.',
+            ], 422);
+        }
+
+        $rawDisposisi = trim((string) $request->input('disposisi', ''));
+        $qcStatus = $request->input('qc_status');
+        if (empty($qcStatus) && $rawDisposisi !== '') {
+            $normDisp = strtolower($rawDisposisi);
+            if ($normDisp === 'reject') {
+                $qcStatus = 'rejected';
+            } elseif (in_array($normDisp, ['release', 'release bersyarat', 'diterima bersyarat'], true)) {
+                $qcStatus = 'released';
+            }
+        }
+
+        if (!in_array($qcStatus, ['released', 'rejected'], true)) {
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Disposisi atau qc_status tidak valid (harus released/rejected).',
+            ], 422);
+        }
+
+        try {
+            $finishTime = $request->filled('finish_sampling_time')
+                ? Carbon::parse($request->input('finish_sampling_time'), 'Asia/Jakarta')
+                : Carbon::now('Asia/Jakarta');
+
+            $transaction = $this->findVehicleTransactionForQcSync($noSpb, $rawNopol);
+
+            if (!$transaction) {
+                return response()->json([
+                    'status'  => 'not_found',
+                    'found'   => false,
+                    'message' => 'Transaksi kendaraan tidak ditemukan untuk sinkronisasi disposisi QC.',
+                ], 404);
+            }
+
+            $actorName = trim((string) $request->input('actor_name', ''));
+            $actorNik = trim((string) $request->input('actor_nik', ''));
+            $noPol = $transaction->vehicle ? $transaction->vehicle->no_pol : ($rawNopol ?: 'N/A');
+            $rawNotes = trim((string) $request->input('notes', ''));
+            $dispPrefix = $rawDisposisi !== '' ? "[Digimon RMPM - {$rawDisposisi}]" : '[Digimon RMPM]';
+            $qcNotes = $rawNotes !== '' ? "{$dispPrefix} {$rawNotes}" : $dispPrefix;
+
+            $savedSigPath = $this->saveQcSignatureFromBase64(
+                $request->input('qc_signature_base64'),
+                (int) $transaction->id
+            );
+            $effectiveSigPath = $savedSigPath ?: $transaction->qc_signature_path;
+            $localQcUserId = $this->resolveLocalQcUserId($actorNik, $actorName);
+
+            DB::beginTransaction();
+
+            $actionLabel = $qcStatus === 'released'
+                ? 'QC Lolos (Released - Auto Digimon RMPM)'
+                : 'QC Ditolak (Rejected - Auto Digimon RMPM)';
+            app(VehicleTrackingController::class)->releaseKantongParkirSlot($noPol, $actionLabel);
+
+            $updateData = [
+                'qc_status'            => $qcStatus,
+                'qc_notes'             => $qcNotes,
+                'qc_signer_name'       => $actorName !== '' ? $actorName : $transaction->qc_signer_name,
+                'qc_signer_nik'        => $actorNik !== '' ? $actorNik : $transaction->qc_signer_nik,
+                'qc_signature_path'    => $effectiveSigPath,
+                'qc_signed_at'         => $finishTime,
+                'start_sampling_time'  => $transaction->start_sampling_time ?? $finishTime,
+                'finish_sampling_time' => $finishTime,
+            ];
+            if ($qcNotes !== '') {
+                $updateData['follow_up_notes'] = $qcNotes;
+            }
+
+            $transaction->update($updateData);
+            $transaction->refresh();
+
+            $this->propagateQcSignatureToBongkarMuat($transaction, $localQcUserId);
+
+            $activeTrack = VehicleTracking::where('vehicle_transaction_id', $transaction->id)
+                ->where('location_id', $transaction->current_location_id)
+                ->whereNull('departure_time')
+                ->latest()
+                ->first();
+
+            $qcResultLabel = strtoupper($qcStatus);
+            $noteText = "QC Hasil: {$qcResultLabel} (Auto Digimon RMPM" . ($actorName !== '' ? " - {$actorName}" : '') . ').' . ($qcNotes !== '' ? " Catatan: {$qcNotes}" : '');
+
+            if ($activeTrack) {
+                $activeTrack->update([
+                    'status_notes' => $noteText,
+                ]);
+            }
+
+            $currentLocCode = $transaction->currentLocation ? $transaction->currentLocation->s_loc : 'QC';
+            $msgLabel = ($qcStatus === 'released') ? 'RELEASED' : 'REJECTED';
+
+            DB::commit();
+
+            try {
+                event(new VehicleStatusUpdated([
+                    'transaction_id'   => $transaction->id,
+                    'no_pol'           => $noPol,
+                    'current_location' => $currentLocCode,
+                    'status'           => $transaction->status,
+                    'qc_status'        => $qcStatus,
+                    'message'          => "Hasil QC Truk {$noPol}: {$msgLabel} (Auto Digimon RMPM)." . ($qcNotes !== '' ? " Catatan: {$qcNotes}" : ''),
+                    'time'             => $finishTime->format('H:i:s'),
+                ]));
+            } catch (\Throwable $broadcastEx) {
+                Log::warning("ApiVehicleController::syncQcDisposition broadcast error for {$noPol}: " . $broadcastEx->getMessage());
+            }
+
+            // Trigger driver WA notification outside DB transaction (non-blocking)
+            try {
+                $trackingController = app(VehicleTrackingController::class);
+                if ($qcStatus === 'released') {
+                    $trackingController->notifyDriverQcReleased($transaction);
+                } else {
+                    $trackingController->notifyDriverQcRejected($transaction, $qcNotes);
+                }
+            } catch (\Throwable $notifEx) {
+                Log::warning("ApiVehicleController::syncQcDisposition WA notify error for {$noPol}: " . $notifEx->getMessage());
+            }
+
+            return response()->json([
+                'status'  => 'success',
+                'found'   => true,
+                'message' => "Status QC Truk {$noPol} diperbarui ke {$msgLabel}.",
+                'data'    => $this->formatTransaction($transaction->fresh(['vehicle', 'targetLocation', 'currentLocation', 'item'])),
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('ApiVehicleController::syncQcDisposition error: ' . $e->getMessage());
+
+            return response()->json([
+                'status'  => 'error',
+                'found'   => false,
+                'message' => 'Gagal menyinkronkan disposisi QC.',
+                'error'   => $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Find the best matching VehicleTransaction for QC auto-sync from Digimon RMPM.
+     */
+    private function findVehicleTransactionForQcSync(?string $noSpb, ?string $noPol): ?VehicleTransaction
+    {
+        $cleanSpb = trim((string) $noSpb);
+        if ($cleanSpb === '-') {
+            $cleanSpb = '';
+        }
+        $cleanNopol = strtoupper(str_replace([' ', '-'], '', trim((string) $noPol)));
+
+        $activeFilter = function ($q) {
+            $q->whereNull('check_out_time')
+                ->whereNotIn('status', ['completed', 'timbangan_out']);
+        };
+
+        // Priority 1: Active transaction matching both SPB and normalized No Pol
+        if ($cleanSpb !== '' && $cleanNopol !== '') {
+            $tx = VehicleTransaction::with(['vehicle', 'targetLocation', 'currentLocation', 'item'])
+                ->where($activeFilter)
+                ->whereRaw('LOWER(TRIM(no_spb)) = LOWER(?)', [$cleanSpb])
+                ->whereHas('vehicle', function ($q) use ($cleanNopol) {
+                    $q->whereRaw("REPLACE(REPLACE(UPPER(no_pol), ' ', ''), '-', '') = ?", [$cleanNopol]);
+                })
+                ->orderBy('id', 'desc')
+                ->first();
+
+            if ($tx) {
+                return $tx;
+            }
+        }
+
+        // Priority 2: Active transaction matching SPB (prioritize pending QC statuses)
+        if ($cleanSpb !== '') {
+            $tx = VehicleTransaction::with(['vehicle', 'targetLocation', 'currentLocation', 'item'])
+                ->where($activeFilter)
+                ->whereRaw('LOWER(TRIM(no_spb)) = LOWER(?)', [$cleanSpb])
+                ->orderByRaw("CASE WHEN qc_status IN ('waiting_dokumen', 'waiting_sampling', 'on_check') THEN 0 ELSE 1 END ASC")
+                ->orderBy('id', 'desc')
+                ->first();
+
+            if ($tx) {
+                return $tx;
+            }
+
+            // Fallback: recent transaction (last 7 days) with same SPB even if truck already checked out
+            $tx = VehicleTransaction::with(['vehicle', 'targetLocation', 'currentLocation', 'item'])
+                ->whereRaw('LOWER(TRIM(no_spb)) = LOWER(?)', [$cleanSpb])
+                ->where('created_at', '>=', Carbon::now('Asia/Jakarta')->subDays(7))
+                ->orderBy('id', 'desc')
+                ->first();
+
+            if ($tx) {
+                return $tx;
+            }
+        }
+
+        // Priority 3: Active transaction matching normalized No Pol with pending QC status
+        if ($cleanNopol !== '') {
+            return VehicleTransaction::with(['vehicle', 'targetLocation', 'currentLocation', 'item'])
+                ->where($activeFilter)
+                ->whereIn('qc_status', ['waiting_dokumen', 'waiting_sampling', 'on_check'])
+                ->whereHas('vehicle', function ($q) use ($cleanNopol) {
+                    $q->whereRaw("REPLACE(REPLACE(UPPER(no_pol), ' ', ''), '-', '') = ?", [$cleanNopol]);
+                })
+                ->orderBy('id', 'desc')
+                ->first();
+        }
+
+        return null;
+    }
+
+    /**
+     * Simpan file gambar TTD QC dari base64 data URI ke storage/signatures/qc/.
+     */
+    private function saveQcSignatureFromBase64(?string $base64Data, int $transactionId): ?string
+    {
+        if (empty($base64Data)) {
+            return null;
+        }
+
+        try {
+            $ext = 'png';
+            $payload = trim($base64Data);
+            if (preg_match('/^data:image\/(\w+);base64,/', $payload, $matches)) {
+                $ext = strtolower($matches[1]);
+                if ($ext === 'jpeg') {
+                    $ext = 'jpg';
+                }
+                if (!in_array($ext, ['png', 'jpg', 'gif', 'webp'], true)) {
+                    $ext = 'png';
+                }
+                $payload = substr($payload, strpos($payload, ',') + 1);
+            }
+
+            $binary = base64_decode($payload, true);
+            if ($binary === false || $binary === '') {
+                return null;
+            }
+
+            $relativePath = 'signatures/qc/tx_' . $transactionId . '_' . time() . '.' . $ext;
+            Storage::disk('public')->put($relativePath, $binary);
+
+            return 'storage/' . $relativePath;
+        } catch (\Throwable $e) {
+            Log::warning('ApiVehicleController::saveQcSignatureFromBase64 error: ' . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Cari user lokal di project_warehouse berdasarkan NIK atau nama/username.
+     */
+    private function resolveLocalQcUserId(?string $nik, ?string $name): ?int
+    {
+        $cleanNik = trim((string) $nik);
+        if ($cleanNik !== '') {
+            $byNik = User::where('nik', $cleanNik)->value('id');
+            if ($byNik) {
+                return (int) $byNik;
+            }
+        }
+
+        $cleanName = strtolower(trim((string) $name));
+        if ($cleanName !== '') {
+            $byName = User::whereRaw('LOWER(TRIM(nama_lengkap)) = ?', [$cleanName])
+                ->orWhereRaw('LOWER(TRIM(username)) = ?', [$cleanName])
+                ->value('id');
+            if ($byName) {
+                return (int) $byName;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Propagate TTD QC & jam release dari VehicleTransaction ke Form Bongkar Muat (WRM / WPM) yang sudah ada.
+     */
+    private function propagateQcSignatureToBongkarMuat(VehicleTransaction $tx, ?int $localQcUserId): void
+    {
+        if (empty($tx->qc_signature_path) && empty($tx->qc_signer_name)) {
+            return;
+        }
+
+        $cleanSpb = trim((string) ($tx->no_spb ?? ''));
+        if ($cleanSpb === '-') {
+            $cleanSpb = '';
+        }
+        $nopolRaw = $tx->vehicle ? $tx->vehicle->no_pol : '';
+        $cleanNopol = strtoupper(preg_replace('/[^A-Z0-9]/i', '', (string) $nopolRaw));
+
+        if ($cleanSpb === '' && $cleanNopol === '') {
+            return;
+        }
+
+        $cutoff = Carbon::now('Asia/Jakarta')->subDays(7);
+
+        foreach ([WrmBongkarMuat::class, WpmBongkarMuat::class] as $modelClass) {
+            $query = $modelClass::where('created_at', '>=', $cutoff)
+                ->whereNotIn('status', ['cancelled', 'rejected'])
+                ->where(function ($q) use ($cleanSpb, $cleanNopol) {
+                    if ($cleanSpb !== '') {
+                        $q->whereRaw('LOWER(TRIM(no_spkb)) = LOWER(?)', [$cleanSpb]);
+                    }
+                    if ($cleanNopol !== '') {
+                        $method = $cleanSpb !== '' ? 'orWhereRaw' : 'whereRaw';
+                        $q->{$method}("REPLACE(REPLACE(REPLACE(REPLACE(UPPER(no_mobil), ' ', ''), '-', ''), '.', ''), '_', '') = ?", [$cleanNopol]);
+                    }
+                })
+                ->orderBy('id', 'desc')
+                ->get();
+
+            foreach ($query as $order) {
+                $updates = [];
+                if (empty($order->qc_signature) && !empty($tx->qc_signature_path)) {
+                    $updates['qc_signature'] = $tx->qc_signature_path;
+                }
+                if (empty($order->qc_signer_name) && !empty($tx->qc_signer_name)) {
+                    $updates['qc_signer_name'] = $tx->qc_signer_name;
+                }
+                if (empty($order->qc_user_id) && $localQcUserId) {
+                    $updates['qc_user_id'] = $localQcUserId;
+                }
+                if (empty($order->qc_approved_at) && !empty($tx->qc_signed_at)) {
+                    $updates['qc_approved_at'] = $tx->qc_signed_at;
+                }
+                if (empty($order->jam_release_qc) && !empty($tx->finish_sampling_time)) {
+                    $updates['jam_release_qc'] = $tx->finish_sampling_time->format('H:i');
+                }
+
+                if (!empty($updates)) {
+                    $order->update($updates);
+                }
+            }
+        }
+    }
+
+    /**
      * Helper to format transaction output consistently.
      */
     private function formatTransaction($transaction, $fallbackNopol = null)
@@ -478,6 +994,9 @@ class ApiVehicleController extends Controller
             ] : null,
             'status'              => $transaction->status,
             'qc_status'           => $transaction->qc_status,
+            'qc_signer_name'      => $transaction->qc_signer_name,
+            'qc_signature_path'   => $transaction->qc_signature_path,
+            'qc_signed_at'        => (is_object($transaction->qc_signed_at) ? $transaction->qc_signed_at->format('Y-m-d H:i:s') : $transaction->qc_signed_at),
             'unloading_status'    => $transaction->unloading_status ? $transaction->unloading_status : 'pending',
             'no_antrian'          => $transaction->no_antrian,
             'queue_taken_time'    => $queueTakenFormatted,

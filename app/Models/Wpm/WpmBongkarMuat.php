@@ -37,6 +37,7 @@ class WpmBongkarMuat extends Model
         'approved_at',
         'driver_approved_at',
         'qc_user_id',
+        'qc_signer_name',
         'qc_approved_at',
         'qc_signature',
         'checker_signature',

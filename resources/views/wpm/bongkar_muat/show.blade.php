@@ -250,7 +250,7 @@
                                         class="card border text-center p-3 h-100 {{ $order->qc_signature ? 'border-success bg-soft-success' : 'border-info bg-soft-info' }}">
                                         <h6 class="fw-bold mb-1">Quality Control (QC)</h6>
                                         <small
-                                            class="text-muted d-block mb-2">{{ $order->qcUser->username ?? '-' }}</small>
+                                            class="text-muted d-block mb-2">{{ $order->qc_signer_name ?: ($order->qcUser->username ?? ($order->qcUser->nama_lengkap ?? '-')) }}</small>
                                         @if ($order->qc_signature)
                                             <img src="{{ asset($order->qc_signature) }}" style="max-height: 50px;"
                                                 class="mx-auto my-1">

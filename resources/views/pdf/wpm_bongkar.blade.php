@@ -444,7 +444,7 @@
             </tr>
             <tr>
                 <td style="height: 48px; text-align: center; vertical-align: middle;">
-                    @if ($order->qc_signature)
+                    @if ($order->qc_signature && file_exists(public_path($order->qc_signature)))
                         <img src="{{ public_path($order->qc_signature) }}" style="max-height: 42px; max-width: 95%;">
                     @endif
                 </td>
@@ -487,25 +487,21 @@
                 </td>
             </tr>
             <tr style="font-size: 8.5px;">
-                <td>
-                    Nama: {{ $order->qcUser->username ?? ($order->qcUser->name ?? '-') }}<br>
-                    Tanggal:
-                    {{ $order->qc_approved_at ? \Carbon\Carbon::parse($order->qc_approved_at)->format('d/m/y') : '-' }}
+                <td style="text-align: center;">
+                    {{ $order->qc_signer_name ?: ($order->qcUser->username ?? ($order->qcUser->nama_lengkap ?? ($order->qcUser->name ?? '-'))) }}<br>
+                    {{ $order->qc_approved_at ? \Carbon\Carbon::parse($order->qc_approved_at)->format('d/m/Y H:i:s') : '-' }}
                 </td>
-                <td>
-                    Nama: {{ $order->checker->username ?? ($order->checker->name ?? '-') }}<br>
-                    Tanggal:
-                    {{ $order->approved_at ? \Carbon\Carbon::parse($order->approved_at)->format('d/m/y') : '-' }}
+                <td style="text-align: center;">
+                    {{ $order->checker->username ?? ($order->checker->name ?? '-') }}<br>
+                    {{ $order->approved_at ? \Carbon\Carbon::parse($order->approved_at)->format('d/m/Y H:i:s') : '-' }}
                 </td>
-                <td>
-                    Nama: {{ $order->driver_name ?? '-' }}<br>
-                    Tanggal:
-                    {{ $order->driver_approved_at ? \Carbon\Carbon::parse($order->driver_approved_at)->format('d/m/y') : '-' }}
+                <td style="text-align: center;">
+                    {{ $order->driver_name ?? '-' }}<br>
+                    {{ $order->driver_approved_at ? \Carbon\Carbon::parse($order->driver_approved_at)->format('d/m/Y H:i:s') : '-' }}
                 </td>
-                <td>
-                    Nama: {{ $order->verificator->username ?? ($order->verificator->name ?? '-') }}<br>
-                    Tanggal:
-                    {{ $order->verified_at ? \Carbon\Carbon::parse($order->verified_at)->format('d/m/y') : '-' }}
+                <td style="text-align: center;">
+                    {{ $order->verificator->username ?? ($order->verificator->name ?? '-') }}<br>
+                    {{ $order->verified_at ? \Carbon\Carbon::parse($order->verified_at)->format('d/m/Y H:i:s') : '-' }}
                 </td>
                 <td class="text-right" style="vertical-align: bottom; font-weight: bold; font-size: 8px;">
                     FRM/WPM/01/000/004-01

@@ -607,8 +607,8 @@
                 $('#detail-supplier-vendor').text(order.supplier_vendor || '-');
                 $('#detail-forklift').text(order.forklift_driver ? order.forklift_driver.username : '-');
                 $('#detail-checker').text(order.checker ? order.checker.username : '-');
-                $('#detail-qc').text(order.qc_user ? order.qc_user.username : (order.qc_signature ?
-                    'QC Approved' : '-'));
+                $('#detail-qc').text(order.qc_signer_name || (order.qc_user ? order.qc_user.username : (order.qc_signature ?
+                    'QC Approved' : '-')));
                 $('#detail-verificator').text(order.verificator ? order.verificator.username : '-');
 
                 $('#detail-no-mobil').text(order.no_mobil || '-');
