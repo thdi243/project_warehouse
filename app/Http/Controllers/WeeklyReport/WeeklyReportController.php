@@ -1028,7 +1028,8 @@ class WeeklyReportController extends Controller
             });
         }
 
-        $summaryQuery = WfgMb51Smu::query();
+        $summaryQuery = WfgMb51Smu::query()
+            ->whereRaw("UPPER(TRIM(uom)) = 'BOX'");
         if ($request->filled('date_from')) {
             $summaryQuery->whereDate('posting_date', '>=', $request->date_from);
         }
@@ -1120,6 +1121,7 @@ class WeeklyReportController extends Controller
             $recordsToInsert = [];
             $affectedDates   = [];
             $replaceBuckets  = [];
+            $skippedNonBox   = 0;
             $now             = now();
             $userId          = Auth::id();
 
@@ -1135,7 +1137,11 @@ class WeeklyReportController extends Controller
                 $desc   = trim((string) ($sheet->getCell($colMap['desc'] . $r)->getValue() ?? ''));
                 $rawQty = $this->parseNumericValue($sheet->getCell($colMap['qty'] . $r)->getValue());
                 $qty    = abs($rawQty);
-                $uom    = strtoupper(trim((string) ($sheet->getCell($colMap['uom'] . $r)->getValue() ?? 'BOX'))) ?: 'BOX';
+                $uom    = strtoupper(trim((string) ($sheet->getCell($colMap['uom'] . $r)->getValue() ?? '')));
+                if ($uom !== 'BOX') {
+                    $skippedNonBox++;
+                    continue;
+                }
                 $mvt    = trim((string) ($sheet->getCell($colMap['mvt'] . $r)->getValue() ?? ''));
 
                 $dir = ($directionMode === 'outbound' || $directionMode === 'inbound')
@@ -1201,7 +1207,8 @@ class WeeklyReportController extends Controller
 
             return response()->json([
                 'status'  => true,
-                'message' => 'Berhasil mengimpor ' . count($recordsToInsert) . ' baris MB51 SMU dan menyinkronkan ' . count($affectedDates) . ' tanggal ke WFG Throughput.',
+                'message' => 'Berhasil mengimpor ' . count($recordsToInsert) . ' baris MB51 SMU (UoM BOX) dan menyinkronkan ' . count($affectedDates) . ' tanggal ke WFG Throughput.'
+                    . ($skippedNonBox > 0 ? " ({$skippedNonBox} baris non-BOX dilewati)" : ''),
             ]);
         } catch (\Throwable $e) {
             DB::rollBack();
@@ -1227,7 +1234,8 @@ class WeeklyReportController extends Controller
                 $midNorm   = ltrim((string) $r->mid, '0') !== '' ? ltrim((string) $r->mid, '0') : (string) $r->mid;
                 $master    = $masterMap[(string) $r->mid] ?? ($masterMap[$midNorm] ?? null);
                 $qtyPerPal = $master ? (float) ($master->qty_box ?? 0) : (float) $r->qty_per_pallet;
-                $qtyPallet = ($qtyPerPal > 0 && $r->qty > 0) ? (int) ceil($r->qty / $qtyPerPal) : 0;
+                $isBox     = strtoupper(trim((string) $r->uom)) === 'BOX';
+                $qtyPallet = ($isBox && $qtyPerPal > 0 && $r->qty > 0) ? (int) ceil($r->qty / $qtyPerPal) : 0;
 
                 if ((float) $r->qty_per_pallet !== $qtyPerPal || (int) $r->qty_pallet !== $qtyPallet) {
                     $r->update([
@@ -1432,6 +1440,7 @@ class WeeklyReportController extends Controller
         }
 
         $aggregates = WfgMb51Smu::whereIn('posting_date', $dates)
+            ->whereRaw("UPPER(TRIM(uom)) = 'BOX'")
             ->selectRaw("
                 posting_date,
                 SUM(CASE WHEN direction = 'outbound' THEN qty ELSE 0 END) as out_box,

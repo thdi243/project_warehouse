@@ -501,7 +501,7 @@
                                 </form>
                                 <div class="fs-11 text-muted mt-2">
                                     * Kolom SAP: <strong>Material</strong> (MID), <strong>Material Description</strong>, <strong>Qty</strong>,
-                                    <strong>Unit of Entry</strong> (UoM), <strong>Posting Date</strong>, <strong>Movement Type</strong>.
+                                    <strong>Unit of Entry</strong> (UoM — <strong>hanya UoM BOX yang dihitung</strong>), <strong>Posting Date</strong>, <strong>Movement Type</strong>.
                                     Qty Pallet otomatis dihitung: <code>ceil(Qty / Master Qty Box)</code> (full/receh tetap terhitung 1 pallet) dan langsung disum per tanggal ke <strong>WFG Throughput SMU</strong>.
                                 </div>
                             </div>
@@ -2022,7 +2022,7 @@
                         `;
                     }).join(''));
                     $('#mb51InfoText').text(`Menampilkan ${pg.from ?? 1}–${pg.to ?? rows.length} dari ${pg.total} baris`);
-                    renderStandardPagination($('#pagesMb51'), pg, 'mb51-page');
+                    renderPagination($('#pagesMb51'), pg, 'mb51-page');
                 });
             }
 
