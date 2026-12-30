@@ -137,7 +137,6 @@
                                             <th>No. ECP</th>
                                             @if ($canAdminWpm)
                                                 <th>Item / No. SPB / Qty</th>
-                                                <th>Status Aktivitas</th>
                                                 <th>Durasi Aktivitas</th>
                                             @endif
                                             <th class="text-center">Aksi</th>
