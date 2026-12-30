@@ -132,13 +132,12 @@
                                         <tr>
                                             <th>No</th>
                                             <th>Waktu</th>
-                                            <th>No. Polisi</th>
+                                            <th>No. Polisi / QC Status</th>
                                             <th>Vendor</th>
                                             <th>No. ECP</th>
                                             @if ($canAdminWpm)
                                                 <th>Item</th>
                                                 <th>No. SPB / Qty</th>
-                                                <th>Status QC</th>
                                                 <th>Status Aktivitas</th>
                                                 <th>Durasi Aktivitas</th>
                                             @endif
@@ -503,7 +502,6 @@
                                     <strong>${tx.no_spb}</strong><br>
                                     <small class="text-muted">${tx.qty_spb}</small>
                                 </td>
-                                <td>${qcBadge}</td>
                                 <td>${statusBadge}</td>
                                 <td>${durasiHtml}</td>
                             `;
@@ -523,7 +521,7 @@
                                       title="Klik untuk melihat rincian detail kendaraan & aktivitas">
                                     <i class="ri-truck-line me-1"></i><strong>${tx.no_pol}</strong>
                                 </span><br>
-                                <strong>${qcBadge}</strong>
+                                ${qcBadge}
                             </td>
                             <td>
                                 <strong>${tx.vendor || '-'}</strong><br>
