@@ -319,6 +319,13 @@ Route::middleware('auth')->group(function () {
                 Route::post('/target/store', [WeeklyReportController::class, 'targetStore'])->name('weekly-report.target.store');
                 Route::put('/target/update/{id}', [WeeklyReportController::class, 'targetUpdate'])->name('weekly-report.target.update');
 
+                // Tab 4: MB51 SMU (SAP Export Upload -> Summary to WFG Throughput SMU)
+                Route::get('/mb51-smu/list', [WeeklyReportController::class, 'mb51SmuList'])->name('weekly-report.mb51_smu.list');
+                Route::post('/mb51-smu/import', [WeeklyReportController::class, 'mb51SmuImportExcel'])->name('weekly-report.mb51_smu.import');
+                Route::post('/mb51-smu/sync', [WeeklyReportController::class, 'mb51SmuSyncToDaily'])->name('weekly-report.mb51_smu.sync');
+                Route::delete('/mb51-smu/{id}', [WeeklyReportController::class, 'mb51SmuDestroy'])->name('weekly-report.mb51_smu.destroy');
+                Route::post('/mb51-smu/delete-by-date', [WeeklyReportController::class, 'mb51SmuDestroyByDate'])->name('weekly-report.mb51_smu.delete_by_date');
+
                 Route::get('/plan-actual', [WeeklyReportController::class, 'planActualManage'])->name('weekly-report.plan_actual.manage');
 
                 // Tab 1: Plan Vs Actual Daily

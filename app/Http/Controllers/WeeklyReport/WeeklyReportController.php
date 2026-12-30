@@ -8,11 +8,13 @@ use App\Models\Vehicle\VehicleTransaction;
 use App\Models\WeeklyReport\WarehouseCostRatioMonthly;
 use App\Models\WeeklyReport\WeeklyImprovement;
 use App\Models\WeeklyReport\WeeklyReportTarget;
+use App\Models\WeeklyReport\WfgMb51Smu;
 use App\Models\WeeklyReport\WfgOvertimeDaily;
 use App\Models\WeeklyReport\WfgOvertimeMonthly;
 use App\Models\WeeklyReport\WfgPlanActualDaily;
 use App\Models\WeeklyReport\WfgThroughputDaily;
 use App\Models\WeeklyReport\WfgThroughputMonthly;
+use App\Models\Wfg\BarangWfgModel;
 use App\Models\WeeklyReport\WpmInventoryWeekly;
 use App\Models\WeeklyReport\WrmCapacityWeekly;
 use App\Models\WeeklyReport\WrmGulaKelapaWeekly;
@@ -729,10 +731,16 @@ class WeeklyReportController extends Controller
         $outPal    = (float) $validated['qty_outbound_pallet'];
         $inBox     = (float) $validated['qty_inbound_box'];
         $inPal     = (float) $validated['qty_inbound_pallet'];
-        $outSmuBox = (float) ($validated['outbound_smu_box'] ?? 0);
-        $inSmuBox  = (float) ($validated['inbound_smu_box'] ?? 0);
         $mpBas     = (int) ($validated['jml_mp_bas'] ?? 0);
         $mpSmu     = (int) ($validated['jml_mp_smu'] ?? 0);
+
+        $existingDaily = WfgThroughputDaily::whereDate('tanggal', $tanggal->format('Y-m-d'))->first();
+        $outSmuBox     = $request->filled('outbound_smu_box')
+            ? (float) $validated['outbound_smu_box']
+            : (float) ($existingDaily->outbound_smu_box ?? 0);
+        $inSmuBox      = $request->filled('inbound_smu_box')
+            ? (float) $validated['inbound_smu_box']
+            : (float) ($existingDaily->inbound_smu_box ?? 0);
 
         WfgThroughputDaily::updateOrCreate(
             ['tanggal' => $tanggal->format('Y-m-d')],
@@ -793,8 +801,12 @@ class WeeklyReportController extends Controller
         $outPal    = (float) $validated['qty_outbound_pallet'];
         $inBox     = (float) $validated['qty_inbound_box'];
         $inPal     = (float) $validated['qty_inbound_pallet'];
-        $outSmuBox = (float) ($validated['outbound_smu_box'] ?? 0);
-        $inSmuBox  = (float) ($validated['inbound_smu_box'] ?? 0);
+        $outSmuBox = $request->filled('outbound_smu_box')
+            ? (float) $validated['outbound_smu_box']
+            : (float) ($row->outbound_smu_box ?? 0);
+        $inSmuBox  = $request->filled('inbound_smu_box')
+            ? (float) $validated['inbound_smu_box']
+            : (float) ($row->inbound_smu_box ?? 0);
         $mpBas     = (int) ($validated['jml_mp_bas'] ?? 0);
         $mpSmu     = (int) ($validated['jml_mp_smu'] ?? 0);
 
@@ -849,14 +861,14 @@ class WeeklyReportController extends Controller
                     continue;
                 }
 
-                $outBox    = $this->parseNumericValue($sheet->getCell("B{$r}")->getValue());
-                $outPal    = $this->parseNumericValue($sheet->getCell("C{$r}")->getValue());
-                $inBox     = $this->parseNumericValue($sheet->getCell("D{$r}")->getValue());
-                $inPal     = $this->parseNumericValue($sheet->getCell("E{$r}")->getValue());
-                $outSmuBox = $this->parseNumericValue($sheet->getCell("H{$r}")->getValue());
-                $inSmuBox  = $this->parseNumericValue($sheet->getCell("I{$r}")->getValue());
-                $mpBas     = (int) round($this->parseNumericValue($sheet->getCell("J{$r}")->getValue()));
-                $mpSmu     = (int) round($this->parseNumericValue($sheet->getCell("K{$r}")->getValue()));
+                $outBox = $this->parseNumericValue($sheet->getCell("B{$r}")->getValue());
+                $outPal = $this->parseNumericValue($sheet->getCell("C{$r}")->getValue());
+                $inBox  = $this->parseNumericValue($sheet->getCell("D{$r}")->getValue());
+                $inPal  = $this->parseNumericValue($sheet->getCell("E{$r}")->getValue());
+                $mpBas  = (int) round($this->parseNumericValue($sheet->getCell("H{$r}")->getValue()));
+                $mpSmu  = (int) round($this->parseNumericValue($sheet->getCell("I{$r}")->getValue()));
+
+                $existingRow = WfgThroughputDaily::whereDate('tanggal', $tanggal->format('Y-m-d'))->first();
 
                 WfgThroughputDaily::updateOrCreate(
                     ['tanggal' => $tanggal->format('Y-m-d')],
@@ -865,8 +877,8 @@ class WeeklyReportController extends Controller
                         'qty_outbound_pallet'     => $outPal,
                         'qty_inbound_box'         => $inBox,
                         'qty_inbound_pallet'      => $inPal,
-                        'outbound_smu_box'        => $outSmuBox,
-                        'inbound_smu_box'         => $inSmuBox,
+                        'outbound_smu_box'        => (float) ($existingRow->outbound_smu_box ?? 0),
+                        'inbound_smu_box'         => (float) ($existingRow->inbound_smu_box ?? 0),
                         'jml_mp_bas'              => $mpBas,
                         'jml_mp_smu'              => $mpSmu,
                         'jml_mp'                  => $mpBas + $mpSmu,
@@ -919,10 +931,8 @@ class WeeklyReportController extends Controller
             'E1' => 'Qty Inbound Pallet',
             'F1' => 'Total Throughput (Box)',
             'G1' => 'Total Throughput (Pallet)',
-            'H1' => 'Outbound SMU Box',
-            'I1' => 'Inbound SMU Box',
-            'J1' => 'Jml MP BAS',
-            'K1' => 'Jml MP SMU',
+            'H1' => 'Jml MP BAS',
+            'I1' => 'Jml MP SMU',
         ];
 
         foreach ($headers as $cell => $text) {
@@ -937,7 +947,7 @@ class WeeklyReportController extends Controller
         $comment->setHeight('45pt');
 
         // Styling header
-        $sheet->getStyle('A1:K1')->applyFromArray([
+        $sheet->getStyle('A1:I1')->applyFromArray([
             'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '990000']],
             'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
@@ -947,9 +957,9 @@ class WeeklyReportController extends Controller
 
         // Contoh baris data
         $samples = [
-            [Carbon::create(2026, 12, 1), 32752, 348, 27620, 296, 8544, 0, 19, 8],
-            [Carbon::create(2026, 12, 2), 37588, 406, 30506, 313, 9602, 0, 19, 8],
-            [Carbon::create(2026, 12, 3), 22333, 214, 38850, 344, 10035, 0, 19, 8],
+            [Carbon::create(2026, 12, 1), 32752, 348, 27620, 296, 19, 8],
+            [Carbon::create(2026, 12, 2), 37588, 406, 30506, 313, 19, 8],
+            [Carbon::create(2026, 12, 3), 22333, 214, 38850, 344, 19, 8],
         ];
 
         $rowNum = 2;
@@ -968,8 +978,6 @@ class WeeklyReportController extends Controller
             $sheet->setCellValue("G{$rowNum}", "=C{$rowNum}+E{$rowNum}");
             $sheet->setCellValue("H{$rowNum}", $s[5]);
             $sheet->setCellValue("I{$rowNum}", $s[6]);
-            $sheet->setCellValue("J{$rowNum}", $s[7]);
-            $sheet->setCellValue("K{$rowNum}", $s[8]);
             $rowNum++;
         }
 
@@ -978,9 +986,9 @@ class WeeklyReportController extends Controller
             ->getNumberFormat()
             ->setFormatCode(NumberFormat::FORMAT_TEXT);
 
-        $sheet->getStyle('B2:K500')->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle('B2:I500')->getNumberFormat()->setFormatCode('#,##0');
 
-        foreach (range('A', 'K') as $col) {
+        foreach (range('A', 'I') as $col) {
             $sheet->getColumnDimension($col)->setAutoSize(true);
         }
 
@@ -992,6 +1000,420 @@ class WeeklyReportController extends Controller
         }, $fileName, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
         ]);
+    }
+
+    /* =========================================================================
+     * CRUD TAB 4: MB51 SMU (SAP Export Upload -> Summary ke WFG Throughput)
+     * ========================================================================= */
+
+    public function mb51SmuList(Request $request)
+    {
+        $query = WfgMb51Smu::query();
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('posting_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('posting_date', '<=', $request->date_to);
+        }
+        if ($request->filled('direction') && in_array($request->direction, ['outbound', 'inbound'], true)) {
+            $query->where('direction', $request->direction);
+        }
+        if ($request->filled('search')) {
+            $s = trim((string) $request->search);
+            $query->where(function ($q) use ($s) {
+                $q->where('mid', 'like', "%{$s}%")
+                    ->orWhere('material_desc', 'like', "%{$s}%")
+                    ->orWhere('movement_type', 'like', "%{$s}%");
+            });
+        }
+
+        $summaryQuery = WfgMb51Smu::query();
+        if ($request->filled('date_from')) {
+            $summaryQuery->whereDate('posting_date', '>=', $request->date_from);
+        }
+        if ($request->filled('date_to')) {
+            $summaryQuery->whereDate('posting_date', '<=', $request->date_to);
+        }
+
+        $dailySummary = $summaryQuery
+            ->selectRaw("
+                posting_date,
+                SUM(CASE WHEN direction = 'outbound' THEN qty ELSE 0 END) as outbound_box,
+                SUM(CASE WHEN direction = 'outbound' THEN qty_pallet ELSE 0 END) as outbound_pallet,
+                SUM(CASE WHEN direction = 'inbound' THEN qty ELSE 0 END) as inbound_box,
+                SUM(CASE WHEN direction = 'inbound' THEN qty_pallet ELSE 0 END) as inbound_pallet,
+                COUNT(*) as row_count
+            ")
+            ->groupBy('posting_date')
+            ->orderByDesc('posting_date')
+            ->limit(60)
+            ->get()
+            ->map(function ($s) {
+                return [
+                    'posting_date'    => Carbon::parse($s->posting_date)->format('Y-m-d'),
+                    'outbound_box'    => (float) $s->outbound_box,
+                    'outbound_pallet' => (int) $s->outbound_pallet,
+                    'inbound_box'     => (float) $s->inbound_box,
+                    'inbound_pallet'  => (int) $s->inbound_pallet,
+                    'row_count'       => (int) $s->row_count,
+                ];
+            });
+
+        $paginated = $query->orderByDesc('posting_date')
+            ->orderByDesc('id')
+            ->paginate(25);
+
+        $rows = collect($paginated->items())->map(function ($r) {
+            return [
+                'id'             => $r->id,
+                'posting_date'   => $r->posting_date ? $r->posting_date->format('Y-m-d') : '',
+                'mid'            => $r->mid,
+                'material_desc'  => $r->material_desc ?? '-',
+                'qty'            => (float) $r->qty,
+                'uom'            => $r->uom ?: 'BOX',
+                'movement_type'  => $r->movement_type ?? '-',
+                'direction'      => $r->direction ?: 'outbound',
+                'qty_per_pallet' => (float) $r->qty_per_pallet,
+                'qty_pallet'     => (int) $r->qty_pallet,
+            ];
+        });
+
+        return response()->json([
+            'status'        => true,
+            'data'          => $rows,
+            'daily_summary' => $dailySummary,
+            'pagination'    => [
+                'current_page' => $paginated->currentPage(),
+                'last_page'    => $paginated->lastPage(),
+                'per_page'     => $paginated->perPage(),
+                'total'        => $paginated->total(),
+                'from'         => $paginated->firstItem(),
+                'to'           => $paginated->lastItem(),
+            ],
+        ]);
+    }
+
+    public function mb51SmuImportExcel(Request $request)
+    {
+        $request->validate([
+            'file_mb51'              => 'required|file|mimes:xlsx,xls,csv|max:20480',
+            'direction_mode'         => 'nullable|in:auto,outbound,inbound',
+            'replace_existing_dates' => 'nullable|boolean',
+        ]);
+
+        $directionMode   = $request->input('direction_mode', 'auto');
+        $replaceExisting = $request->has('replace_existing_dates')
+            ? $request->boolean('replace_existing_dates')
+            : true;
+
+        try {
+            $filePath    = $request->file('file_mb51')->getRealPath();
+            $spreadsheet = IOFactory::load($filePath);
+            $sheet       = $spreadsheet->getActiveSheet();
+            $highestRow  = $sheet->getHighestDataRow();
+
+            [$headerRow, $colMap] = $this->resolveMb51HeaderMap($sheet, $highestRow);
+            $startRow             = $headerRow > 0 ? ($headerRow + 1) : 1;
+            $masterMap            = $this->buildWfgMasterMap();
+
+            $recordsToInsert = [];
+            $affectedDates   = [];
+            $replaceBuckets  = [];
+            $now             = now();
+            $userId          = Auth::id();
+
+            for ($r = $startRow; $r <= $highestRow; $r++) {
+                $rawMid      = trim((string) ($sheet->getCell($colMap['mid'] . $r)->getValue() ?? ''));
+                $rawDate     = $sheet->getCell($colMap['date'] . $r)->getValue();
+                $postingDate = $this->parseExcelDate($rawDate);
+
+                if ($rawMid === '' || !$postingDate) {
+                    continue;
+                }
+
+                $desc   = trim((string) ($sheet->getCell($colMap['desc'] . $r)->getValue() ?? ''));
+                $rawQty = $this->parseNumericValue($sheet->getCell($colMap['qty'] . $r)->getValue());
+                $qty    = abs($rawQty);
+                $uom    = strtoupper(trim((string) ($sheet->getCell($colMap['uom'] . $r)->getValue() ?? 'BOX'))) ?: 'BOX';
+                $mvt    = trim((string) ($sheet->getCell($colMap['mvt'] . $r)->getValue() ?? ''));
+
+                $dir = ($directionMode === 'outbound' || $directionMode === 'inbound')
+                    ? $directionMode
+                    : $this->detectMb51Direction($mvt);
+
+                $midNorm   = ltrim($rawMid, '0') !== '' ? ltrim($rawMid, '0') : $rawMid;
+                $master    = $masterMap[$rawMid] ?? ($masterMap[$midNorm] ?? null);
+                $qtyPerPal = $master ? (float) ($master->qty_box ?? 0) : 0.0;
+                $qtyPallet = ($qtyPerPal > 0 && $qty > 0) ? (int) ceil($qty / $qtyPerPal) : 0;
+
+                if ($desc === '' && $master) {
+                    $desc = (string) ($master->nama_barang ?? '');
+                }
+
+                $dateStr                         = $postingDate->format('Y-m-d');
+                $affectedDates[$dateStr]         = true;
+                $replaceBuckets["{$dateStr}|{$dir}"] = [$dateStr, $dir];
+
+                $recordsToInsert[] = [
+                    'posting_date'   => $dateStr,
+                    'mid'            => $rawMid,
+                    'material_desc'  => $desc ?: null,
+                    'qty'            => $qty,
+                    'uom'            => $uom,
+                    'movement_type'  => $mvt !== '' ? $mvt : null,
+                    'direction'      => $dir,
+                    'qty_per_pallet' => $qtyPerPal,
+                    'qty_pallet'     => $qtyPallet,
+                    'created_by'     => $userId,
+                    'created_at'     => $now,
+                    'updated_at'     => $now,
+                ];
+            }
+
+            if (empty($recordsToInsert)) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Tidak ada baris data MB51 yang valid ditemukan (pastikan kolom Material & Posting Date valid).',
+                ], 422);
+            }
+
+            DB::beginTransaction();
+
+            if ($replaceExisting) {
+                foreach ($replaceBuckets as [$dStr, $dir]) {
+                    WfgMb51Smu::whereDate('posting_date', $dStr)
+                        ->where('direction', $dir)
+                        ->delete();
+                }
+            }
+
+            foreach (array_chunk($recordsToInsert, 500) as $chunk) {
+                WfgMb51Smu::insert($chunk);
+            }
+
+            $this->syncMb51SmuDatesToDaily(array_keys($affectedDates));
+
+            DB::commit();
+
+            $spreadsheet->disconnectWorksheets();
+            unset($spreadsheet);
+
+            return response()->json([
+                'status'  => true,
+                'message' => 'Berhasil mengimpor ' . count($recordsToInsert) . ' baris MB51 SMU dan menyinkronkan ' . count($affectedDates) . ' tanggal ke WFG Throughput.',
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            Log::error('WeeklyReport mb51SmuImportExcel error: ' . $e->getMessage());
+
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal mengimpor MB51 SMU: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function mb51SmuSyncToDaily()
+    {
+        try {
+            DB::beginTransaction();
+
+            $masterMap = $this->buildWfgMasterMap();
+            $allRows   = WfgMb51Smu::all();
+            $dates     = [];
+
+            foreach ($allRows as $r) {
+                $midNorm   = ltrim((string) $r->mid, '0') !== '' ? ltrim((string) $r->mid, '0') : (string) $r->mid;
+                $master    = $masterMap[(string) $r->mid] ?? ($masterMap[$midNorm] ?? null);
+                $qtyPerPal = $master ? (float) ($master->qty_box ?? 0) : (float) $r->qty_per_pallet;
+                $qtyPallet = ($qtyPerPal > 0 && $r->qty > 0) ? (int) ceil($r->qty / $qtyPerPal) : 0;
+
+                if ((float) $r->qty_per_pallet !== $qtyPerPal || (int) $r->qty_pallet !== $qtyPallet) {
+                    $r->update([
+                        'qty_per_pallet' => $qtyPerPal,
+                        'qty_pallet'     => $qtyPallet,
+                    ]);
+                }
+                if ($r->posting_date) {
+                    $dates[$r->posting_date->format('Y-m-d')] = true;
+                }
+            }
+
+            $this->syncMb51SmuDatesToDaily(array_keys($dates));
+
+            DB::commit();
+
+            return response()->json([
+                'status'  => true,
+                'message' => 'Berhasil menghitung ulang pallet dari Master WFG dan menyinkronkan ' . count($dates) . ' tanggal ke WFG Throughput.',
+            ]);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+            return response()->json([
+                'status'  => false,
+                'message' => 'Gagal sync MB51 SMU: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    public function mb51SmuDestroy($id)
+    {
+        $row     = WfgMb51Smu::findOrFail($id);
+        $dateStr = $row->posting_date ? $row->posting_date->format('Y-m-d') : null;
+        $row->delete();
+
+        if ($dateStr) {
+            $this->syncMb51SmuDatesToDaily([$dateStr]);
+        }
+
+        return response()->json(['status' => true, 'message' => 'Baris MB51 SMU berhasil dihapus & WFG Throughput diperbarui.']);
+    }
+
+    public function mb51SmuDestroyByDate(Request $request)
+    {
+        $request->validate(['posting_date' => 'required|date']);
+        $dateStr = Carbon::parse($request->posting_date)->format('Y-m-d');
+        WfgMb51Smu::whereDate('posting_date', $dateStr)->delete();
+        $this->syncMb51SmuDatesToDaily([$dateStr]);
+
+        return response()->json(['status' => true, 'message' => "Seluruh data MB51 SMU tanggal {$dateStr} berhasil dihapus & disinkronkan."]);
+    }
+
+    private function buildWfgMasterMap(): array
+    {
+        $map = [];
+        foreach (BarangWfgModel::select('id', 'mid_barang', 'nama_barang', 'qty_box', 'uom')->get() as $m) {
+            $key = trim((string) $m->mid_barang);
+            if ($key === '') {
+                continue;
+            }
+            $map[$key] = $m;
+            $trimmed   = ltrim($key, '0');
+            if ($trimmed !== '' && !isset($map[$trimmed])) {
+                $map[$trimmed] = $m;
+            }
+        }
+        return $map;
+    }
+
+    private function resolveMb51HeaderMap($sheet, int $highestRow): array
+    {
+        $default = ['mid' => 'A', 'desc' => 'B', 'qty' => 'C', 'uom' => 'D', 'date' => 'E', 'mvt' => 'F'];
+        $maxScan = min(10, $highestRow);
+
+        for ($r = 1; $r <= $maxScan; $r++) {
+            $rowVals = [];
+            foreach (range('A', 'L') as $col) {
+                $v = strtolower(trim((string) ($sheet->getCell($col . $r)->getValue() ?? '')));
+                if ($v !== '') {
+                    $rowVals[$col] = $v;
+                }
+            }
+            if (empty($rowVals)) {
+                continue;
+            }
+
+            $found = [];
+            foreach ($rowVals as $col => $text) {
+                if (!isset($found['mid']) && ($text === 'material' || $text === 'mid')) {
+                    $found['mid'] = $col;
+                } elseif (!isset($found['desc']) && str_contains($text, 'description')) {
+                    $found['desc'] = $col;
+                } elseif (!isset($found['qty']) && ($text === 'qty' || str_contains($text, 'quantity'))) {
+                    $found['qty'] = $col;
+                } elseif (!isset($found['uom']) && (str_contains($text, 'unit of entry') || $text === 'uom')) {
+                    $found['uom'] = $col;
+                } elseif (!isset($found['date']) && (str_contains($text, 'posting date') || $text === 'date')) {
+                    $found['date'] = $col;
+                } elseif (!isset($found['mvt']) && (str_contains($text, 'movement type') || $text === 'mvt')) {
+                    $found['mvt'] = $col;
+                }
+            }
+
+            if (isset($found['mid']) && isset($found['date'])) {
+                return [$r, array_merge($default, $found)];
+            }
+        }
+
+        return [0, $default];
+    }
+
+    private function detectMb51Direction(string $movementType): string
+    {
+        $mvt = trim($movementType);
+        if ($mvt === '') {
+            return 'outbound';
+        }
+        $first = substr($mvt, 0, 1);
+        if ($first === '1' || $first === '5') {
+            return 'inbound';
+        }
+        return 'outbound';
+    }
+
+    private function syncMb51SmuDatesToDaily(array $dates): void
+    {
+        $dates = array_values(array_unique(array_filter($dates)));
+        if (empty($dates)) {
+            return;
+        }
+
+        $aggregates = WfgMb51Smu::whereIn('posting_date', $dates)
+            ->selectRaw("
+                posting_date,
+                SUM(CASE WHEN direction = 'outbound' THEN qty ELSE 0 END) as out_box,
+                SUM(CASE WHEN direction = 'outbound' THEN qty_pallet ELSE 0 END) as out_pallet,
+                SUM(CASE WHEN direction = 'inbound' THEN qty ELSE 0 END) as in_box,
+                SUM(CASE WHEN direction = 'inbound' THEN qty_pallet ELSE 0 END) as in_pallet
+            ")
+            ->groupBy('posting_date')
+            ->get()
+            ->keyBy(fn ($r) => Carbon::parse($r->posting_date)->format('Y-m-d'));
+
+        $affectedMonths = [];
+        foreach ($dates as $dateStr) {
+            $agg       = $aggregates->get($dateStr);
+            $outBox    = $agg ? (float) $agg->out_box : 0.0;
+            $outPallet = $agg ? (float) $agg->out_pallet : 0.0;
+            $inBox     = $agg ? (float) $agg->in_box : 0.0;
+            $inPallet  = $agg ? (float) $agg->in_pallet : 0.0;
+
+            $daily = WfgThroughputDaily::whereDate('tanggal', $dateStr)->first();
+            if ($daily) {
+                $daily->update([
+                    'outbound_smu_box'    => $outBox,
+                    'outbound_smu_pallet' => $outPallet,
+                    'inbound_smu_box'     => $inBox,
+                    'inbound_smu_pallet'  => $inPallet,
+                ]);
+            } elseif ($outBox > 0 || $inBox > 0 || $outPallet > 0 || $inPallet > 0) {
+                WfgThroughputDaily::create([
+                    'tanggal'                 => $dateStr,
+                    'qty_outbound_box'        => 0,
+                    'qty_outbound_pallet'     => 0,
+                    'qty_inbound_box'         => 0,
+                    'qty_inbound_pallet'      => 0,
+                    'outbound_smu_box'        => $outBox,
+                    'outbound_smu_pallet'     => $outPallet,
+                    'inbound_smu_box'         => $inBox,
+                    'inbound_smu_pallet'      => $inPallet,
+                    'jml_mp_bas'              => 0,
+                    'jml_mp_smu'              => 0,
+                    'jml_mp'                  => 0,
+                    'total_throughput_box'    => 0,
+                    'total_throughput_pallet' => 0,
+                    'created_by'              => Auth::id(),
+                ]);
+            }
+
+            $c = Carbon::parse($dateStr);
+            $affectedMonths[$c->format('Y-m')] = [$c->year, $c->month];
+        }
+
+        foreach ($affectedMonths as [$yr, $mo]) {
+            $this->syncMonthlyFromDaily($yr, $mo, false);
+        }
     }
 
     public function dailyDestroy($id)

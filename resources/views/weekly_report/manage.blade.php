@@ -89,6 +89,11 @@
                                 <i class="ri-focus-3-line me-1"></i> 3. Target Tahunan &amp; Cover (Slide 1–2)
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link fw-semibold" data-bs-toggle="tab" href="#tabMb51Smu" role="tab">
+                                <i class="ri-file-excel-2-line me-1"></i> 4. MB51 SMU (Upload SAP)
+                            </a>
+                        </li>
                     </ul>
                 </div>
 
@@ -124,9 +129,9 @@
                                     * Kolom Excel: <strong>A</strong> (Date), <strong>B</strong> (Outbound Box),
                                     <strong>C</strong> (Outbound Pallet), <strong>D</strong> (Inbound Box),
                                     <strong>E</strong> (Inbound Pallet),
-                                    opsional <strong>H</strong> (Outbound SMU Box), <strong>I</strong> (Inbound SMU Box),
-                                    <strong>J</strong> (MP BAS), <strong>K</strong> (MP SMU). Data bulanan otomatis
-                                    tersinkron selama tidak berstatus <em>Manual Override</em>.
+                                    opsional <strong>H</strong> (MP BAS), <strong>I</strong> (MP SMU). Data SMU
+                                    diupload &amp; dirangkum otomatis lewat <strong>Tab 4: MB51 SMU</strong>. Data
+                                    bulanan otomatis tersinkron selama tidak berstatus <em>Manual Override</em>.
                                 </div>
                             </div>
 
@@ -452,6 +457,116 @@
                                 </table>
                             </div>
                         </div>
+
+                        <!-- TAB 4: MB51 SMU (UPLOAD SAP) -->
+                        <div class="tab-pane fade" id="tabMb51Smu" role="tabpanel">
+                            <div class="wr-panel mb-3">
+                                <form id="formMb51Upload" enctype="multipart/form-data">
+                                    @csrf
+                                    <div class="row g-2 align-items-end">
+                                        <div class="col-md-4">
+                                            <label class="form-label fs-12 fw-semibold mb-1">File Export MB51 SAP (.xlsx / .xls / .csv)</label>
+                                            <input type="file" name="file_mb51" id="fileMb51" class="form-control form-control-sm" accept=".xlsx,.xls,.csv" required>
+                                        </div>
+                                        <div class="col-md-3">
+                                            <label class="form-label fs-12 fw-semibold mb-1">Arah Transaksi (Outbound / Inbound)</label>
+                                            <select name="direction_mode" id="mb51DirMode" class="form-select form-select-sm">
+                                                <option value="auto" selected>Auto dari Movement Type (6xx=Out, 1xx/5xx=In)</option>
+                                                <option value="outbound">Semua Outbound SMU</option>
+                                                <option value="inbound">Semua Inbound SMU</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2">
+                                            <div class="form-check mb-1">
+                                                <input class="form-check-input" type="checkbox" id="mb51ReplaceExisting" checked>
+                                                <label class="form-check-label fs-11" for="mb51ReplaceExisting">
+                                                    Timpa tanggal &amp; arah sama
+                                                </label>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-3 d-flex gap-2">
+                                            <button type="submit" class="btn btn-success btn-sm fw-semibold flex-fill" id="btnUploadMb51">
+                                                <i class="ri-upload-2-line me-1"></i> Upload MB51
+                                            </button>
+                                            <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" id="btnSyncMb51"
+                                                title="Hitung ulang Qty Pallet dari Master WFG &amp; sinkronkan ke WFG Throughput">
+                                                <i class="ri-refresh-line me-1"></i> Sync
+                                            </button>
+                                        </div>
+                                    </div>
+                                </form>
+                                <div class="fs-11 text-muted mt-2">
+                                    * Kolom SAP: <strong>Material</strong> (MID), <strong>Material Description</strong>, <strong>Qty</strong>,
+                                    <strong>Unit of Entry</strong> (UoM), <strong>Posting Date</strong>, <strong>Movement Type</strong>.
+                                    Qty Pallet otomatis dihitung: <code>ceil(Qty / Master Qty Box)</code> (full/receh tetap terhitung 1 pallet) dan langsung disum per tanggal ke <strong>WFG Throughput SMU</strong>.
+                                </div>
+                            </div>
+
+                            <!-- Ringkasan Harian Tersinkron -->
+                            <div class="mb-3">
+                                <div class="d-flex align-items-center justify-content-between mb-1">
+                                    <span class="fs-12 fw-bold text-dark"><i class="ri-calendar-todo-line text-primary me-1"></i> Ringkasan Harian MB51 SMU (Tersinkron ke WFG Throughput)</span>
+                                </div>
+                                <div class="table-responsive" style="max-height: 210px; overflow-y: auto;">
+                                    <table class="table table-bordered table-sm wr-table align-middle mb-0 fs-12">
+                                        <thead class="table-light" style="position: sticky; top: 0; z-index: 2;">
+                                            <tr>
+                                                <th>Posting Date</th>
+                                                <th class="text-end">Outbound SMU (Box)</th>
+                                                <th class="text-end">Outbound SMU (Pallet)</th>
+                                                <th class="text-end">Inbound SMU (Box)</th>
+                                                <th class="text-end">Inbound SMU (Pallet)</th>
+                                                <th class="text-center">Jml Baris</th>
+                                                <th class="text-center" style="width: 90px;">Hapus Tgl</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbodyMb51Summary"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Filter & Detail Data MB51 -->
+                            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <input type="date" id="mb51FilterFrom" class="form-control form-control-sm" style="width: 140px;" title="Dari Tanggal">
+                                    <span class="fs-12 text-muted">s/d</span>
+                                    <input type="date" id="mb51FilterTo" class="form-control form-control-sm" style="width: 140px;" title="Sampai Tanggal">
+                                    <select id="mb51FilterDir" class="form-select form-select-sm" style="width: 130px;">
+                                        <option value="">Semua Arah</option>
+                                        <option value="outbound">Outbound</option>
+                                        <option value="inbound">Inbound</option>
+                                    </select>
+                                    <input type="text" id="mb51Search" class="form-control form-control-sm" style="width: 200px;" placeholder="Cari MID / Deskripsi / Mvt...">
+                                    <button type="button" class="btn btn-sm btn-primary" id="btnFilterMb51">
+                                        <i class="ri-search-line"></i>
+                                    </button>
+                                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnResetMb51">Reset</button>
+                                </div>
+                                <div class="text-muted fs-12" id="mb51InfoText">Menampilkan 0 data</div>
+                            </div>
+
+                            <div class="table-responsive">
+                                <table class="table table-striped table-hover table-sm wr-table align-middle mb-0 fs-12">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th class="text-center" style="width: 45px;">No</th>
+                                            <th>Posting Date</th>
+                                            <th>MID</th>
+                                            <th>Material Description</th>
+                                            <th class="text-center">Mvt Type</th>
+                                            <th class="text-center">Arah</th>
+                                            <th class="text-end">Qty</th>
+                                            <th class="text-center">UoM</th>
+                                            <th class="text-end">Master Box/Plt</th>
+                                            <th class="text-end">Qty Pallet</th>
+                                            <th class="text-center" style="width: 70px;">Aksi</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tbodyMb51"></tbody>
+                                </table>
+                            </div>
+                            <ul class="pagination pagination-sm mt-2 mb-0 justify-content-end" id="pagesMb51"></ul>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -502,22 +617,12 @@
                                 <input type="number" step="0.01" min="0" name="qty_inbound_pallet"
                                     id="dInPal" class="form-control form-control-sm" placeholder="0" required>
                             </div>
-                            <div class="col-md-4">
-                                <label class="form-label fs-12 fw-semibold">Outbound SMU (Box)</label>
-                                <input type="number" step="0.01" min="0" name="outbound_smu_box"
-                                    id="dOutSmuBox" class="form-control form-control-sm" placeholder="0" value="0">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label fs-12 fw-semibold">Inbound SMU (Box)</label>
-                                <input type="number" step="0.01" min="0" name="inbound_smu_box"
-                                    id="dInSmuBox" class="form-control form-control-sm" placeholder="0" value="0">
-                            </div>
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="form-label fs-12 fw-semibold">Jml MP BAS</label>
                                 <input type="number" step="1" min="0" name="jml_mp_bas" id="dMpBas"
                                     class="form-control form-control-sm" placeholder="19" value="19">
                             </div>
-                            <div class="col-md-4">
+                            <div class="col-md-6">
                                 <label class="form-label fs-12 fw-semibold">Jml MP SMU</label>
                                 <input type="number" step="1" min="0" name="jml_mp_smu" id="dMpSmu"
                                     class="form-control form-control-sm" placeholder="8" value="8">
@@ -760,16 +865,6 @@
                                         class="text-danger">*</span></label>
                                 <input type="number" step="0.01" min="0" name="qty_inbound_pallet"
                                     id="editDInPal" class="form-control form-control-sm" required>
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fs-12 fw-semibold">Outbound SMU (Box)</label>
-                                <input type="number" step="0.01" min="0" name="outbound_smu_box"
-                                    id="editDOutSmuBox" class="form-control form-control-sm" value="0">
-                            </div>
-                            <div class="col-md-6">
-                                <label class="form-label fs-12 fw-semibold">Inbound SMU (Box)</label>
-                                <input type="number" step="0.01" min="0" name="inbound_smu_box"
-                                    id="editDInSmuBox" class="form-control form-control-sm" value="0">
                             </div>
                             <div class="col-md-6">
                                 <label class="form-label fs-12 fw-semibold">Jml MP BAS</label>
@@ -1377,8 +1472,6 @@
                 $('#editDOutPal').val(r.qty_outbound_pallet);
                 $('#editDInBox').val(r.qty_inbound_box);
                 $('#editDInPal').val(r.qty_inbound_pallet);
-                $('#editDOutSmuBox').val(r.outbound_smu_box ?? 0);
-                $('#editDInSmuBox').val(r.inbound_smu_box ?? 0);
                 $('#editDMpBas').val(Number(r.jml_mp_bas || 0) || Number(r.effective_mp_bas || 0));
                 $('#editDMpSmu').val(Number(r.jml_mp_smu || 0) || Number(r.effective_mp_smu || 0));
                 bootstrap.Modal.getOrCreateInstance(document.getElementById('modalEditDaily')).show();
@@ -1850,6 +1943,161 @@
                 loadMonthly(1);
             });
 
+            // ================= TAB 4: MB51 SMU =================
+            let mb51Page = 1;
+
+            function loadMb51Smu(page = 1) {
+                mb51Page = page;
+                $.get("{{ route('weekly-report.mb51_smu.list') }}", {
+                    page: page,
+                    date_from: $('#mb51FilterFrom').val(),
+                    date_to: $('#mb51FilterTo').val(),
+                    direction: $('#mb51FilterDir').val(),
+                    search: $('#mb51Search').val()
+                }, res => {
+                    // Summary harian
+                    const sumRows = res.daily_summary || [];
+                    const sumBody = $('#tbodyMb51Summary');
+                    if (!sumRows.length) {
+                        sumBody.html('<tr><td colspan="7" class="text-center text-muted py-3">Belum ada data MB51 SMU.</td></tr>');
+                    } else {
+                        sumBody.html(sumRows.map(s => `
+                            <tr>
+                                <td class="fw-semibold font-monospace">${fmtDate(s.posting_date)}</td>
+                                <td class="text-end fw-semibold text-primary">${fmt(s.outbound_box)}</td>
+                                <td class="text-end">${fmt(s.outbound_pallet)}</td>
+                                <td class="text-end fw-semibold text-success">${fmt(s.inbound_box)}</td>
+                                <td class="text-end">${fmt(s.inbound_pallet)}</td>
+                                <td class="text-center">${s.row_count}</td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-del-mb51-date" data-date="${esc(s.posting_date)}" title="Hapus tanggal ini">
+                                        <i class="ri-delete-bin-line"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `).join(''));
+                    }
+
+                    // Detail rows
+                    const tbody = $('#tbodyMb51');
+                    const rows = res.data || [];
+                    const pg = res.pagination || { current_page: 1, last_page: 1, per_page: 25, total: 0 };
+                    if (!rows.length) {
+                        tbody.html('<tr><td colspan="11" class="text-center text-muted py-4">Belum ada data MB51 SMU.</td></tr>');
+                        $('#mb51InfoText').text('Menampilkan 0 data');
+                        $('#pagesMb51').empty();
+                        return;
+                    }
+                    const offset = (pg.current_page - 1) * pg.per_page;
+                    tbody.html(rows.map((r, i) => {
+                        const dirBadge = r.direction === 'inbound'
+                            ? '<span class="badge bg-success-subtle text-success">Inbound</span>'
+                            : '<span class="badge bg-primary-subtle text-primary">Outbound</span>';
+                        const masterCell = r.qty_per_pallet > 0
+                            ? fmt(r.qty_per_pallet)
+                            : '<span class="text-danger fs-11" title="MID belum punya qty_box di Master WFG">0</span>';
+                        return `
+                            <tr>
+                                <td class="text-center text-muted">${offset + i + 1}</td>
+                                <td class="font-monospace">${fmtDate(r.posting_date)}</td>
+                                <td class="fw-semibold font-monospace">${esc(r.mid)}</td>
+                                <td>${esc(r.material_desc)}</td>
+                                <td class="text-center font-monospace">${esc(r.movement_type)}</td>
+                                <td class="text-center">${dirBadge}</td>
+                                <td class="text-end fw-semibold">${fmt(r.qty)}</td>
+                                <td class="text-center">${esc(r.uom)}</td>
+                                <td class="text-end">${masterCell}</td>
+                                <td class="text-end fw-bold text-dark">${fmt(r.qty_pallet)}</td>
+                                <td class="text-center">
+                                    <button type="button" class="btn btn-sm btn-outline-danger btn-del-mb51" data-id="${r.id}">
+                                        <i class="ri-delete-bin-line"></i>
+                                    </button>
+                                </td>
+                            </tr>
+                        `;
+                    }).join(''));
+                    $('#mb51InfoText').text(`Menampilkan ${pg.from ?? 1}–${pg.to ?? rows.length} dari ${pg.total} baris`);
+                    renderStandardPagination($('#pagesMb51'), pg, 'mb51-page');
+                });
+            }
+
+            $(document).on('click', '.mb51-page', function() {
+                const p = Number($(this).data('page'));
+                if (p > 0) loadMb51Smu(p);
+            });
+            $('#btnFilterMb51').on('click', () => loadMb51Smu(1));
+            $('#mb51FilterDir').on('change', () => loadMb51Smu(1));
+            $('#btnResetMb51').on('click', () => {
+                $('#mb51FilterFrom, #mb51FilterTo, #mb51Search').val('');
+                $('#mb51FilterDir').val('');
+                loadMb51Smu(1);
+            });
+
+            $('#formMb51Upload').on('submit', async function(e) {
+                e.preventDefault();
+                const btn = $('#btnUploadMb51');
+                const orig = btn.html();
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Mengupload...');
+                const fd = new FormData(this);
+                fd.set('replace_existing_dates', $('#mb51ReplaceExisting').is(':checked') ? '1' : '0');
+                try {
+                    const resp = await fetch("{{ route('weekly-report.mb51_smu.import') }}", {
+                        method: 'POST',
+                        headers: { 'X-CSRF-TOKEN': csrf, 'Accept': 'application/json' },
+                        body: fd
+                    });
+                    const res = await resp.json();
+                    if (!resp.ok || !res.status) throw new Error(res.message || 'Gagal mengimpor MB51.');
+                    $('#fileMb51').val('');
+                    Swal.fire({ icon: 'success', title: 'Berhasil', text: res.message, timer: 2000, showConfirmButton: false });
+                    loadMb51Smu(1);
+                    loadDaily(1);
+                    loadMonthly();
+                } catch (err) {
+                    Swal.fire('Gagal', err.message || 'Gagal mengimpor MB51.', 'error');
+                } finally {
+                    btn.prop('disabled', false).html(orig);
+                }
+            });
+
+            $('#btnSyncMb51').on('click', function() {
+                const btn = $(this);
+                btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Sync...');
+                $.post("{{ route('weekly-report.mb51_smu.sync') }}", { _token: csrf })
+                    .done(res => {
+                        Swal.fire({ icon: 'success', title: 'Tersinkron', text: res.message, timer: 1800, showConfirmButton: false });
+                        loadMb51Smu(mb51Page);
+                        loadDaily(dailyPage);
+                        loadMonthly();
+                    })
+                    .fail(xhr => Swal.fire('Gagal', xhr.responseJSON?.message || 'Gagal sinkronisasi.', 'error'))
+                    .always(() => btn.prop('disabled', false).html('<i class="ri-refresh-line me-1"></i> Sync'));
+            });
+
+            $(document).on('click', '.btn-del-mb51', function() {
+                const id = $(this).data('id');
+                Swal.fire({ title: 'Hapus baris MB51 SMU ini?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33' })
+                    .then(r => {
+                        if (r.isConfirmed) $.ajax({
+                            url: "{{ url('weekly-report/mb51-smu') }}/" + id,
+                            method: 'DELETE',
+                            headers: { 'X-CSRF-TOKEN': csrf },
+                            success: () => { loadMb51Smu(mb51Page); loadDaily(dailyPage); loadMonthly(); }
+                        });
+                    });
+            });
+
+            $(document).on('click', '.btn-del-mb51-date', function() {
+                const postingDate = $(this).data('date');
+                Swal.fire({ title: `Hapus semua MB51 SMU tanggal ${postingDate}?`, icon: 'warning', showCancelButton: true, confirmButtonColor: '#d33' })
+                    .then(r => {
+                        if (r.isConfirmed) $.post("{{ route('weekly-report.mb51_smu.delete_by_date') }}", {
+                            _token: csrf,
+                            posting_date: postingDate
+                        }).done(() => { loadMb51Smu(1); loadDaily(dailyPage); loadMonthly(); });
+                    });
+            });
+
             updateSortIcons('.daily-sort', dailySort);
             updateSortIcons('.monthly-sort', monthlySort);
             updateDailyYearLabel();
@@ -1858,6 +2106,7 @@
             loadDaily(1);
             loadMonthly();
             loadTargets();
+            loadMb51Smu(1);
         });
     </script>
 @endsection
