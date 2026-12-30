@@ -10,6 +10,10 @@
                     <div class="page-title-box d-sm-flex align-items-center justify-content-between">
                         <h4 class="mb-sm-0">Data Bongkar Muat</h4>
                         <div class="page-title-right d-flex gap-2">
+                            <a href="{{ route('wfg.bongkar_muat.download_blank_template') }}" target="_blank"
+                                class="btn btn-outline-danger">
+                                <i class="ri-file-pdf-line me-1"></i> Template Form Kosong
+                            </a>
                             <a href="{{ route('wfg.bongkar_muat.form') }}" class="btn btn-primary">
                                 <i class="ri-add-line me-1"></i> Form Muat
                             </a>

@@ -836,6 +836,17 @@ class WrmBongkarMuatController extends Controller
         return response()->json($materials);
     }
 
+    public function downloadBlankTemplate()
+    {
+        $pdf = Pdf::loadView('pdf.bongkar_blank_template', [
+            'warehouse' => 'WRM',
+            'formCode' => 'FRM/WRM/01/000/001-01',
+            'rowCount' => 18,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream('Template_Form_Bongkar_Kosong_WRM.pdf');
+    }
+
     public function download($id)
     {
         $order = WrmBongkarMuat::with(['details.material', 'forkliftDriver', 'checker', 'qcUser', 'verificator'])->findOrFail($id);

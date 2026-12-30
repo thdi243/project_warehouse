@@ -109,7 +109,7 @@
                 <td style="width: 22%; border-left: none;">: {{ $order->no_dokumen ?? '-' }}</td>
             </tr>
             <tr>
-                <td class="text-center fw-bold" style="font-size: 10.5px;">WAREHOUSE (WRM)</td>
+                <td class="text-center fw-bold" style="font-size: 10.5px;">WAREHOUSE</td>
                 <td style="border-right: none;">Rev.</td>
                 <td style="border-left: none;">: 00</td>
             </tr>
@@ -135,7 +135,7 @@
                         <tr>
                             <td width="115">No. SPB</td>
                             <td width="8">:</td>
-                            <td style="border: 1px solid #000; padding: 2px 5px; font-weight: bold;">
+                            <td class="fw-bold">
                                 {{ $order->no_spkb ?? '-' }}</td>
                         </tr>
                         @if ($order->no_ecp)
@@ -488,7 +488,7 @@
             </tr>
             <tr style="font-size: 8.5px;">
                 <td style="text-align: center;">
-                    {{ $order->qc_signer_name ?: ($order->qcUser->username ?? ($order->qcUser->nama_lengkap ?? ($order->qcUser->name ?? '-'))) }}<br>
+                    {{ $order->qc_signer_name ?: $order->qcUser->username ?? ($order->qcUser->nama_lengkap ?? ($order->qcUser->name ?? '-')) }}<br>
                     {{ $order->qc_approved_at ? \Carbon\Carbon::parse($order->qc_approved_at)->format('d/m/Y H:i:s') : '-' }}
                 </td>
                 <td style="text-align: center;">

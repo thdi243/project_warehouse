@@ -136,7 +136,7 @@
                         <tr>
                             <td width="110">No. SPB</td>
                             <td width="8">:</td>
-                            <td style="border: 1px solid #000; padding: 2px 5px; font-weight: bold;">
+                            <td class="fw-bold">
                                 {{ $order->no_spkb ?? '-' }}</td>
                         </tr>
                         @if ($order->no_ecp)

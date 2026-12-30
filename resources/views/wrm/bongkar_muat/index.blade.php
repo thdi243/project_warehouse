@@ -14,6 +14,10 @@
                                 FRM/WRM/01/000/001-01)</small>
                         </div>
                         <div class="page-title-right d-flex gap-2">
+                            <a href="{{ route('wrm.bongkar_muat.download_blank_template') }}" target="_blank"
+                                class="btn btn-outline-danger">
+                                <i class="ri-file-pdf-line me-1"></i> Template Form Kosong
+                            </a>
                             <a href="{{ route('wrm.bongkar_muat.form') }}" class="btn btn-warning text-dark fw-semibold">
                                 <i class="ri-add-line me-1"></i> Form Bongkar WRM
                             </a>

@@ -762,6 +762,7 @@ Route::middleware('auth')->group(function () {
                 Route::post('/validate/{id}', [BongkarMuatController::class, 'validateOrder'])->name('wfg.bongkar_muat.validate');
                 Route::get('/scan', [BongkarMuatController::class, 'scanBarcode'])->name('wfg.bongkar_muat.scan');
                 Route::get('/search-materials', [BongkarMuatController::class, 'searchMaterials'])->name('wfg.bongkar_muat.search_materials');
+                Route::get('/download-blank-template', [BongkarMuatController::class, 'downloadBlankTemplate'])->name('wfg.bongkar_muat.download_blank_template');
                 Route::get('/download/{id}', [BongkarMuatController::class, 'download'])->name('wfg.bongkar_muat.download');
                 Route::post('/store-item/{id}', [BongkarMuatController::class, 'storeItem'])->name('wfg.bongkar_muat.store_item');
                 Route::put('/update-item/{id}', [BongkarMuatController::class, 'updateItem'])->name('wfg.bongkar_muat.update_item');
@@ -911,6 +912,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/approve-driver/{id}', [WpmBongkarMuatController::class, 'approveDriver'])->name('bongkar_muat.approve_driver');
             Route::post('/validate/{id}', [WpmBongkarMuatController::class, 'validateOrder'])->name('bongkar_muat.validate');
             Route::get('/search-materials', [WpmBongkarMuatController::class, 'searchMaterials'])->name('bongkar_muat.search_materials');
+            Route::get('/download-blank-template', [WpmBongkarMuatController::class, 'downloadBlankTemplate'])->name('bongkar_muat.download_blank_template');
             Route::get('/download/{id}', [WpmBongkarMuatController::class, 'download'])->name('bongkar_muat.download');
             Route::put('/update/{id}', [WpmBongkarMuatController::class, 'update'])->name('bongkar_muat.update');
             Route::delete('/{id}', [WpmBongkarMuatController::class, 'destroy'])->name('bongkar_muat.destroy');
@@ -936,6 +938,7 @@ Route::middleware('auth')->group(function () {
             Route::post('/approve-driver/{id}', [WrmBongkarMuatController::class, 'approveDriver'])->name('bongkar_muat.approve_driver');
             Route::post('/validate/{id}', [WrmBongkarMuatController::class, 'validateOrder'])->name('bongkar_muat.validate');
             Route::get('/search-materials', [WrmBongkarMuatController::class, 'searchMaterials'])->name('bongkar_muat.search_materials');
+            Route::get('/download-blank-template', [WrmBongkarMuatController::class, 'downloadBlankTemplate'])->name('bongkar_muat.download_blank_template');
             Route::get('/download/{id}', [WrmBongkarMuatController::class, 'download'])->name('bongkar_muat.download');
             Route::put('/update/{id}', [WrmBongkarMuatController::class, 'update'])->name('bongkar_muat.update');
             Route::delete('/{id}', [WrmBongkarMuatController::class, 'destroy'])->name('bongkar_muat.destroy');

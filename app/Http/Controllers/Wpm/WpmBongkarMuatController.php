@@ -818,6 +818,17 @@ class WpmBongkarMuatController extends Controller
         return response()->json($materials);
     }
 
+    public function downloadBlankTemplate()
+    {
+        $pdf = Pdf::loadView('pdf.bongkar_blank_template', [
+            'warehouse' => 'WPM',
+            'formCode' => 'FRM/WPM/01/000/004-01',
+            'rowCount' => 18,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream('Template_Form_Bongkar_Kosong_WPM.pdf');
+    }
+
     public function download($id)
     {
         $order = WpmBongkarMuat::with(['details.material', 'forkliftDriver', 'checker', 'qcUser', 'verificator'])->findOrFail($id);

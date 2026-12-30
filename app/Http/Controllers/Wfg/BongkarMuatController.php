@@ -1596,6 +1596,17 @@ class BongkarMuatController extends Controller
         return response()->json(['status' => false, 'message' => 'Cannot delete Bongkar Muat with status ' . $order->status], 403);
     }
 
+    public function downloadBlankTemplate()
+    {
+        $pdf = Pdf::loadView('pdf.bongkar_blank_template', [
+            'warehouse' => 'WFG',
+            'formCode' => 'FRM/WFG/01/000/004-01',
+            'rowCount' => 18,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->stream('Template_Form_Bongkar_Kosong_WFG.pdf');
+    }
+
     public function download($id)
     {
         $order = BongkarMuat::with([
