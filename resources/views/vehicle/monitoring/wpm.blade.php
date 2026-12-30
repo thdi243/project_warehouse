@@ -17,13 +17,15 @@
         auth()->user()->hasRole('admin') ||
         auth()->user()->hasPermission('super-admin') ||
         (bool) (auth()->user()->is_admin ?? false) ||
-        auth()->user()->hasAnyPermission([
-            'vms-admin-smu',
-            'vms-admin-wfg',
-            'vms-admin-wpm-wrm',
-            'vms-admin-wpm',
-            'vms-admin-wrm',
-        ]);
+        auth()
+            ->user()
+            ->hasAnyPermission([
+                'vms-admin-smu',
+                'vms-admin-wfg',
+                'vms-admin-wpm-wrm',
+                'vms-admin-wpm',
+                'vms-admin-wrm',
+            ]);
 @endphp
 
 @section('styles')
@@ -96,7 +98,8 @@
                             <div class="vehicle-table-controls">
                                 @if ($canSyncQueue)
                                     <button type="button" class="btn btn-info btn-sm fw-semibold shadow-sm text-nowrap"
-                                        id="btnSyncAntrian" title="Sinkronkan ulang nomor antrian WPM aktif secara berurutan (ASC)">
+                                        id="btnSyncAntrian"
+                                        title="Sinkronkan ulang nomor antrian WPM aktif secara berurutan (ASC)">
                                         <i class="ri-refresh-line me-1 align-middle"></i> Sync Antrian
                                     </button>
                                 @endif
@@ -106,7 +109,8 @@
                                 </button>
                                 <div class="vehicle-search-wrap">
                                     <div class="input-group input-group-sm">
-                                        <span class="input-group-text bg-light text-muted"><i class="ri-search-line"></i></span>
+                                        <span class="input-group-text bg-light text-muted"><i
+                                                class="ri-search-line"></i></span>
                                         <input type="text" class="form-control" id="search_table"
                                             placeholder="Cari No. Polisi / Vendor / SPB...">
                                     </div>
@@ -168,7 +172,9 @@
                     </div>
                     <div class="d-flex align-items-center gap-2">
                         @if ($canUpdateForeman)
-                            <button type="button" class="btn btn-outline-warning btn-sm px-2 btn-edit-ajax btn-edit-from-detail" title="Edit Data Transaksi">
+                            <button type="button"
+                                class="btn btn-outline-warning btn-sm px-2 btn-edit-ajax btn-edit-from-detail"
+                                title="Edit Data Transaksi">
                                 <i class="ri-edit-line me-1"></i> Edit Data
                             </button>
                         @endif
@@ -273,11 +279,13 @@
                 </div>
                 <div class="modal-footer border-0 bg-light py-2 d-flex justify-content-between">
                     <div class="d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-soft-danger px-3" id="btnReportWrongDataFromDetail" data-id="" title="Lapor kesalahan data kendaraan ini ke Timbangan">
+                        <button type="button" class="btn btn-soft-danger px-3" id="btnReportWrongDataFromDetail"
+                            data-id="" title="Lapor kesalahan data kendaraan ini ke Timbangan">
                             <i class="ri-error-warning-line me-1"></i> Lapor Salah Data
                         </button>
                         @if ($canUpdateForeman)
-                            <button type="button" class="btn btn-warning px-3 btn-edit-ajax btn-edit-from-detail" id="btnEditFromDetail" data-id="" title="Edit Data Transaksi">
+                            <button type="button" class="btn btn-warning px-3 btn-edit-ajax btn-edit-from-detail"
+                                id="btnEditFromDetail" data-id="" title="Edit Data Transaksi">
                                 <i class="ri-edit-line me-1"></i> Edit Data Transaksi
                             </button>
                         @endif
@@ -344,7 +352,8 @@
                         const noEcp = (tx.no_ecp || '').toLowerCase();
                         const item = (tx.item_name || '').toLowerCase();
                         return noPol.includes(searchQuery) || vendor.includes(searchQuery) ||
-                            noSpb.includes(searchQuery) || noEcp.includes(searchQuery) || item.includes(searchQuery);
+                            noSpb.includes(searchQuery) || noEcp.includes(searchQuery) || item.includes(
+                                searchQuery);
                     });
                 }
 
@@ -513,7 +522,8 @@
                                       style="cursor: pointer;" 
                                       title="Klik untuk melihat rincian detail kendaraan & aktivitas">
                                     <i class="ri-truck-line me-1"></i><strong>${tx.no_pol}</strong>
-                                </span>
+                                </span><br>
+                                <strong>${qcBadge}</strong>
                             </td>
                             <td>
                                 <strong>${tx.vendor || '-'}</strong><br>
@@ -807,7 +817,8 @@
 
             // Push WA ke Supir Click Handler
             $(document).on('click', '.btn-push-wa', function() {
-                if ($(this).is(':disabled') || String($(this).data('qc') || '').toLowerCase() === 'rejected') {
+                if ($(this).is(':disabled') || String($(this).data('qc') || '').toLowerCase() ===
+                    'rejected') {
                     return;
                 }
                 const id = $(this).data('id');
@@ -921,7 +932,7 @@
                 const actionLabel = isBongkar ? 'Bongkar' : 'Muat';
                 $('#dtJenis').html(
                     `<span class="badge bg-soft-${isBongkar ? 'primary' : 'success'} text-${isBongkar ? 'primary' : 'success'} text-capitalize">${actionLabel} (${tx.jenis || 'Packaging'})</span> <span class="badge bg-soft-warning text-dark">Area WPM</span>`
-                    );
+                );
                 $('#dtItem').text(tx.item_name || '-');
                 $('#dtNoSpb').text(tx.no_spb || '-');
                 $('#dtQtySpb').text(tx.qty_spb || '-');
@@ -931,11 +942,11 @@
                 if (!isProcess) {
                     $('#dtStatusBadge').html(
                         `<span class="badge bg-soft-warning text-warning fs-13 px-2 py-1"><i class="ri-time-line me-1"></i>Menunggu ${actionLabel}</span>`
-                        );
+                    );
                 } else {
                     $('#dtStatusBadge').html(
                         `<span class="badge bg-soft-info text-info fs-13 px-2 py-1"><i class="ri-loader-4-line ri-spin me-1"></i>Proses ${actionLabel}</span>`
-                        );
+                    );
                 }
 
                 // QC Status
@@ -944,17 +955,17 @@
                         tx.qc_status === 'rejected' ? 'danger' : 'warning');
                     $('#dtQcBadge').html(
                         `<span class="badge bg-soft-${qcColor} text-${qcColor} fs-13 px-2 py-1 text-uppercase">${tx.qc_status}</span>`
-                        );
+                    );
                 } else {
                     $('#dtQcBadge').html(
                         `<span class="badge bg-soft-secondary text-secondary fs-13 px-2 py-1">N/A</span>`
-                        );
+                    );
                 }
 
                 // Target SLoc
                 $('#dtSlocBadge').html(
                     `<span class="badge bg-soft-info text-info">${tx.sloc || tx.target_sloc || 'C001 (WPM)'}</span>`
-                    );
+                );
 
                 // Timelines
                 $('#dtTimeArrival').text(tx.arrival_time || '-');
@@ -967,7 +978,7 @@
                     const diff = Math.max(0, nowTs - (tx.arrival_timestamp || nowTs));
                     $('#dtLiveDuration').html(
                         `<span class="badge bg-soft-secondary text-secondary fs-13 px-2 py-1">${formatDuration(diff)}</span> <span class="text-muted">(Tunggu ${actionLabel})</span>`
-                        );
+                    );
                     $('#dtDurationBreakdown').text('');
                 } else {
                     const startTs = tx.start_loading_timestamp || tx.arrival_timestamp || nowTs;
@@ -976,7 +987,7 @@
                         .start_loading_timestamp - tx.arrival_timestamp) : 0;
                     $('#dtLiveDuration').html(
                         `<span class="badge bg-soft-info text-info fs-13 px-2 py-1">${formatDuration(diff)}</span> <span class="text-info fw-medium">(Durasi ${actionLabel})</span>`
-                        );
+                    );
                     $('#dtDurationBreakdown').text(waitSec > 0 ?
                         `Durasi Tunggu sebelumnya: ${formatDuration(waitSec)}` : '');
                 }
@@ -1001,7 +1012,8 @@
                     if (!result.isConfirmed) return;
 
                     const originalHtml = $btn.html();
-                    $btn.prop('disabled', true).html('<i class="ri-loader-4-line ri-spin me-1 align-middle"></i> Syncing...');
+                    $btn.prop('disabled', true).html(
+                        '<i class="ri-loader-4-line ri-spin me-1 align-middle"></i> Syncing...');
 
                     $.ajax({
                         url: "{{ route('vehicle.monitoring.sync_queue') }}",
@@ -1011,11 +1023,13 @@
                             area: 'wpm'
                         },
                         success: function(response) {
-                            Swal.fire('Berhasil!', response.message || 'Antrian berhasil disinkronkan.', 'success');
+                            Swal.fire('Berhasil!', response.message ||
+                                'Antrian berhasil disinkronkan.', 'success');
                             loadWpmData();
                         },
                         error: function(xhr) {
-                            Swal.fire('Error!', xhr.responseJSON?.message || 'Gagal melakukan sync antrian.', 'error');
+                            Swal.fire('Error!', xhr.responseJSON?.message ||
+                                'Gagal melakukan sync antrian.', 'error');
                         },
                         complete: function() {
                             $btn.prop('disabled', false).html(originalHtml);
