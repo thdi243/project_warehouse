@@ -248,7 +248,7 @@ class WpmKempuController extends Controller
                 if (!$isFromPas && !$isOldKempuInitialAllowed) {
                     if ($hasSupervisiAuth) {
                         $isSupervisi = true;
-                    } elseif ($isPasReceived && ($isOldKempu || $reusedCount > 0)) {
+                    } elseif ($isPasReceived) {
                         // Tetap izinkan terima dari PAS_TRANSFER_IN_FROM_BAS jika PAS belum scan Transfer Out
                         $isSupervisi = false;
                     } else {
@@ -258,12 +258,6 @@ class WpmKempuController extends Controller
                             'message' => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to BAS oleh Tim PAS.",
                         ];
                     }
-                } elseif (!$isOldKempu && $reusedCount <= 0 && !$hasSupervisiAuth) {
-                    $flowMsg = MasterKempuModel::getNextRequiredStepMessage($currentStatus, $currentLocation);
-                    return [
-                        'valid'   => false,
-                        'message' => $flowMsg ?? "Flow Salah! Kempu belum scan Transfer Out to Produksi oleh Tim WPM.",
-                    ];
                 }
                 break;
 
@@ -388,16 +382,8 @@ class WpmKempuController extends Controller
         $canEditReused = self::canEditReused();
         $flowValidation = self::validateStatusFlow($kempu, $cardKey);
 
-        // Aturan Siklus Reused di WPM (berlaku untuk Transfer Out To Produksi dan Transfer In From PAS):
-        // - Kempu Baru (format YYMMDD / 10 digit): Siklus baru, TIDAK PERLU registrasi reused ($hasReused = true).
-        // - Kempu Lama: Jika reused masih 0, MUNCULKAN peringatan / wajib registrasi reused ($hasReused = false).
-        if (!$isOldKempu) {
-            // Kempu Baru (format YYMMDD) -> Siklus baru, tidak perlu registrasi reused
-            $hasReused = true;
-        } else {
-            // Kempu Lama -> Jika masih 0, wajib registrasi reused oleh otoritator
-            $hasReused = $reusedCount > 0;
-        }
+        // Nilai reused 0 diperbolehkan langsung lanjut transaksi (Transfer Out maupun Transfer In)
+        $hasReused = true;
 
         $isManual = $request->boolean('is_manual') || $request->input('input_type') === 'manual';
         if ($isManual) {
@@ -522,38 +508,25 @@ class WpmKempuController extends Controller
             ], 422);
         }
 
-        $isOldKempu    = MasterKempuModel::isOldKempu($kempu->id_kempu);
         $currentReused = (int)($kempu->main?->reused_count ?? 0);
 
-        // Validasi Siklus Reused di WPM:
-        // Kempu LAMA jika reused masih 0x wajib registrasi reused terlebih dahulu oleh user yang berwenang.
-        // Kempu baru (YYMMDD) TIDAK mewajibkan registrasi reused.
-        if ($isOldKempu && $currentReused <= 0) {
-            // Cek apakah ada input nilai reused baru
-            if ($newReusedCount !== null && $newReusedCount !== '') {
-                // Wajib memiliki hak otorisasi
-                if (!self::canEditReused()) {
-                    return response()->json([
-                        'status'  => false,
-                        'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk menetapkan siklus Reused kempu lama. Harap hubungi Foreman / Supervisor.',
-                    ], 403);
-                }
-
-                if (!is_numeric($newReusedCount) || $newReusedCount < 1 || $newReusedCount > 21) {
-                    return response()->json([
-                        'status'  => false,
-                        'message' => 'Nilai siklus Reused harus berupa angka antara 1 sampai 21x.',
-                    ], 422);
-                }
-
-                $currentReused = (int)$newReusedCount;
-            } else {
-                // Kempu lama belum punya reused dan tidak diisi nilai reused
+        // Nilai reused 0 diperbolehkan langsung lanjut transaksi; jika ada input manual dari user berwenang, simpan nilainya.
+        if ($newReusedCount !== null && $newReusedCount !== '') {
+            if (!self::canEditReused()) {
                 return response()->json([
                     'status'  => false,
-                    'message' => 'Kempu lama belum memiliki data siklus Reused. Silakan input nilai Reused fisik terlebih dahulu oleh user yang berwenang.',
+                    'message' => 'Akses ditolak: Anda tidak memiliki wewenang untuk menetapkan siklus Reused. Harap hubungi Foreman / Supervisor.',
+                ], 403);
+            }
+
+            if (!is_numeric($newReusedCount) || $newReusedCount < 0 || $newReusedCount > 21) {
+                return response()->json([
+                    'status'  => false,
+                    'message' => 'Nilai siklus Reused harus berupa angka antara 0 sampai 21x.',
                 ], 422);
             }
+
+            $currentReused = (int)$newReusedCount;
         }
 
         $hasBarcode     = filter_var($request->input('has_barcode', true), FILTER_VALIDATE_BOOLEAN);

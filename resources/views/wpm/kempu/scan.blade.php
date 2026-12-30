@@ -1127,7 +1127,7 @@
                         btn.prop('disabled', false).html('<i class="ri-check-line"></i>');
                         if (res.status) {
                             currentKempu.reused_count = newCount;
-                            currentKempu.has_reused = (newCount > 0);
+                            currentKempu.has_reused = true;
 
                             $('#modalKempuReused').text(
                                 `${newCount} / ${currentKempu.max_reused}x`);
