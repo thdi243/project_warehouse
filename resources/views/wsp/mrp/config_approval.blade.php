@@ -9,8 +9,19 @@
             min-height: 38px;
             padding: 4px 10px;
             font-size: 13.5px;
-            border-color: #ced4da;
+            border-color: var(--vz-border-color, #ced4da) !important;
             border-radius: 6px;
+            box-shadow: none !important;
+        }
+
+        .select2-container--bootstrap-5.select2-container--focus .select2-selection,
+        .select2-container--bootstrap-5.select2-container--open .select2-selection,
+        .select2-container--bootstrap-5 .select2-dropdown,
+        .select2-container--bootstrap-5 .select2-search__field,
+        .select2-container--bootstrap-5 .select2-search__field:focus {
+            border-color: var(--vz-border-color, #ced4da) !important;
+            box-shadow: none !important;
+            outline: none !important;
         }
 
         .select2-container--bootstrap-5 .select2-selection--single .select2-selection__rendered {
@@ -244,15 +255,11 @@
                             </label>
                             <select name="approver_id" id="cfgApproverId" class="form-select" required>
                                 <option value="">-- Ketik untuk mencari user / approver --</option>
-                                @foreach ($users->groupBy('departemen') as $deptName => $deptUsers)
-                                    <optgroup>
-                                        @foreach ($deptUsers as $u)
-                                            <option value="{{ $u->id }}" data-dept="{{ $u->departemen }}"
-                                                data-bagian="{{ $u->bagian }}">
-                                                {{ $u->nama_lengkap ?: $u->username }}
-                                            </option>
-                                        @endforeach
-                                    </optgroup>
+                                @foreach ($users->sortBy(fn($u) => strtolower($u->nama_lengkap ?: $u->username)) as $u)
+                                    <option value="{{ $u->id }}" data-dept="{{ $u->departemen }}"
+                                        data-bagian="{{ $u->bagian }}">
+                                        {{ $u->nama_lengkap ?: $u->username }}
+                                    </option>
                                 @endforeach
                             </select>
                             <small class="text-muted" style="font-size: 11px;">
