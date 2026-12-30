@@ -1948,6 +1948,7 @@
             });
 
             // ================= TAB 4: MB51 SMU =================
+            const csrf = "{{ csrf_token() }}";
             let mb51Page = 1;
 
             function loadMb51Smu(page = 1) {
