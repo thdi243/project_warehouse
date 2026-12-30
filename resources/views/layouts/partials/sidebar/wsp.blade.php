@@ -66,6 +66,7 @@
                         </a>
                     </li>
                 @endcan
+
                 @can('permission', 'wsp-incoming')
                     <li class="nav-item">
                         <a href="{{ route('stock.move.incoming.index') }}"
@@ -82,6 +83,80 @@
                         </a>
                     </li>
                 @endcan
+
+                {{-- MRP Sparepart WSP --}}
+                @can('permission', 'wsp-mrp-menu')
+                    <li class="nav-item">
+                        <a href="#sidebarWSPMrp" data-bs-toggle="collapse" role="button"
+                            class="nav-link {{ request()->routeIs('stock.mrp.*') ? '' : 'collapsed' }}"
+                            aria-expanded="{{ request()->routeIs('stock.mrp.*') ? 'true' : 'false' }}"
+                            aria-controls="sidebarWSPMrp">
+                            <i class="bx bx-git-commit fs-12"></i> MRP Sparepart
+                        </a>
+                        <div class="collapse menu-dropdown {{ request()->routeIs('stock.mrp.*') ? 'show' : '' }}"
+                            id="sidebarWSPMrp">
+                            <ul class="nav nav-sm flex-column">
+                                @can('permission', 'wsp-mrp-master')
+                                    <li class="nav-item">
+                                        <a href="{{ route('stock.mrp.master') }}"
+                                            class="nav-link {{ request()->routeIs('stock.mrp.master') ? 'active' : '' }}">
+                                            <i class="bx bx-git-commit fs-12"></i> Master MRP
+                                        </a>
+                                    </li>
+                                @endcan
+                                @can('permission', 'wsp-mrp-request')
+                                    <li class="nav-item">
+                                        <a href="{{ route('stock.mrp.request') }}"
+                                            class="nav-link {{ request()->routeIs('stock.mrp.request') && !request()->routeIs('stock.mrp.request.history') ? 'active' : '' }}">
+                                            <i class="bx bx-git-commit fs-12"></i> Pengajuan MRP
+                                        </a>
+                                    </li>
+                                @endcan
+                                @can('permission', 'wsp-mrp-history')
+                                    <li class="nav-item">
+                                        <a href="{{ route('stock.mrp.request.history') }}"
+                                            class="nav-link {{ request()->routeIs('stock.mrp.request.history') ? 'active' : '' }}">
+                                            <i class="bx bx-git-commit fs-12"></i> Riwayat Pengajuan MRP
+                                        </a>
+                                    </li>
+                                @endcan
+                                @can('permission', 'wsp-mrp-approval')
+                                    <li class="nav-item">
+                                        <a href="{{ route('stock.mrp.approval') }}"
+                                            class="nav-link {{ request()->routeIs('stock.mrp.approval') ? 'active' : '' }}">
+                                            <i class="bx bx-git-commit fs-12"></i> Approval MRP
+                                        </a>
+                                    </li>
+                                @endcan
+                                @can('permission', 'wsp-mrp-execution')
+                                    <li class="nav-item">
+                                        <a href="{{ route('stock.mrp.wsp-execution') }}"
+                                            class="nav-link {{ request()->routeIs('stock.mrp.wsp-execution') ? 'active' : '' }}">
+                                            <i class="bx bx-git-commit fs-12"></i> Eksekusi SAP (WSP)
+                                        </a>
+                                    </li>
+                                @endcan
+                                @can('permission', 'wsp-mrp-monthly')
+                                    <li class="nav-item">
+                                        <a href="{{ route('stock.mrp.monthly') }}"
+                                            class="nav-link {{ request()->routeIs('stock.mrp.monthly') ? 'active' : '' }}">
+                                            <i class="bx bx-git-commit fs-12"></i> PR & Reservasi 3 Bulan
+                                        </a>
+                                    </li>
+                                @endcan
+                                @can('permission', 'only-admin')
+                                    <li class="nav-item">
+                                        <a href="{{ route('stock.mrp.config') }}"
+                                            class="nav-link {{ request()->routeIs('stock.mrp.config') ? 'active' : '' }}">
+                                            <i class="bx bx-git-commit fs-12"></i> Matrix Approval
+                                        </a>
+                                    </li>
+                                @endcan
+                            </ul>
+                        </div>
+                    </li>
+                @endcan
+
                 @can('permission', 'stock-opname-wsp')
                     <li class="nav-item">
                         <a href="#sidebarWSPSo" data-bs-toggle="collapse" role="button"

@@ -546,6 +546,7 @@ Route::middleware('auth')->group(function () {
             Route::get('/monthly', [WspMrpController::class, 'monthlyIndex'])->name('stock.mrp.monthly');
             Route::get('/monthly/data', [WspMrpController::class, 'getMonthlyData'])->name('stock.mrp.monthly.data');
             Route::post('/monthly/store', [WspMrpController::class, 'storeMonthlyRecord'])->name('stock.mrp.monthly.store');
+            Route::get('/monthly/need-review-items', [WspMrpController::class, 'getNeedReviewItems'])->name('stock.mrp.monthly.need-review-items');
             Route::post('/monthly/send-email', [WspMrpController::class, 'sendNeedReviewEmail'])->name('stock.mrp.monthly.send-email');
 
             // Reservasi 3 Bulan (Gambar 2)
