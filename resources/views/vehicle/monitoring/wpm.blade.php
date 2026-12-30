@@ -136,8 +136,7 @@
                                             <th>Vendor</th>
                                             <th>No. ECP</th>
                                             @if ($canAdminWpm)
-                                                <th>Item</th>
-                                                <th>No. SPB / Qty</th>
+                                                <th>Item / No. SPB / Qty</th>
                                                 <th>Status Aktivitas</th>
                                                 <th>Durasi Aktivitas</th>
                                             @endif
@@ -497,12 +496,11 @@
                         let detailsHtml = '';
                         if (canAdminWpm) {
                             detailsHtml = `
-                                <td>${tx.item_name}</td>
                                 <td>
+                                    <strong>${tx.item_name}</strong><br>
                                     <strong>${tx.no_spb}</strong><br>
                                     <small class="text-muted">${tx.qty_spb}</small>
                                 </td>
-                                <td>${statusBadge}</td>
                                 <td>${durasiHtml}</td>
                             `;
                         }
