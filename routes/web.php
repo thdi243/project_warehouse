@@ -321,6 +321,7 @@ Route::middleware('auth')->group(function () {
 
                 // Tab 4: MB51 SMU (SAP Export Upload -> Summary to WFG Throughput SMU)
                 Route::get('/mb51-smu/list', [WeeklyReportController::class, 'mb51SmuList'])->name('weekly-report.mb51_smu.list');
+                Route::get('/mb51-smu/template', [WeeklyReportController::class, 'mb51SmuDownloadTemplate'])->name('weekly-report.mb51_smu.template');
                 Route::post('/mb51-smu/import', [WeeklyReportController::class, 'mb51SmuImportExcel'])->name('weekly-report.mb51_smu.import');
                 Route::post('/mb51-smu/sync', [WeeklyReportController::class, 'mb51SmuSyncToDaily'])->name('weekly-report.mb51_smu.sync');
                 Route::delete('/mb51-smu/{id}', [WeeklyReportController::class, 'mb51SmuDestroy'])->name('weekly-report.mb51_smu.destroy');

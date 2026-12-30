@@ -1280,6 +1280,78 @@ class WeeklyReportController extends Controller
         return response()->json(['status' => true, 'message' => "Seluruh data MB51 SMU tanggal {$dateStr} berhasil dihapus & disinkronkan."]);
     }
 
+    public function mb51SmuDownloadTemplate()
+    {
+        $spreadsheet = new Spreadsheet();
+        $sheet       = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('MB51_SMU');
+
+        $headers = [
+            'A1' => 'Material',
+            'B1' => 'Material Description',
+            'C1' => 'Qty',
+            'D1' => 'Unit of Entry',
+            'E1' => 'Posting Date',
+            'F1' => 'Movement Type',
+        ];
+        foreach ($headers as $cell => $text) {
+            $sheet->setCellValue($cell, $text);
+        }
+
+        $cDate = $sheet->getComment('E1');
+        $cDate->setAuthor('System');
+        $cDate->getText()->createTextRun("Format: DD/MM/YYYY\nContoh: 01/05/2025");
+        $cDate->setWidth('160pt');
+        $cDate->setHeight('40pt');
+
+        $cMvt = $sheet->getComment('F1');
+        $cMvt->setAuthor('System');
+        $cMvt->getText()->createTextRun("601 = Outbound SMU\n101 = Inbound SMU");
+        $cMvt->setWidth('150pt');
+        $cMvt->setHeight('40pt');
+
+        $sheet->getStyle('A1:F1')->applyFromArray([
+            'font'      => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill'      => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => '15803D']],
+            'alignment' => ['horizontal' => Alignment::HORIZONTAL_CENTER, 'vertical' => Alignment::VERTICAL_CENTER],
+            'borders'   => ['allBorders' => ['borderStyle' => Border::BORDER_THIN, 'color' => ['rgb' => 'CCCCCC']]],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(24);
+
+        $samples = [
+            ['20053', 'TEA JUS APEL SCT 8GR', 34, 'BOX', '01/05/2025', '601'],
+            ['20152', 'KOPI TOP TORAJA MURNI PACK 24X158GR', 13, 'BOX', '01/05/2025', '601'],
+            ['20152', 'KOPI TOP TORAJA MURNI PACK 24X158GR', 91, 'BOX', '01/05/2025', '601'],
+            ['20181', 'SEDAAP MIE TASTY BAKMI AYAM BAG 129GR', 14, 'BOX', '01/05/2025', '601'],
+        ];
+
+        $rowNum = 2;
+        foreach ($samples as $s) {
+            $sheet->setCellValueExplicit("A{$rowNum}", $s[0], DataType::TYPE_STRING);
+            $sheet->setCellValue("B{$rowNum}", $s[1]);
+            $sheet->setCellValue("C{$rowNum}", $s[2]);
+            $sheet->setCellValue("D{$rowNum}", $s[3]);
+            $sheet->setCellValueExplicit("E{$rowNum}", $s[4], DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("F{$rowNum}", $s[5], DataType::TYPE_STRING);
+            $rowNum++;
+        }
+
+        $sheet->getStyle('A2:A500')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+        $sheet->getStyle('C2:C500')->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle('E2:F500')->getNumberFormat()->setFormatCode(NumberFormat::FORMAT_TEXT);
+
+        foreach (range('A', 'F') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        return response()->streamDownload(function () use ($spreadsheet) {
+            $writer = new Xlsx($spreadsheet);
+            $writer->save('php://output');
+        }, 'Template_MB51_SMU.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
     private function buildWfgMasterMap(): array
     {
         $map = [];

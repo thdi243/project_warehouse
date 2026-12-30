@@ -484,13 +484,17 @@
                                                 </label>
                                             </div>
                                         </div>
-                                        <div class="col-md-3 d-flex gap-2">
+                                        <div class="col-md-3 d-flex flex-wrap gap-1">
+                                            <a href="{{ route('weekly-report.mb51_smu.template') }}" class="btn btn-outline-success btn-sm fw-semibold"
+                                                title="Download Template Excel MB51 SMU">
+                                                <i class="ri-download-2-line me-1"></i> Template
+                                            </a>
                                             <button type="submit" class="btn btn-success btn-sm fw-semibold flex-fill" id="btnUploadMb51">
-                                                <i class="ri-upload-2-line me-1"></i> Upload MB51
+                                                <i class="ri-upload-2-line me-1"></i> Upload
                                             </button>
                                             <button type="button" class="btn btn-outline-primary btn-sm fw-semibold" id="btnSyncMb51"
                                                 title="Hitung ulang Qty Pallet dari Master WFG &amp; sinkronkan ke WFG Throughput">
-                                                <i class="ri-refresh-line me-1"></i> Sync
+                                                <i class="ri-refresh-line"></i> Sync
                                             </button>
                                         </div>
                                     </div>
