@@ -3,6 +3,22 @@
 @section('title', '| Laporan History Kendaraan')
 
 @section('content')
+    <!-- Fullscreen Export Loading Overlay -->
+    <div id="exportLoadingOverlay" class="d-none"
+        style="position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(2px);">
+        <div class="d-flex align-items-center justify-content-center h-100 px-3">
+            <div class="card border-0 shadow-lg text-center p-4" style="max-width: 360px; width: 100%; border-radius: 14px;">
+                <div class="mb-3">
+                    <div class="spinner-border text-success" role="status" style="width: 3rem; height: 3rem;">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+                <h6 class="fw-bold mb-1">Menyiapkan File Excel...</h6>
+                <p class="text-muted small mb-0">Sedang mengolah data histori &amp; durasi kendaraan, mohon tunggu...</p>
+            </div>
+        </div>
+    </div>
+
     <div class="page-content">
         <div class="container-fluid">
             <!-- Header -->
@@ -943,7 +959,9 @@
                 loadReports(1);
             });
 
-            $('#btnExportHistoryExcel').on('click', function() {
+            $('#btnExportHistoryExcel').on('click', async function() {
+                const $btn = $(this);
+                const $overlay = $('#exportLoadingOverlay');
                 const params = new URLSearchParams();
                 const search = ($('#reportSearch').val() || '').trim();
                 const location = $('#reportLocation').val() || '';
@@ -958,7 +976,44 @@
                 if (endDate) params.append('end_date', endDate);
 
                 const qs = params.toString();
-                window.location.href = "{{ route('vehicle.monitoring.history.export') }}" + (qs ? '?' + qs : '');
+                const exportUrl = "{{ route('vehicle.monitoring.history.export') }}" + (qs ? '?' + qs : '');
+
+                $btn.prop('disabled', true);
+                $overlay.removeClass('d-none');
+
+                try {
+                    const response = await fetch(exportUrl, {
+                        method: 'GET',
+                        credentials: 'same-origin',
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+
+                    const disposition = response.headers.get('Content-Disposition') || '';
+                    const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';\n]+)["']?/i);
+                    const fileName = match ? decodeURIComponent(match[1]) : 'Report_Vehicle_Duration.xlsx';
+
+                    const blob = await response.blob();
+                    const blobUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = blobUrl;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(blobUrl);
+                } catch (err) {
+                    Swal.fire({
+                        icon: 'error',
+                        title: 'Gagal Export Excel',
+                        text: 'Terjadi kesalahan saat menyiapkan file Excel. Silakan coba lagi.',
+                    });
+                } finally {
+                    $overlay.addClass('d-none');
+                    $btn.prop('disabled', false);
+                }
             });
 
             // Initial load

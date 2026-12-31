@@ -883,7 +883,7 @@ class VehicleTrackingController extends Controller
             'target_location_id' => 'required|exists:locations,id',
         ]);
 
-        $noPol = strtoupper(str_replace(' ', '', $request->no_pol));
+        $noPol = strtoupper(preg_replace('/\s+/', '', trim((string) $request->no_pol)));
         $namaDriver = $request->nama_driver;
         $noHpDriver = $request->no_hp_driver;
         $checkinPos1 = $request->checkin_pos1;
@@ -1011,6 +1011,9 @@ class VehicleTrackingController extends Controller
             }
 
             // 1. Create Transaction at TIMBANGAN
+            $namaDriver = trim((string) ($namaDriver ?? '')) !== '' ? strtoupper(trim((string) $namaDriver)) : null;
+            $noSpb = trim((string) ($request->no_spb ?? '')) !== '' ? strtoupper(trim((string) $request->no_spb)) : null;
+
             $transaction = VehicleTransaction::create([
                 'no_transaction' => $noTransaction,
                 'trnvisitorid' => $trnvisitorid,
@@ -1021,7 +1024,7 @@ class VehicleTrackingController extends Controller
                 'no_hp_driver' => $noHpDriver,
                 'checkin_pos1' => $checkinPos1,
                 'item_id' => $request->item_id,
-                'no_spb' => $request->no_spb,
+                'no_spb' => $noSpb,
                 'qty_spb' => $request->qty_spb,
                 'target_location_id' => $request->target_location_id,
                 'current_location_id' => $timbanganLoc->id,
@@ -3887,7 +3890,7 @@ class VehicleTrackingController extends Controller
             'target_location_id' => 'required|exists:locations,id',
         ]);
 
-        $noPol = strtoupper(str_replace(' ', '', $request->no_pol));
+        $noPol = strtoupper(preg_replace('/\s+/', '', trim((string) $request->no_pol)));
         $namaDriver = $request->nama_driver;
         $noHpDriver = $request->no_hp_driver;
         $checkinPos1 = $request->checkin_pos1;
@@ -3948,6 +3951,9 @@ class VehicleTrackingController extends Controller
 
             $oldTargetId = $transaction->target_location_id;
 
+            $namaDriver = trim((string) ($namaDriver ?? '')) !== '' ? strtoupper(trim((string) $namaDriver)) : null;
+            $noSpb = trim((string) ($request->no_spb ?? '')) !== '' ? strtoupper(trim((string) $request->no_spb)) : null;
+
             $updateData = [
                 'vehicle_id' => $vehicle->id,
                 'jenis' => $request->jenis,
@@ -3955,7 +3961,7 @@ class VehicleTrackingController extends Controller
                 'nama_driver' => $namaDriver,
                 'no_hp_driver' => $noHpDriver,
                 'item_id' => $request->item_id,
-                'no_spb' => $request->no_spb,
+                'no_spb' => $noSpb,
                 'qty_spb' => $request->qty_spb,
                 'target_location_id' => $request->target_location_id,
                 'updated_by' => Auth::id(),
