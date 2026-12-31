@@ -330,7 +330,7 @@ class UserController extends Controller
                 if (!$this->saveUserSignature($user, $request->input('signature'))) {
                     return response()->json(['message' => 'Gagal decode data signature'], 422);
                 }
-            } elseif ($request->has('signature') && trim((string) $request->signature) === '') {
+            } elseif ($request->boolean('clear_signature')) {
                 $this->deleteUserSignature($user);
             }
 
@@ -526,7 +526,7 @@ class UserController extends Controller
                 if (!$this->saveUserSignature($user, $request->input('signature'))) {
                     return redirect()->back()->with('error', 'Format gambar tanda tangan tidak valid.');
                 }
-            } elseif ($request->has('signature') && trim((string) $request->signature) === '') {
+            } elseif ($request->boolean('clear_signature')) {
                 $this->deleteUserSignature($user);
             }
 

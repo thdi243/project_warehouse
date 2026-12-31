@@ -1404,18 +1404,19 @@ class BongkarMuatController extends Controller
     private function saveSignature($base64Data, $prefix)
     {
         try {
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
-                $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
+            if (preg_match('/^data:image\/(\w+);base64,/', trim((string) $base64Data), $type)) {
+                $base64Data = substr(trim((string) $base64Data), strpos(trim((string) $base64Data), ',') + 1);
+                $base64Data = str_replace(' ', '+', $base64Data);
                 $type = strtolower($type[1]); // png, jpg, etc
 
                 if (!in_array($type, ['jpg', 'jpeg', 'gif', 'png'])) {
                     throw new \Exception('invalid image type');
                 }
 
-                $base64Data = base64_decode($base64Data);
+                $binaryData = base64_decode($base64Data, true);
 
-                if ($base64Data === false) {
-                    throw new \Exception('base64_decode failed');
+                if ($binaryData === false || @getimagesizefromstring($binaryData) === false) {
+                    throw new \Exception('invalid or corrupted image data');
                 }
             } else {
                 throw new \Exception('did not match data URI with image data');
@@ -1424,7 +1425,7 @@ class BongkarMuatController extends Controller
             $fileName = $prefix . '_' . time() . '_' . Str::random(10) . '.' . $type;
             $path = 'signatures/bongkar_muat/' . $fileName;
 
-            Storage::disk('public')->put($path, $base64Data);
+            Storage::disk('public')->put($path, $binaryData);
 
             return 'storage/' . $path;
         } catch (\Exception $e) {

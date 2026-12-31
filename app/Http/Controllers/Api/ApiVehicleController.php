@@ -834,8 +834,9 @@ class ApiVehicleController extends Controller
                 $payload = substr($payload, strpos($payload, ',') + 1);
             }
 
+            $payload = str_replace(' ', '+', $payload);
             $binary = base64_decode($payload, true);
-            if ($binary === false || $binary === '') {
+            if ($binary === false || $binary === '' || @getimagesizefromstring($binary) === false) {
                 return null;
             }
 

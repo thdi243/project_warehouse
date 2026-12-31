@@ -253,6 +253,7 @@
                                                     Gambarkan tanda tangan Anda menggunakan mouse atau layar sentuh.
                                                 </small>
                                                 <input type="hidden" name="signature" id="signatureData">
+                                                <input type="hidden" name="clear_signature" id="clearSignatureFlag" value="0">
                                             </div>
                                         </div>
                                     </div>
@@ -388,6 +389,7 @@
 
                     const fullDataUrl = canvas.toDataURL('image/png');
                     document.getElementById('signatureData').value = fullDataUrl;
+                    document.getElementById('clearSignatureFlag').value = '0';
                 }
             };
 
@@ -405,6 +407,7 @@
             if (!ctx) return;
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             document.getElementById('signatureData').value = '';
+            document.getElementById('clearSignatureFlag').value = '1';
         }
 
         $(document).ready(function() {

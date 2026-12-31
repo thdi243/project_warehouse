@@ -1093,19 +1093,22 @@ class WrmBongkarMuatController extends Controller
     private function saveSignature($base64Data, $prefix)
     {
         try {
-            if (preg_match('/^data:image\/(\w+);base64,/', $base64Data, $type)) {
-                $base64Data = substr($base64Data, strpos($base64Data, ',') + 1);
+            $raw = trim((string) $base64Data);
+            if (preg_match('/^data:image\/(\w+);base64,/', $raw, $type)) {
+                $base64Data = str_replace(' ', '+', substr($raw, strpos($raw, ',') + 1));
                 $type = strtolower($type[1]);
                 if (!in_array($type, ['jpg', 'jpeg', 'gif', 'png'])) throw new \Exception('invalid image type');
-                $base64Data = base64_decode($base64Data);
-                if ($base64Data === false) throw new \Exception('base64_decode failed');
+                $binaryData = base64_decode($base64Data, true);
+                if ($binaryData === false || @getimagesizefromstring($binaryData) === false) {
+                    throw new \Exception('invalid or corrupted image data');
+                }
             } else {
                 throw new \Exception('did not match data URI with image data');
             }
 
             $fileName = $prefix . '_' . time() . '.png';
             $path = 'signatures/' . ltrim($fileName, '/');
-            Storage::disk('public')->put($path, $base64Data);
+            Storage::disk('public')->put($path, $binaryData);
             return 'storage/' . $path;
         } catch (\Exception $e) {
             Log::error('Signature save error: ' . $e->getMessage());
