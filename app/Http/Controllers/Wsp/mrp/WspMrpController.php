@@ -1645,22 +1645,107 @@ class WspMrpController extends Controller
         /** @var WspMrpRequestModel $mrpRequest */
         $mrpRequest = WspMrpRequestModel::with('items')->findOrFail($requestId);
 
-        // Format Tab-Separated Values (TSV) untuk paste ke SAP:
-        // MID \t Quantity Requirement \t UoM \t Deskripsi
-        $tsvLines = [];
-        $tsvLines[] = "MID\tQuantity Requirement\tUoM\tDeskripsi\tTipe Aksi";
+        $activeItems = $mrpRequest->items->filter(fn($it) => strtolower((string) $it->status) !== 'rejected')->values();
+        $mids = $activeItems->pluck('mid')->filter()->unique()->values()->all();
+        $masterRowsByMid = !empty($mids)
+            ? WspMrpMasterModel::whereIn('mid', $mids)->get()->groupBy('mid')
+            : collect();
 
-        foreach ($mrpRequest->items as $item) {
-            $tsvLines[] = "{$item->mid}\t{$item->qty_requirement}\t{$item->uom}\t{$item->deskripsi}\t{$item->tipe_aksi}";
+        $reqDept = strtolower(trim((string) $mrpRequest->departemen));
+        $reqBagian = strtolower(trim((string) ($mrpRequest->bagian ?? '')));
+
+        $fmtNum = function ($val) {
+            $num = (float) $val;
+            return floor($num) == $num
+                ? (string) (int) round($num)
+                : rtrim(rtrim(number_format($num, 3, '.', ''), '0'), '.');
+        };
+
+        $itemsData = [];
+        $mrp1Lines = ["T-Code\tMaterial\tPlant\tMRP Group\tMRP Type\tMRP Controller\tLot Size\tMaximum Stock Level"];
+        $mrp2Lines = ["T-Code\tMaterial\tPlant\tProcurement Type\tStorage Loc EP\tSchedMargin Key\tSafety Stock"];
+        $mrp3Lines = ["T-Code\tMaterial\tPlant\tPeriod Indicator\tStrategy Group\tAvailability Check"];
+        $summaryLines = ["T-Code\tMID\tDeskripsi\tUoM\tAksi\tTotal Stock\tSafety Stock (MRP 2)\tMax Stock Level (MRP 1)"];
+
+        foreach ($activeItems as $item) {
+            $otherDeptQty = 0.0;
+            $existingRows = $masterRowsByMid->get($item->mid) ?? collect();
+            foreach ($existingRows as $mRow) {
+                $mDept = strtolower(trim((string) $mRow->departemen));
+                $mBagian = strtolower(trim((string) ($mRow->bagian ?? '')));
+                if ($mDept === $reqDept && $mBagian === $reqBagian) {
+                    continue;
+                }
+                $otherDeptQty += (float) $mRow->qty_mrp;
+            }
+
+            $aksi = strtolower((string) $item->tipe_aksi);
+            $targetDeptQty = $aksi === 'delete' ? 0.0 : (float) $item->qty_requirement;
+            $totalStock = $otherDeptQty + $targetDeptQty;
+            $safetyStock = $totalStock * 3;
+            $maxStockLevel = $safetyStock * 2;
+            $tcode = $aksi === 'add' ? 'MM01' : 'MM02';
+            $mrpType = ($aksi === 'delete' && $totalStock <= 0) ? 'ND' : 'PD';
+
+            $mrp1 = [
+                'material' => $item->mid,
+                'plant' => '1006',
+                'mrp_group' => '0000',
+                'mrp_type' => $mrpType,
+                'mrp_controller' => '003',
+                'lot_size' => 'HB',
+                'max_stock_level' => $maxStockLevel,
+            ];
+            $mrp2 = [
+                'material' => $item->mid,
+                'plant' => '1006',
+                'procurement_type' => 'F',
+                'storage_loc_ep' => 'G001',
+                'sched_margin_key' => '000',
+                'safety_stock' => $safetyStock,
+            ];
+            $mrp3 = [
+                'material' => $item->mid,
+                'plant' => '1006',
+                'period_indicator' => 'M',
+                'strategy_group' => '40',
+                'availability_check' => '01',
+            ];
+
+            $itemsData[] = [
+                'id' => $item->id,
+                'mid' => $item->mid,
+                'deskripsi' => $item->deskripsi,
+                'uom' => $item->uom,
+                'tipe_aksi' => $aksi,
+                'tcode' => $tcode,
+                'qty_as_is' => (float) $item->qty_as_is,
+                'qty_requirement' => (float) $item->qty_requirement,
+                'other_dept_qty' => $otherDeptQty,
+                'total_stock' => $totalStock,
+                'safety_stock' => $safetyStock,
+                'max_stock_level' => $maxStockLevel,
+                'status_sap' => $item->status_sap,
+                'mrp1' => $mrp1,
+                'mrp2' => $mrp2,
+                'mrp3' => $mrp3,
+            ];
+
+            $mrp1Lines[] = "{$tcode}\t{$item->mid}\t1006\t0000\t{$mrpType}\t003\tHB\t" . $fmtNum($maxStockLevel);
+            $mrp2Lines[] = "{$tcode}\t{$item->mid}\t1006\tF\tG001\t000\t" . $fmtNum($safetyStock);
+            $mrp3Lines[] = "{$tcode}\t{$item->mid}\t1006\tM\t40\t01";
+            $summaryLines[] = "{$tcode}\t{$item->mid}\t{$item->deskripsi}\t{$item->uom}\t" . strtoupper($aksi) . "\t" . $fmtNum($totalStock) . "\t" . $fmtNum($safetyStock) . "\t" . $fmtNum($maxStockLevel);
         }
-
-        $tsvContent = implode("\n", $tsvLines);
 
         return response()->json([
             'success' => true,
-            'raw_tsv' => $tsvContent,
-            'total_items' => $mrpRequest->items->count(),
             'no_doc' => $mrpRequest->no_doc,
+            'total_items' => count($itemsData),
+            'items' => $itemsData,
+            'tsv_mrp1' => implode("\n", $mrp1Lines),
+            'tsv_mrp2' => implode("\n", $mrp2Lines),
+            'tsv_mrp3' => implode("\n", $mrp3Lines),
+            'raw_tsv' => implode("\n", $summaryLines),
         ]);
     }
 
