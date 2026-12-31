@@ -4565,17 +4565,20 @@ class VehicleTrackingController extends Controller
         $rowNum = 2;
         foreach ($rows as $idx => $tx) {
             $detail = $this->formatTransactionDetail($tx);
+            $targetLoc = ($detail['target_code'] ?? '-') !== '-'
+                ? ($detail['target_code'] . ' - ' . ($detail['target_name'] ?? '-'))
+                : ($detail['target_name'] ?? '-');
 
             $sheet->fromArray([
                 $idx + 1,
-                $detail['no_transaction'],
-                $detail['no_pol'],
-                $detail['vendor'],
-                $detail['nama_driver'],
-                $detail['target_location'],
-                strtoupper((string) $detail['jenis']),
-                $detail['item_name'],
-                $detail['no_spb'],
+                $detail['no_transaction'] ?? '-',
+                $detail['no_pol'] ?? '-',
+                $detail['vendor'] ?? '-',
+                $detail['nama_driver'] ?? '-',
+                $targetLoc,
+                strtoupper((string) ($detail['jenis'] ?? '-')),
+                $detail['item_name'] ?? '-',
+                $detail['no_spb'] ?? '-',
                 $fmtDt($tx->checkin_pos1),
                 $fmtDt($tx->check_in_time ?: $tx->arrival_time),
                 $fmtDt($tx->queue_taken_time),
