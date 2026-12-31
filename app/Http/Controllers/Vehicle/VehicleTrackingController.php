@@ -4923,9 +4923,15 @@ class VehicleTrackingController extends Controller
                 'queue_taken' => $tx->queue_taken_time ? $tx->queue_taken_time->format('d-m-Y H:i:s') : '-',
                 'queue_taken_by' => $getUserName($tx->queueTakenBy),
                 'start_sampling' => $tx->start_sampling_time ? $tx->start_sampling_time->format('d-m-Y H:i:s') : '-',
-                'start_sampling_by' => $getUserName($tx->startSamplingBy),
+                'start_sampling_by' => (function () use ($getUserName, $tx) {
+                    $name = $getUserName($tx->startSamplingBy);
+                    return $name !== '-' ? $name : (trim((string) ($tx->qc_signer_name ?? '')) ?: '-');
+                })(),
                 'finish_sampling' => $tx->finish_sampling_time ? $tx->finish_sampling_time->format('d-m-Y H:i:s') : ($tx->qc_status === 'rejected' ? 'Ditolak QC (REJECTED)' : ($tx->qc_status === 'released' ? 'Lolos QC (RELEASED)' : '-')),
-                'finish_sampling_by' => $getUserName($tx->finishSamplingBy ?: $tx->startSamplingBy),
+                'finish_sampling_by' => (function () use ($getUserName, $tx) {
+                    $name = $getUserName($tx->finishSamplingBy ?: $tx->startSamplingBy);
+                    return $name !== '-' ? $name : (trim((string) ($tx->qc_signer_name ?? '')) ?: '-');
+                })(),
                 'qc_status' => $tx->qc_status,
                 'qc_status_label' => $qcStatusLabel,
                 'qc_notes' => $qcNotes ?: '-',

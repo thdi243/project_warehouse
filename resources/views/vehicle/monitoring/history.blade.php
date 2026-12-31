@@ -914,7 +914,11 @@
 
             // Filter Handlers
             let reportSearchTimer;
-            $('#reportSearch').on('keyup', function() {
+            let lastReportSearch = $('#reportSearch').val() || '';
+            $('#reportSearch').on('input', function() {
+                const currentVal = $(this).val() || '';
+                if (currentVal === lastReportSearch) return;
+                lastReportSearch = currentVal;
                 clearTimeout(reportSearchTimer);
                 reportSearchTimer = setTimeout(function() {
                     loadReports(1);
@@ -927,6 +931,7 @@
 
             $('#btnReportReset').on('click', function() {
                 $('#reportSearch').val('');
+                lastReportSearch = '';
                 $('#reportLocation').val('');
                 $('#reportJenis').val('');
                 $('#reportStartDate').val('');
