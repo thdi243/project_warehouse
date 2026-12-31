@@ -1377,6 +1377,7 @@ Route::middleware('auth')->group(function () {
 
         // General Report/History Data
         Route::get('/history/data', [VehicleTrackingController::class, 'historyData'])->name('history.data');
+        Route::get('/history/export', [VehicleTrackingController::class, 'exportHistoryExcel'])->name('history.export');
         Route::get('/transaction-detail/{id}', [VehicleTrackingController::class, 'transactionDetail'])->name('transaction_detail');
     });
 

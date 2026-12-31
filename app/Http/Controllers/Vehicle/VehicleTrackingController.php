@@ -4422,13 +4422,8 @@ class VehicleTrackingController extends Controller
     /**
      * Get historical log data for reports with comprehensive duration & movement tracking.
      */
-    public function historyData(Request $request)
+    private function buildHistoryQuery(Request $request)
     {
-        // Self-heal: pastikan transaksi yang sudah memiliki check_out_time berstatus completed
-        VehicleTransaction::whereNotNull('check_out_time')
-            ->where('status', 'timbangan_out')
-            ->update(['status' => 'completed']);
-
         $query = VehicleTransaction::with([
             'vehicle',
             'item',
@@ -4476,22 +4471,17 @@ class VehicleTrackingController extends Controller
             });
         }
 
-        $formatDuration = function ($sec) {
-            if ($sec === null || $sec <= 0) return '0d';
-            $h = floor($sec / 3600);
-            $m = floor(($sec % 3600) / 60);
-            $s = $sec % 60;
-            $res = '';
-            if ($h > 0) $res .= $h . 'j ';
-            if ($m > 0 || $h > 0) $res .= $m . 'm ';
-            $res .= $s . 'd';
-            return trim($res);
-        };
+        return $query;
+    }
 
-        $getUserName = function ($user) {
-            if (!$user) return '-';
-            return $user->nama_lengkap ?: ($user->username ?: '-');
-        };
+    public function historyData(Request $request)
+    {
+        // Self-heal: pastikan transaksi yang sudah memiliki check_out_time berstatus completed
+        VehicleTransaction::whereNotNull('check_out_time')
+            ->where('status', 'timbangan_out')
+            ->update(['status' => 'completed']);
+
+        $query = $this->buildHistoryQuery($request);
 
         $perPage = $request->input('per_page', 10);
         if ($perPage === 'all') {
@@ -4508,6 +4498,124 @@ class VehicleTrackingController extends Controller
         });
 
         return response()->json($paginated);
+    }
+
+    public function exportHistoryExcel(Request $request)
+    {
+        VehicleTransaction::whereNotNull('check_out_time')
+            ->where('status', 'timbangan_out')
+            ->update(['status' => 'completed']);
+
+        $rows = $this->buildHistoryQuery($request)
+            ->orderBy('check_in_time', 'desc')
+            ->get();
+
+        $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+        $sheet = $spreadsheet->getActiveSheet();
+        $sheet->setTitle('History Durasi Truk');
+
+        $headers = [
+            'No',
+            'No. Transaksi',
+            'No. Polisi',
+            'Vendor / Ekspedisi',
+            'Driver',
+            'Lokasi Tujuan',
+            'Jenis Aktivitas',
+            'Item',
+            'No. SPB',
+            'Check-In Pos 1',
+            'Check-In Timbangan',
+            'Ambil Antrian',
+            'Mulai Sampling QC',
+            'Selesai Sampling QC',
+            'Mulai Bongkar/Muat',
+            'Selesai Bongkar/Muat',
+            'Timbangan Out',
+            'Check-Out',
+            'Durasi Tunggu (Menit)',
+            'Durasi Antri (Menit)',
+            'Durasi Aksi (Menit)',
+            'Total Durasi (Menit)',
+            'Total Durasi (Jam)',
+            'Total Durasi (Label)',
+        ];
+
+        $sheet->fromArray($headers, null, 'A1');
+        $sheet->getStyle('A1:X1')->applyFromArray([
+            'font' => [
+                'bold' => true,
+                'color' => ['rgb' => 'FFFFFF'],
+            ],
+            'fill' => [
+                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
+                'startColor' => ['rgb' => '1E3A5F'],
+            ],
+            'alignment' => [
+                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
+                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
+            ],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(24);
+
+        $fmtDt = function ($dt) {
+            return $dt ? $dt->format('Y-m-d H:i:s') : '-';
+        };
+
+        $rowNum = 2;
+        foreach ($rows as $idx => $tx) {
+            $detail = $this->formatTransactionDetail($tx);
+
+            $sheet->fromArray([
+                $idx + 1,
+                $detail['no_transaction'],
+                $detail['no_pol'],
+                $detail['vendor'],
+                $detail['nama_driver'],
+                $detail['target_location'],
+                strtoupper((string) $detail['jenis']),
+                $detail['item_name'],
+                $detail['no_spb'],
+                $fmtDt($tx->checkin_pos1),
+                $fmtDt($tx->check_in_time ?: $tx->arrival_time),
+                $fmtDt($tx->queue_taken_time),
+                $fmtDt($tx->start_sampling_time),
+                $fmtDt($tx->finish_sampling_time),
+                $fmtDt($tx->start_loading_time),
+                $fmtDt($tx->finish_loading_time),
+                $fmtDt($tx->timbangan_out_time),
+                $fmtDt($tx->check_out_time),
+                round(($detail['durasi_tunggu_sec'] ?? 0) / 60, 2),
+                round(($detail['durasi_antri_sec'] ?? 0) / 60, 2),
+                round(($detail['durasi_aksi_sec'] ?? 0) / 60, 2),
+                round(($detail['total_durasi_sec'] ?? 0) / 60, 2),
+                round(($detail['total_durasi_sec'] ?? 0) / 3600, 2),
+                $detail['total_durasi_label'] ?? '-',
+            ], null, 'A' . $rowNum);
+
+            $rowNum++;
+        }
+
+        $sheet->setAutoFilter('A1:X1');
+        $sheet->freezePane('A2');
+
+        foreach (range('A', 'X') as $col) {
+            $sheet->getColumnDimension($col)->setAutoSize(true);
+        }
+
+        $suffix = '';
+        if ($request->filled('start_date') || $request->filled('end_date')) {
+            $suffix = '_' . ($request->start_date ?: 'start') . '_sd_' . ($request->end_date ?: 'end');
+        }
+        $fileName = 'Report_Vehicle_Duration' . $suffix . '_' . date('Ymd_His') . '.xlsx';
+
+        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $fileName, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
     }
 
     /**

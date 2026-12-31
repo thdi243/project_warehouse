@@ -93,7 +93,10 @@
                                     </select>
                                     <span class="text-muted small">data per halaman</span>
                                 </div>
-                                <div id="reportTotalBadge">
+                                <div class="d-flex align-items-center gap-2" id="reportTotalBadge">
+                                    <button type="button" class="btn btn-success btn-sm" id="btnExportHistoryExcel">
+                                        <i class="ri-file-excel-2-line me-1"></i> Export Excel
+                                    </button>
                                     <span class="badge bg-soft-primary text-primary px-3 py-2 rounded-pill fs-12 fw-medium">
                                         Total: <span id="reportTotalCount" class="fw-bold">0</span> Riwayat
                                     </span>
@@ -938,6 +941,24 @@
                 $('#reportEndDate').val('');
                 $('#reportPerPage').val('10');
                 loadReports(1);
+            });
+
+            $('#btnExportHistoryExcel').on('click', function() {
+                const params = new URLSearchParams();
+                const search = ($('#reportSearch').val() || '').trim();
+                const location = $('#reportLocation').val() || '';
+                const jenis = $('#reportJenis').val() || '';
+                const startDate = $('#reportStartDate').val() || '';
+                const endDate = $('#reportEndDate').val() || '';
+
+                if (search) params.append('search', search);
+                if (location) params.append('target_location_id', location);
+                if (jenis) params.append('jenis', jenis);
+                if (startDate) params.append('start_date', startDate);
+                if (endDate) params.append('end_date', endDate);
+
+                const qs = params.toString();
+                window.location.href = "{{ route('vehicle.monitoring.history.export') }}" + (qs ? '?' + qs : '');
             });
 
             // Initial load
