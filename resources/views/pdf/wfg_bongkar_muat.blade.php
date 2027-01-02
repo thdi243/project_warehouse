@@ -169,7 +169,7 @@
 
             <tr>
                 <td class="text-left">Halaman</td>
-                <td class="text-left" id="page-info">:</td>
+                <td class="text-left" id="page-info">: 1 / 1</td>
             </tr>
         </table>
 
@@ -232,7 +232,8 @@
                         </tr>
                         <tr>
                             <td class="text-muted no-border">Jumlah TKBM</td>
-                            <td class="fw-bold no-border">: {{ $order->jumlah_tkbm ? $order->jumlah_tkbm . ' Orang' : '-' }}</td>
+                            <td class="fw-bold no-border">:
+                                {{ $order->jumlah_tkbm ? $order->jumlah_tkbm . ' Orang' : '-' }}</td>
                         </tr>
                         <tr>
                             <td class="text-muted no-border">No. ECP</td>
@@ -272,9 +273,11 @@
                         <td class="text-center">{{ $detail->batch_number ?? '-' }}</td>
                         <td class="text-center">
                             @if (($detail->jenis ?? '') === 'P')
-                                <span style="background-color: #d1e7dd; color: #0f5132; padding: 2px 6px; border-radius: 4px; font-weight: bold;">P</span>
+                                <span
+                                    style="background-color: #d1e7dd; color: #0f5132; padding: 2px 6px; border-radius: 4px; font-weight: bold;">P</span>
                             @elseif (($detail->jenis ?? '') === 'R')
-                                <span style="background-color: #f8d7da; color: #842029; padding: 2px 6px; border-radius: 4px; font-weight: bold;">R</span>
+                                <span
+                                    style="background-color: #f8d7da; color: #842029; padding: 2px 6px; border-radius: 4px; font-weight: bold;">R</span>
                             @else
                                 {{ $detail->jenis ?? '-' }}
                             @endif

@@ -119,7 +119,7 @@
                 </td>
                 <td style="border-right: none;">Tanggal</td>
                 <td style="border-left: none;">:
-                    {{ $order->tanggal ? \Carbon\Carbon::parse($order->tanggal)->format('d . m . y') : '-' }}</td>
+                    {{ $order->tanggal ? \Carbon\Carbon::parse($order->tanggal)->format('d/m/Y') : '-' }}</td>
             </tr>
             <tr>
                 <td style="border-right: none;">Halaman</td>
